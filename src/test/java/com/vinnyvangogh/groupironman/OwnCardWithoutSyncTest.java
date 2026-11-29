@@ -89,6 +89,8 @@ public class OwnCardWithoutSyncTest
 		set(service, "cacheLoaded", true);
 		// The mock client has no group roster, so a roster read would put the account back to waiting: hold the verdict above.
 		set(service, "ticksSinceRoster", 0);
+		// The quest poll runs a client script through getIntStack(), which a mock answers with null: hold it off too.
+		set(service, "ticksSinceQuests", 0);
 		return service;
 	}
 }

@@ -192,6 +192,7 @@ The saved lists themselves need no migration: they stay in GIM's cache file and 
 | Open lists / items remembered per character | Group Shopping (`shoppingOpen` migration) |
 | "Path to" a stop through Shortest Path (PluginMessage), "Path to next" nearest first, redraw after moving far, path cleared when its item is done | Group Shopping (`ItemPaths`, `PathSession`, `ShortestPathBridge`, `banks.tsv`) |
 | Path stop card overlay | Group Shopping (`overlayPathStop` migration) |
+| Right-click "Stop path" on the path stop card (`OverlayMenuEntry` + `stops()` on `PathStopOverlay`, plugin `onOverlayMenuClicked` / `stopPath`, `PathStopMenuTest`; added in main by #145, removed from GIM by the split) | Group Shopping |
 | Shop alert chat line | Group Shopping (`shoppingShopAlert` migration) |
 | Gear tab "Add to shopping list" / "Ask the group" | GIM button, `add` message, Group Shopping makes it |
 | Lists kept across restarts | GIM cache `shop` entry via `store` / `restore` |
@@ -200,7 +201,7 @@ The saved lists themselves need no migration: they stay in GIM's cache file and 
 
 ## Port list
 
-Copy these from GIM `origin/main` (at `da4a0b2`) into Group Shopping, then rename the package:
+Copy these from GIM `origin/main` (at `28c1a03`) into Group Shopping, then rename the package:
 
 - Main: `ShoppingTab`, `ShoppingSync`, `ShoppingCodec`, `ShoppingList`, `ShoppingBoard`, `ShopAllocation`,
   `ShopSources`, `ShopCards`, `ShopPresets`, `ShopNeeds`, `ShopFolds`, `ShopVisits`, `ItemPaths`, `PathStopPlan`,
@@ -214,7 +215,7 @@ Copy these from GIM `origin/main` (at `da4a0b2`) into Group Shopping, then renam
 - Resources: `banks.tsv`, `item-drops.txt`, `quest-items.json`, `shopping-presets.json`.
 - Tests: `ShoppingSyncTest`, `ShoppingCodecTest`, `ShoppingClient`, `ShoppingTabTextTest`, `ShoppingTabUiTest`,
   `ShopAllocationTest`, `ShopSourcesTest`, `ShopFoldsTest`, `ItemDropsTest`, `QuestDataTest`, `RequestsTest`,
-  `ItemPathsTest`, `ItemPathsAlKharidTest`, `PathSessionTest`, `PathStopPlanTest`, `ShortestPathBridgeTest`, the
+  `ItemPathsTest`, `ItemPathsAlKharidTest`, `PathSessionTest`, `PathStopPlanTest`, `PathStopMenuTest`, `ShortestPathBridgeTest`, the
   `shoppingScene` of `GimPanelFixture`, and this contract's fixtures.
 
 ## Risks

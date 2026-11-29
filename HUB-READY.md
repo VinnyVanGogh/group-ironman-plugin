@@ -49,12 +49,21 @@ sandbox environment failures, none from the code:
 
 (Classified from the JUnit XML. #147 reported 73 for the same causes; the 4 extra are
 `AbovePlayerBannerTest`, which came in from main with #145.)
-**Re-run `./gradlew build` on the Board's Mac, where fonts and Mockito load, and expect 0 failures.**
+**On a real Mac (review 2026-11-29, head 165ead4): 994 tests, 2 failed.** The 2 were
+`OwnCardWithoutSyncTest` (`syncOffKeepsYouOnlineWhileIdle`, `syncOffStillFillsYourOwnCard`):
+the split dropped `pollAchievements`' `shop == null` guard, so the mock `Client.getIntStack()`
+returned null and `Quest.getState` threw. Fixed in the test setup only (`ticksSinceQuests = 0`);
+main code unchanged. **Not yet re-run:** this sandbox skips both tests (no Mockito agent), so the
+post-fix total is unverified. Re-run `./gradlew test` on the Board's Mac and record the totals
+here; the expected result is 0 failed.
 `ContractTests` (`DiscordRelayContractTest`, `PlayerCompareContractTest`,
 `GroupShoppingContractTest`) and `UpdateNotesTest` pass.
 
 ## Blockers
 
+0. **Order (Board 2026-11-29): Discord Relay and Group Shopping launch first. GIM submits
+   to the Hub only after both are live.** `UpdateNotes.java` already tells players the
+   companions are on the Hub, so it is only true once they are. Do not submit GIM before then.
 1. **Companions are not on the Hub.** Players lose Discord posting, Compare and Shopping
    until they install them. Per the contracts: Discord Relay "must reach the Plugin Hub
    first (Board 2026-11-25)"; Group Shopping "should be on the Hub before (or with) the
