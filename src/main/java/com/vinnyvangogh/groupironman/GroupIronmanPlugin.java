@@ -19,6 +19,7 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
+import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
@@ -237,6 +238,18 @@ public class GroupIronmanPlugin extends Plugin
 			}
 
 			@Override
+			public boolean[] quickValues()
+			{
+				return QuickSettings.read(config);
+			}
+
+			@Override
+			public void setQuick(String key, boolean on)
+			{
+				configManager.setConfiguration(GroupIronmanConfig.GROUP, key, on);
+			}
+
+			@Override
 			public boolean claim()
 			{
 				return group.claimLeadership();
@@ -316,6 +329,12 @@ public class GroupIronmanPlugin extends Plugin
 			}
 
 			@Override
+			public void gearItem(String itemName, boolean shopping, Consumer<String> done)
+			{
+				group.gearItem(itemName, shopping, done);
+			}
+
+			@Override
 			public boolean addRequest(String name, Map<Integer, Integer> items)
 			{
 				return group.addRequest(name, items);
@@ -382,10 +401,7 @@ public class GroupIronmanPlugin extends Plugin
 			@Override
 			public String clearPath()
 			{
-				PathSession s = paths;
-				String said = s == null ? "" : s.stop();
-				redraw();
-				return said;
+				return stopPath();
 			}
 		}, (task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
 		navButton = NavigationButton.builder()
@@ -427,13 +443,27 @@ public class GroupIronmanPlugin extends Plugin
 	private void postUpdateNotes()
 	{
 		final String lastSeen = config.lastSeenVersion();
-		if (!UpdateNotes.needsRecord(lastSeen))
+		final String current = UpdateNotes.current();
+		if (!UpdateNotes.needsRecord(lastSeen, current))
 		{
 			return;
 		}
-		configManager.setConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_LAST_SEEN_VERSION,
-			UpdateNotes.VERSION);
-		final List<String> lines = UpdateNotes.toShow(lastSeen, config.showUpdateNotes());
+		configManager.setConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_LAST_SEEN_VERSION, current);
+		postLines(UpdateNotes.toShow(lastSeen, config.showUpdateNotes(), current));
+	}
+
+	/** {@code ::whatsnew}: the update notes again, whatever the setting. */
+	@Subscribe
+	public void onCommandExecuted(CommandExecuted event)
+	{
+		if ("whatsnew".equalsIgnoreCase(event.getCommand()))
+		{
+			postLines(UpdateNotes.replay());
+		}
+	}
+
+	private void postLines(List<String> lines)
+	{
 		for (int i = 0; i < lines.size(); i++)
 		{
 			final String message = new ChatMessageBuilder()
@@ -490,6 +520,25 @@ public class GroupIronmanPlugin extends Plugin
 		events.reloadConfig();
 		// The sidebar button stays whatever the switches say; the panel shows the change.
 		redraw();
+	}
+
+	/** The Shopping tab's "Stop path" and the Path to card's right-click: one stop, what it said. */
+	private String stopPath()
+	{
+		PathSession s = paths;
+		String said = s == null ? "" : s.stop();
+		redraw();
+		return said;
+	}
+
+	@Subscribe
+	public void onOverlayMenuClicked(OverlayMenuClicked click)
+	{
+		PathStopOverlay o = pathOverlay;
+		if (o != null && o.stops(click))
+		{
+			stopPath();
+		}
 	}
 
 	@Subscribe
@@ -558,6 +607,7 @@ public class GroupIronmanPlugin extends Plugin
 			group.presence(), settingsView(), group.anyOn(), group.sharingSettings(), shoppingView());
 		view.progress = group.progressView();
 		view.compare = group.compareView(view.progress);
+		view.gear = group.gearView();
 		SwingUtilities.invokeLater(() -> p.render(view));
 		updateMarkers();
 	}
