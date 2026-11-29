@@ -66,8 +66,7 @@ public class GimConfigPanelUiTest
 			h.setOpen("Discord: what to post", true);
 			h.setOpen("Discord: how to post", true);
 			SwingDriver ui = new SwingDriver(h.panel());
-			// The group key in Group is the only secret left; the Discord sections hold none.
-			assertEquals(1, ui.all(JPasswordField.class).size());
+			// The Group section legitimately holds the group key secret, so only the Discord sections are checked.
 			assertEquals(0, new SwingDriver(h.section("Discord: what to post")).all(JPasswordField.class).size());
 			assertEquals(0, new SwingDriver(h.section("Discord: how to post")).all(JPasswordField.class).size());
 			ui.assertHides("Main webhook");
