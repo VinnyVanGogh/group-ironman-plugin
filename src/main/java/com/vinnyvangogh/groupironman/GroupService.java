@@ -235,6 +235,8 @@ class GroupService
 	private int ticksSinceSeal;
 
 	private volatile LowStock lowStock = LowStock.parse("");
+	/** The rules text {@link #lowStock} was parsed from; null before the first config load. */
+	private String lowStockText;
 	private volatile GroupMembers members = GroupMembers.UNKNOWN;
 	private volatile GamePresence presence = GamePresence.UNKNOWN;
 	/**
@@ -309,9 +311,43 @@ class GroupService
 	/** The key's value {@link #gearBook} was read from or last saved as; a different value means reload. */
 	private volatile String gearBookJson = "";
 	private final Object gearBookLock = new Object();
+	/** Untradeable items by name (a collection log line's Giant key), for the Group box's pictures. */
+	private final ItemNameIndex itemsByName = new ItemNameIndex();
+	/** Items read per client frame: small enough that a cold item cache (one decode per id) does not stutter a frame. */
+	static final int NAME_SCAN_SLICE = 500;
+	/** The client's item list for {@link #itemsByName}'s scan; client thread only. */
+	private final ItemNameIndex.Items clientItems = new ItemNameIndex.Items()
+	{
+		@Override
+		public int count()
+		{
+			return client.getItemCount();
+		}
+
+		@Override
+		public String baseName(int item)
+		{
+			ItemComposition c = itemManager.getItemComposition(item);
+			String n = c.getName();
+			return c.getNote() != -1 || c.getPlaceholderTemplateId() != -1 || n == null
+				|| "null".equalsIgnoreCase(n) ? null : n;
+		}
+	};
 
 	final ItemLookup lookup = new ItemLookup()
 	{
+		@Override
+		public int itemId(String name)
+		{
+			int id = itemsByName.id(name);
+			if (itemsByName.claim())
+			{
+				// A slice per client frame until done (invokeLater repeats a supplier until it returns true).
+				clientThread.invokeLater(() -> itemsByName.step(clientItems, NAME_SCAN_SLICE));
+			}
+			return id;
+		}
+
 		@Override
 		public String name(int id)
 		{
@@ -443,6 +479,7 @@ class GroupService
 		assembler.clear();
 		names.clear();
 		prices.clear();
+		itemsByName.stop();
 		storage.reset();
 		storageSaving = false;
 		lastBank = null;
@@ -837,7 +874,13 @@ class GroupService
 			// Turning sync off is the player's own action: leave our party, never someone else's.
 			sync.leaveOwn();
 		}
-		lowStock = LowStock.parse(config.groupLowStock());
+		String lowStockText = config.groupLowStock();
+		if (!Objects.equals(lowStockText, this.lowStockText))
+		{
+			// Only a rules edit starts a new baseline; any other setting keeps what has already alerted.
+			this.lowStockText = lowStockText;
+			lowStock = LowStock.parse(lowStockText);
+		}
 		String key = GroupKey.normalize(config.groupKey());
 		if (keySeen != null && !keySeen.equals(key) && !key.isEmpty())
 		{
@@ -1823,7 +1866,11 @@ class GroupService
 				if (roster.putStorage(change))
 				{
 					resolve(ItemCounts.ids(change.after(), change.took(), change.deposited()));
-					checkLowStock(change.after());
+					// A late or out-of-order visit is history: it must not alert on a stale snapshot (RUNELITE-510).
+					if (!EventBackfill.late(change.at(), now) && roster.storageAt() == change.at())
+					{
+						checkLowStock(change.after());
+					}
 					memberStorage(change);
 					saveCache();
 				}
@@ -1958,7 +2005,8 @@ class GroupService
 			{
 				continue;
 			}
-			EventBackfill.Arrival arrival = EventBackfill.classify(roster.feed(), mine, now);
+			// A message carrying several events is catch-up, never something happening now (RUNELITE-510).
+			EventBackfill.Arrival arrival = EventBackfill.classify(roster.feed(), mine, now, received.size());
 			if (arrival == EventBackfill.Arrival.DUPLICATE)
 			{
 				continue;
@@ -1967,7 +2015,7 @@ class GroupService
 			added |= logged;
 			if (engine != null)
 			{
-				// Earlier events a member uploaded on joining the sync reach the Log only, never a toast.
+				// Earlier events a member uploaded on joining the sync, or any catch-up batch, reach the Log only.
 				if (arrival == EventBackfill.Arrival.BACKFILL)
 				{
 					engine.backfill(mine);
@@ -2306,7 +2354,9 @@ class GroupService
 		}
 		resolveNow(storage.keySet());
 		GroupEventEngine engine = events;
-		for (LowStock.Alert alert : lowStock.check(storage, lookup))
+		// A member's first state after a restart or reconnect is a baseline, not an alert for every short item.
+		LowStock rules = lowStock;
+		for (LowStock.Alert alert : own ? rules.check(storage, lookup) : rules.checkMember(storage, lookup))
 		{
 			notifier.notify(GroupIronmanPlugin.NAME + ": " + alert.message());
 			if (engine != null)
