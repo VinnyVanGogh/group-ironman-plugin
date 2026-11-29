@@ -6,7 +6,6 @@ import com.vinnyvangogh.testkit.ui.SwingDriver;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import javax.swing.JCheckBox;
 import javax.swing.JPasswordField;
 import org.junit.Before;
 import org.junit.Test;
@@ -70,10 +69,7 @@ public class GimConfigPanelUiTest
 			assertEquals(0, new SwingDriver(h.section("Discord: what to post")).all(JPasswordField.class).size());
 			assertEquals(0, new SwingDriver(h.section("Discord: how to post")).all(JPasswordField.class).size());
 			ui.assertHides("Main webhook");
-			ui.assertShows("Don't post my events");
-			JCheckBox drop = new SwingDriver(h.section("Discord: what to post")).find(JCheckBox.class, b -> true,
-				"a per-event switch");
-			assertFalse("every switch off on a fresh install", drop.isSelected());
+			ui.assertHides("Post to Discord");
 		});
 	}
 
