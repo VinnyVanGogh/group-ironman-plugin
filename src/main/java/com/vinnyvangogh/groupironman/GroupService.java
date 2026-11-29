@@ -234,6 +234,8 @@ class GroupService
 	private int ticksSinceSeal;
 
 	private volatile LowStock lowStock = LowStock.parse("");
+	/** The rules text {@link #lowStock} was parsed from; null before the first config load. */
+	private String lowStockText;
 	private volatile GroupMembers members = GroupMembers.UNKNOWN;
 	private volatile GamePresence presence = GamePresence.UNKNOWN;
 	/**
@@ -303,9 +305,43 @@ class GroupService
 	/** When this player last played before this session; 0 when not known. */
 	private volatile long since;
 	private volatile String self = "";
+	/** Untradeable items by name (a collection log line's Giant key), for the Group box's pictures. */
+	private final ItemNameIndex itemsByName = new ItemNameIndex();
+	/** Items read per client frame: small enough that a cold item cache (one decode per id) does not stutter a frame. */
+	static final int NAME_SCAN_SLICE = 500;
+	/** The client's item list for {@link #itemsByName}'s scan; client thread only. */
+	private final ItemNameIndex.Items clientItems = new ItemNameIndex.Items()
+	{
+		@Override
+		public int count()
+		{
+			return client.getItemCount();
+		}
+
+		@Override
+		public String baseName(int item)
+		{
+			ItemComposition c = itemManager.getItemComposition(item);
+			String n = c.getName();
+			return c.getNote() != -1 || c.getPlaceholderTemplateId() != -1 || n == null
+				|| "null".equalsIgnoreCase(n) ? null : n;
+		}
+	};
 
 	final ItemLookup lookup = new ItemLookup()
 	{
+		@Override
+		public int itemId(String name)
+		{
+			int id = itemsByName.id(name);
+			if (itemsByName.claim())
+			{
+				// A slice per client frame until done (invokeLater repeats a supplier until it returns true).
+				clientThread.invokeLater(() -> itemsByName.step(clientItems, NAME_SCAN_SLICE));
+			}
+			return id;
+		}
+
 		@Override
 		public String name(int id)
 		{
@@ -434,6 +470,7 @@ class GroupService
 		assembler.clear();
 		names.clear();
 		prices.clear();
+		itemsByName.stop();
 		storage.reset();
 		storageSaving = false;
 		lastBank = null;
@@ -828,7 +865,13 @@ class GroupService
 			// Turning sync off is the player's own action: leave our party, never someone else's.
 			sync.leaveOwn();
 		}
-		lowStock = LowStock.parse(config.groupLowStock());
+		String lowStockText = config.groupLowStock();
+		if (!Objects.equals(lowStockText, this.lowStockText))
+		{
+			// Only a rules edit starts a new baseline; any other setting keeps what has already alerted.
+			this.lowStockText = lowStockText;
+			lowStock = LowStock.parse(lowStockText);
+		}
 		String key = GroupKey.normalize(config.groupKey());
 		if (keySeen != null && !keySeen.equals(key) && !key.isEmpty())
 		{
@@ -1223,6 +1266,9 @@ class GroupService
 		if (!session)
 		{
 			session = true;
+			// Fill your card now: turning the plugin on while logged in fires no container or stat events.
+			statsDirty = true;
+			carriedDirty = true;
 			extrasDirty = true;
 			Player player = client.getLocalPlayer();
 			if (player != null && player.getName() != null)
@@ -1246,19 +1292,15 @@ class GroupService
 		carriedDirty |= containers.tick();
 		GroupOutbox.Switches s = switches();
 		updateCarried(s);
-		if (!syncing())
+		if (syncing())
 		{
-			return;
+			flushGovernance();
+			sendBoardBeacon();
 		}
-		flushGovernance();
-		sendBoardBeacon();
+		// Your own card is filled from this client, synced or not; only the party send waits on syncing.
+		pollStats(s);
 
-		if (s.stats)
-		{
-			pollStats(s);
-		}
-
-		if (s.extras && extrasDirty && ticksSinceExtras >= EXTRAS_INTERVAL_TICKS)
+		if (extrasDirty && ticksSinceExtras >= EXTRAS_INTERVAL_TICKS)
 		{
 			extrasDirty = false;
 			sendExtras(s);
@@ -1651,7 +1693,8 @@ class GroupService
 		}
 		if (ticksSinceStats >= STATS_HEARTBEAT_TICKS)
 		{
-			// Nothing changed for a minute: send the same again so members still see us online.
+			// Nothing changed for a minute: recapture so your own card stays online, and while syncing send the
+			// same again so members still see us online.
 			lastStatsSent = null;
 			statsDirty = true;
 		}
@@ -1814,7 +1857,11 @@ class GroupService
 				if (roster.putStorage(change))
 				{
 					resolve(ItemCounts.ids(change.after(), change.took(), change.deposited()));
-					checkLowStock(change.after());
+					// A late or out-of-order visit is history: it must not alert on a stale snapshot (RUNELITE-510).
+					if (!EventBackfill.late(change.at(), now) && roster.storageAt() == change.at())
+					{
+						checkLowStock(change.after());
+					}
 					memberStorage(change);
 					saveCache();
 				}
@@ -1949,7 +1996,8 @@ class GroupService
 			{
 				continue;
 			}
-			EventBackfill.Arrival arrival = EventBackfill.classify(roster.feed(), mine, now);
+			// A message carrying several events is catch-up, never something happening now (RUNELITE-510).
+			EventBackfill.Arrival arrival = EventBackfill.classify(roster.feed(), mine, now, received.size());
 			if (arrival == EventBackfill.Arrival.DUPLICATE)
 			{
 				continue;
@@ -1958,7 +2006,7 @@ class GroupService
 			added |= logged;
 			if (engine != null)
 			{
-				// Earlier events a member uploaded on joining the sync reach the Log only, never a toast.
+				// Earlier events a member uploaded on joining the sync, or any catch-up batch, reach the Log only.
 				if (arrival == EventBackfill.Arrival.BACKFILL)
 				{
 					engine.backfill(mine);
@@ -2080,34 +2128,56 @@ class GroupService
 		}
 		MemberStats stats = new MemberStats(skills, lastRun, lastSpec, lastWorld, lastRegion, lastX, lastY, lastPlane,
 			lastStatus);
-		String payload = GroupOutbox.stats(gson, s, stats);
-		if (payload == null || Objects.equals(payload, lastStatsSent))
+		String me = localName();
+		boolean changed = !stats.equals(roster.allStats().get(me));
+		roster.putStats(me, stats);
+		roster.heard(me, System.currentTimeMillis());
+		if (changed)
+		{
+			onChange.run();
+		}
+		String payload = syncing() ? GroupOutbox.stats(gson, s, stats) : null;
+		if (payload == null)
+		{
+			// Nothing goes out (sync off or the stats switch off); this still paces the next local capture.
+			ticksSinceStats = 0;
+			return;
+		}
+		if (Objects.equals(payload, lastStatsSent))
 		{
 			return;
 		}
 		send(payload);
 		lastStatsSent = payload;
 		ticksSinceStats = 0;
-		roster.putStats(localName(), stats);
-		roster.heard(localName(), System.currentTimeMillis());
-		onChange.run();
 	}
 
 	/** Client thread. */
 	private void sendExtras(GroupOutbox.Switches s)
 	{
 		MemberExtras extras = new MemberExtras(runePouch(), quiver(), seedVault, seedVaultAt);
-		String payload = GroupOutbox.extras(gson, s, extras);
-		if (payload == null || Objects.equals(payload, lastExtrasSent))
+		String me = localName();
+		boolean changed = !extras.equals(roster.extras().get(me));
+		if (changed)
+		{
+			// Names first: a changed card redraws straight away.
+			resolveNow(ItemCounts.ids(extras.runePouch, extras.quiver, extras.seedVault));
+			roster.putExtras(me, extras);
+			onChange.run();
+		}
+		String payload = syncing() ? GroupOutbox.extras(gson, s, extras) : null;
+		if (payload == null)
+		{
+			ticksSinceExtras = 0;
+			return;
+		}
+		if (Objects.equals(payload, lastExtrasSent))
 		{
 			return;
 		}
 		send(payload);
 		lastExtrasSent = payload;
 		ticksSinceExtras = 0;
-		resolveNow(ItemCounts.ids(extras.runePouch, extras.quiver, extras.seedVault));
-		roster.putExtras(localName(), extras);
-		onChange.run();
 	}
 
 	/** Client thread. Rune type varbits index the RUNEPOUCH_RUNE enum, the way the base rune pouch plugin reads them. */
@@ -2275,7 +2345,9 @@ class GroupService
 		}
 		resolveNow(storage.keySet());
 		GroupEventEngine engine = events;
-		for (LowStock.Alert alert : lowStock.check(storage, lookup))
+		// A member's first state after a restart or reconnect is a baseline, not an alert for every short item.
+		LowStock rules = lowStock;
+		for (LowStock.Alert alert : own ? rules.check(storage, lookup) : rules.checkMember(storage, lookup))
 		{
 			notifier.notify(GroupIronmanPlugin.NAME + ": " + alert.message());
 			if (engine != null)

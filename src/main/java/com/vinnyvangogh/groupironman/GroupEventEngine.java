@@ -67,6 +67,7 @@ import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.game.SkillIconManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
@@ -160,6 +161,9 @@ class GroupEventEngine
 
 	@Inject
 	private SkillIconManager skillIconManager;
+
+	@Inject
+	private SpriteManager spriteManager;
 
 	@Inject
 	private OkHttpClient okHttpClient;
@@ -288,7 +292,7 @@ class GroupEventEngine
 		restorePresence();
 		toastOverlay = new EventToastOverlay(toasts, config, group.lookup, this::eggSettings, client);
 		boxOverlay = new GroupBoxOverlay(toasts, config, group, this::eggSettings,
-			new PluginIcons(skillIconManager, itemManager));
+			new PluginIcons(skillIconManager, itemManager, spriteManager));
 		overlayManager.add(toastOverlay);
 		overlayManager.add(boxOverlay);
 		keyManager.registerKeyListener(dismissKey);
@@ -931,8 +935,15 @@ class GroupEventEngine
 	{
 		group.resolveItems(change.took().keySet());
 		group.resolveItems(change.deposited().keySet());
+		// A member's visit that arrives late (a reconnect, a queued resend) is history: the Log only (RUNELITE-510).
+		boolean late = !own && EventBackfill.late(change.at(), System.currentTimeMillis());
 		for (GroupEvent e : EventDetect.storage(change, group.lookup))
 		{
+			if (late)
+			{
+				router.backfill(e, settings, group.lookup);
+				continue;
+			}
 			router.route(e, own, settings, group.lookup);
 			if (own && e.type == GroupEvent.Type.STORAGE_SUMMARY)
 			{
