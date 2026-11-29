@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -108,9 +109,8 @@ final class BankedXpPanel
 		JLabel l = new JLabel(icons.apply(skill));
 		if (l.getIcon() == null)
 		{
-			l.setText(skill.substring(0, 3));
-			l.setFont(FontManager.getRunescapeSmallFont());
-			l.setForeground(Color.WHITE);
+			// Never letters: an icon not loaded yet is a blank slot; the tooltip still names the skill.
+			l.setPreferredSize(new Dimension(25, 25));
 		}
 		l.setToolTipText(skill + (on ? " (shown, click to hide)" : " (hidden, click to show)"));
 		l.setBorder(BorderFactory.createLineBorder(on ? ColorScheme.BRAND_ORANGE : ColorScheme.DARKER_GRAY_COLOR));
