@@ -4,6 +4,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import javax.swing.JLabel;
+import net.runelite.client.ui.FontManager;
+import org.junit.Assume;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -32,14 +34,34 @@ public class BankedXpPanelTest
 	}
 
 	@Test
-	public void defaultsToUsingSkillsAndQuickPicksSwitch()
+	public void defaultsToUsingSkills()
 	{
+		BankedXpPanel p = new BankedXpPanel(s -> null, () -> { });
+		assertEquals(new java.util.HashSet<>(BankedXpPanel.USING), p.picked());
+	}
+
+	@Test
+	public void showsOnlyPickedSkills()
+	{
+		assumeRuneLiteFonts();
 		BankedXpPanel p = new BankedXpPanel(s -> null, () -> { });
 		p.update(view());
 		assertTrue(p.root.isVisible());
-		assertEquals(new java.util.HashSet<>(BankedXpPanel.USING), p.picked());
 		assertTrue(text(p).contains("Cooking"));
 		assertFalse(text(p).contains("Mining"));
+	}
+
+	/** FontManager's static init reads bundled font data; sandboxes without that skip rather than fail. */
+	private static void assumeRuneLiteFonts()
+	{
+		try
+		{
+			FontManager.getRunescapeSmallFont();
+		}
+		catch (Throwable t)
+		{
+			Assume.assumeNoException("RuneLite fonts unavailable", t);
+		}
 	}
 
 	private static String text(BankedXpPanel p)
