@@ -32,6 +32,9 @@ import net.runelite.api.clan.ClanMember;
 import net.runelite.api.clan.ClanSettings;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
+import net.runelite.api.NPC;
+import net.runelite.api.events.NpcSpawned;
+import net.runelite.api.gameval.NpcID;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
@@ -64,6 +67,7 @@ import net.runelite.client.events.RuneScapeProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemStack;
 import net.runelite.client.game.SkillIconManager;
+import net.runelite.client.game.SpriteManager;
 import net.runelite.client.ui.DrawManager;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.util.ImageUtil;
@@ -129,6 +133,8 @@ class GroupEventEngine
 	static final String COMBINE_CHOSEN_KEY = "combineLevelsChosen";
 	/** Profile key: this player's wave run ({@link WaveTracker#save}), so a logout mid-run resumes. Not a setting. */
 	static final String WAVE_RUN_KEY = "activityRun";
+	/** Profile key: this player's fastest time per wave ({@link WaveTracker#saveBests}). Not a setting. */
+	static final String WAVE_BESTS_KEY = "activityBests";
 	/** An activity is sent again this often while it lasts, so members can tell a crashed client's run apart. */
 	static final long ACTIVITY_KEEPALIVE_MS = 60_000;
 	/** "Everyone is online" fires at most this often, so a member's reconnects do not repeat it. */
@@ -155,6 +161,9 @@ class GroupEventEngine
 
 	@Inject
 	private SkillIconManager skillIconManager;
+
+	@Inject
+	private SpriteManager spriteManager;
 
 	@Inject
 	private OkHttpClient okHttpClient;
@@ -283,7 +292,7 @@ class GroupEventEngine
 		restorePresence();
 		toastOverlay = new EventToastOverlay(toasts, config, group.lookup, this::eggSettings, client);
 		boxOverlay = new GroupBoxOverlay(toasts, config, group, this::eggSettings,
-			new PluginIcons(skillIconManager, itemManager));
+			new PluginIcons(skillIconManager, itemManager, spriteManager));
 		overlayManager.add(toastOverlay);
 		overlayManager.add(boxOverlay);
 		keyManager.registerKeyListener(dismissKey);
@@ -360,8 +369,9 @@ class GroupEventEngine
 		GroupSettingsSchema.Resolved v = group == null ? new GroupSettingsSchema.Resolved(config, null)
 			: group.groupValues();
 		values = v;
-		settings = EventSettings.from(config, v, MemberPrefs.of(config));
-		broadcastSettings = EventSettings.from(config, v, MemberPrefs.NONE);
+		OnlineStatus online = StatusBoard.effective(config.discordOnlineStatus(), v, webhooks());
+		settings = EventSettings.from(config, v, MemberPrefs.of(config), online);
+		broadcastSettings = EventSettings.from(config, v, MemberPrefs.NONE, online);
 		if (sender != null)
 		{
 			sender.quietHours(v.intValue("discordQuietStart"), v.intValue("discordQuietEnd"));
@@ -558,10 +568,14 @@ class GroupEventEngine
 		// What Discord answered since the last tick is saved before the webhook can change.
 		saveBoard();
 		String url = webhookFor(Webhook.ONLINE);
-		if (!StatusBoard.keeps(config.discordOnlineStatus(), webhooks(), group.isLeader()))
+		GroupSettingsSchema.Resolved v = values != null ? values : new GroupSettingsSchema.Resolved(config, null);
+		if (!StatusBoard.keeps(StatusBoard.effective(config.discordOnlineStatus(), v, webhooks()), webhooks(),
+			group.isLeader()))
 		{
 			url = null;
 		}
+		// Tells the party this client keeps the board, so the others post no separate online/offline messages.
+		group.keepingBoard(url != null);
 		// Board 2026-11-14: nothing goes out until the leader's role, the shared webhooks and the saved boards are in.
 		board.settle(StatusBoard.settled(boardLoginAt, now, boardSaved != null && group.cacheLoaded()));
 		board.target(url, () -> boardSaved);
@@ -777,9 +791,19 @@ class GroupEventEngine
 	{
 		Predicate<String> plugin = pluginUser();
 		List<GroupEvent> posts;
+		List<GroupEvent> shows;
+		Player me = client.getLocalPlayer();
+		String self = me == null || me.getName() == null ? "" : GroupMembers.key(me.getName());
+		long now = System.currentTimeMillis();
 		synchronized (presenceLock)
 		{
-			posts = channelPosts.update(game, plugin, System.currentTimeMillis(), offlineGrace());
+			shows = channelPosts.shows(game, self, now);
+			posts = channelPosts.update(game, plugin, now, offlineGrace());
+		}
+		// The banner and Log do not wait on the grace; the debounced posts below are Discord's.
+		for (GroupEvent e : shows)
+		{
+			router.show(e, settings, group.lookup);
 		}
 		routeChannelPosts(posts);
 	}
@@ -872,7 +896,11 @@ class GroupEventEngine
 		boolean leads = leadsChannelPosts(System.currentTimeMillis());
 		for (GroupEvent e : posts)
 		{
-			router.route(e, leads, settings, group.lookup);
+			// Shown already, the moment the game's channel changed ({@link ChannelPosts#shows}): this is Discord's.
+			if (leads)
+			{
+				router.post(e, settings, group.lookup);
+			}
 		}
 	}
 
@@ -897,7 +925,20 @@ class GroupEventEngine
 	/** A member's event from the party, already filed under their name. */
 	void member(GroupEvent event)
 	{
+		if (event.type == GroupEvent.Type.ONLINE
+			&& group.presence().state(event.member) != GamePresence.State.UNKNOWN)
+		{
+			// Their login or logout was shown when the game's Group channel changed; their client's, held by the
+			// offline grace, would be a second, late line.
+			return;
+		}
 		router.route(event, false, settings, group.lookup);
+	}
+
+	/** A member's earlier event, uploaded when they joined the sync: the Log only, no toast and no post. */
+	void backfill(GroupEvent event)
+	{
+		router.backfill(event, settings, group.lookup);
 	}
 
 	/** Client thread. A storage visit: this player's own, or a member's from the party. */
@@ -905,8 +946,15 @@ class GroupEventEngine
 	{
 		group.resolveItems(change.took().keySet());
 		group.resolveItems(change.deposited().keySet());
+		// A member's visit that arrives late (a reconnect, a queued resend) is history: the Log only (RUNELITE-510).
+		boolean late = !own && EventBackfill.late(change.at(), System.currentTimeMillis());
 		for (GroupEvent e : EventDetect.storage(change, group.lookup))
 		{
+			if (late)
+			{
+				router.backfill(e, settings, group.lookup);
+				continue;
+			}
 			router.route(e, own, settings, group.lookup);
 			if (own && e.type == GroupEvent.Type.STORAGE_SUMMARY)
 			{
@@ -985,6 +1033,27 @@ class GroupEventEngine
 	{
 		EventSettings s = settings;
 		return s.detects(type) || s.share && type.travels() && !type.logged();
+	}
+
+	/**
+	 * A Fight Caves wave-start monster in the player's own cave: its spawn point tells the run's rotation. Only the
+	 * level 22 and 45 monsters that open waves 1 to 4; the 22s a Tz-Kek splits into are not spawn points.
+	 */
+	@Subscribe
+	public void onNpcSpawned(NpcSpawned event)
+	{
+		NPC npc = event.getNpc();
+		int id = npc.getId();
+		if (id != NpcID.TZHAAR_FIGHTCAVE_SWARM_1A && id != NpcID.TZHAAR_FIGHTCAVE_SWARM_1B
+			&& id != NpcID.TZHAAR_FIGHTCAVE_SWARM_2A && id != NpcID.TZHAAR_FIGHTCAVE_SWARM_2B)
+		{
+			return;
+		}
+		WorldPoint at = npc.getLocalLocation() == null ? null : WorldPoint.fromLocalInstance(client, npc.getLocalLocation());
+		if (at != null)
+		{
+			waves.spawn(FightCaveRotation.point(at.getX() & 63, at.getY() & 63), System.currentTimeMillis());
+		}
 	}
 
 	@Subscribe
@@ -1494,6 +1563,7 @@ class GroupEventEngine
 			loginPending = false;
 			login(now, me.getName());
 			// A run this account left mid-way: paused until the player is back in its arena.
+			waves.restoreBests(profile(WAVE_BESTS_KEY));
 			waves.restore(profile(WAVE_RUN_KEY));
 		}
 		releaseBursts(now);
@@ -1525,12 +1595,18 @@ class GroupEventEngine
 	{
 		String name = me.getName();
 		waves.every(resolved().intValue(GroupSettingsSchema.WAVE_EVERY));
+		waves.enabled(a -> a == WaveTracker.Arena.FIGHT_CAVES ? config.activityFightCaves()
+			: a == WaveTracker.Arena.INFERNO ? config.activityInferno() : config.activityColosseum());
 		waves.tick(now, name);
 		waves.region(templateRegion(me), client.getWorld(), now, name);
 		if (waves.active())
 		{
 			waves.colosseum(ColosseumModifiers.describe(client::getVarbitValue),
 				client.getVarpValue(VarPlayerID.COLOSSEUM_GLORY));
+		}
+		if (waves.takeBestsChanged())
+		{
+			saveProfile(WAVE_BESTS_KEY, waves.saveBests());
 		}
 		boolean keepAlive = waves.active() && now - activitySentAt >= ACTIVITY_KEEPALIVE_MS;
 		if (waves.takeChanged() || keepAlive)
@@ -1922,6 +1998,11 @@ class GroupEventEngine
 		String url = webhookFor(Webhook.of(event.type));
 		if (url == null)
 		{
+			return;
+		}
+		if (event.type == GroupEvent.Type.ONLINE && group.boardKeptByOthers(System.currentTimeMillis()))
+		{
+			// Another member's client keeps the live board: it already shows who is online, so no separate post.
 			return;
 		}
 		if (event.broadcast)

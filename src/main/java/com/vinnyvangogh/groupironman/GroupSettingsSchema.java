@@ -19,7 +19,7 @@ import java.util.function.ToLongFunction;
  * uses while their group has none).
  *
  * <p><b>What is not here, on purpose.</b> Webhook URLs, the mention, "Post to
- * Discord" itself, "Online status" and every "Share ..." switch stay each member's own: they
+ * Discord" itself and every "Share ..." switch stay each member's own: they
  * are where a member's posts go and what of theirs leaves their client, and a
  * webhook is a secret. {@code GroupSettingsSchemaTest} checks no key here
  * names one. The one way a webhook reaches members is the leader's own
@@ -75,6 +75,9 @@ final class GroupSettingsSchema
 	/** "Post every N waves" for wave activities ({@link WaveTracker}); 0 posts the final boss waves only. */
 	static final String WAVE_EVERY = "eventWaveEvery";
 
+	/** The group's "Online status" as {@link OnlineStatus#ordinal()}: 0 posts, 1 live board, 2 off. */
+	static final String ONLINE_STATUS = "discordOnlineStatus";
+
 	/** "How to post" settings the leader and editors set for the whole group. */
 	static final String COMBINE_LEVELS = "discordCombineLevels";
 	static final String GROUP_POSTS = "discordGroupPosts";
@@ -126,6 +129,8 @@ final class GroupSettingsSchema
 		timing("discordQuietStart", "Quiet hours from", 0, 23, GroupIronmanConfig::discordQuietStart);
 		timing("discordQuietEnd", "Quiet hours until", 0, 23, GroupIronmanConfig::discordQuietEnd);
 		timing("discordOfflineGrace", "Offline grace (minutes)", 0, 10, GroupIronmanConfig::discordOfflineGrace);
+		timing(ONLINE_STATUS, "Online status (0 posts, 1 live board, 2 off)", 0, OnlineStatus.values().length - 1,
+			c -> c.discordOnlineStatus() == null ? 0 : c.discordOnlineStatus().ordinal());
 		flag("discordEasterEggs", "Easter eggs", TIMING, GroupIronmanConfig::discordEasterEggs);
 		timing("discordLegendAt", "Legend at (gp)", 0, GP_MAX, GroupIronmanConfig::discordLegendAt);
 		timing("discordFreeloaderAt", "Freeloader at (gp)", 0, GP_MAX, GroupIronmanConfig::discordFreeloaderAt);
@@ -139,7 +144,7 @@ final class GroupSettingsSchema
 		flag(PICKUP_SHOT, "Add picked-up screenshot", TIMING, GroupIronmanConfig::discordPickupShot);
 		timing(PICKUP_MINUTES, "Pickup wait (minutes)", 1, 30, GroupIronmanConfig::discordPickupMinutes);
 		timing(GRAVE_SHOT, "Grave picture (0 death, 1 now, 2 none)", 0, GraveScreenshot.values().length - 1,
-			config -> config.discordGravestoneScreenshot().ordinal());
+			GroupSettingsSchema::graveShotOf);
 		flag(REPOST_BOARD, "Repost online board daily", TIMING, GroupIronmanConfig::discordRepostBoard);
 
 		ALL = Collections.unmodifiableList(new ArrayList<>(BY_KEY.values()));
@@ -147,6 +152,13 @@ final class GroupSettingsSchema
 
 	private GroupSettingsSchema()
 	{
+	}
+
+	/** The member's "Grave picture" as an ordinal; a config that has none (null) seeds "Where I died". */
+	private static long graveShotOf(GroupIronmanConfig config)
+	{
+		GraveScreenshot shot = config.discordGravestoneScreenshot();
+		return shot == null ? 0 : shot.ordinal();
 	}
 
 	private static void number(String key, String label, long min, long max, ToLongFunction<GroupIronmanConfig> seed)

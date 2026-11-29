@@ -28,6 +28,7 @@ import net.runelite.api.Friend;
 import net.runelite.api.FriendContainer;
 import net.runelite.api.GameState;
 import net.runelite.api.Item;
+import net.runelite.api.NPC;
 import net.runelite.api.ItemComposition;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Player;
@@ -233,6 +234,8 @@ class GroupService
 	private int ticksSinceSeal;
 
 	private volatile LowStock lowStock = LowStock.parse("");
+	/** The rules text {@link #lowStock} was parsed from; null before the first config load. */
+	private String lowStockText;
 	private volatile GroupMembers members = GroupMembers.UNKNOWN;
 	private volatile GamePresence presence = GamePresence.UNKNOWN;
 	/**
@@ -267,6 +270,7 @@ class GroupService
 	private int lastX;
 	private int lastY;
 	private int lastPlane;
+	private MemberStatus lastStatus = MemberStatus.UNKNOWN;
 	private String lastStatsSent;
 	private String lastCarriedSent;
 	/** This player's carried items as last put on their own card, sent or not. */
@@ -280,6 +284,12 @@ class GroupService
 	private boolean activityOut;
 	/** Client thread: the name this player's live activity is filed under in the roster, null when none. */
 	private String activityName;
+	/** When another member's client last said it keeps the live status board ({@link BoardBeacon}). */
+	private final BoardBeacon boardBeacon = new BoardBeacon();
+	/** This client keeps the live status board: set by the event engine's timer, read on the client thread. */
+	private volatile boolean keepingBoard;
+	/** Client thread: ticks since this client's last board beacon. */
+	private int ticksSinceBeacon = STATS_HEARTBEAT_TICKS;
 	private Map<Integer, Integer> seedVault = new TreeMap<>();
 	private long seedVaultAt = -1;
 	private boolean session;
@@ -295,9 +305,43 @@ class GroupService
 	/** When this player last played before this session; 0 when not known. */
 	private volatile long since;
 	private volatile String self = "";
+	/** Untradeable items by name (a collection log line's Giant key), for the Group box's pictures. */
+	private final ItemNameIndex itemsByName = new ItemNameIndex();
+	/** Items read per client frame: small enough that a cold item cache (one decode per id) does not stutter a frame. */
+	static final int NAME_SCAN_SLICE = 500;
+	/** The client's item list for {@link #itemsByName}'s scan; client thread only. */
+	private final ItemNameIndex.Items clientItems = new ItemNameIndex.Items()
+	{
+		@Override
+		public int count()
+		{
+			return client.getItemCount();
+		}
+
+		@Override
+		public String baseName(int item)
+		{
+			ItemComposition c = itemManager.getItemComposition(item);
+			String n = c.getName();
+			return c.getNote() != -1 || c.getPlaceholderTemplateId() != -1 || n == null
+				|| "null".equalsIgnoreCase(n) ? null : n;
+		}
+	};
 
 	final ItemLookup lookup = new ItemLookup()
 	{
+		@Override
+		public int itemId(String name)
+		{
+			int id = itemsByName.id(name);
+			if (itemsByName.claim())
+			{
+				// A slice per client frame until done (invokeLater repeats a supplier until it returns true).
+				clientThread.invokeLater(() -> itemsByName.step(clientItems, NAME_SCAN_SLICE));
+			}
+			return id;
+		}
+
 		@Override
 		public String name(int id)
 		{
@@ -426,6 +470,7 @@ class GroupService
 		assembler.clear();
 		names.clear();
 		prices.clear();
+		itemsByName.stop();
 		storage.reset();
 		storageSaving = false;
 		lastBank = null;
@@ -820,7 +865,13 @@ class GroupService
 			// Turning sync off is the player's own action: leave our party, never someone else's.
 			sync.leaveOwn();
 		}
-		lowStock = LowStock.parse(config.groupLowStock());
+		String lowStockText = config.groupLowStock();
+		if (!Objects.equals(lowStockText, this.lowStockText))
+		{
+			// Only a rules edit starts a new baseline; any other setting keeps what has already alerted.
+			this.lowStockText = lowStockText;
+			lowStock = LowStock.parse(lowStockText);
+		}
 		String key = GroupKey.normalize(config.groupKey());
 		if (keySeen != null && !keySeen.equals(key) && !key.isEmpty())
 		{
@@ -1195,8 +1246,15 @@ class GroupService
 			drawnFrom = null;
 			return;
 		}
+		WorldPoint before = here;
 		here = position();
 		redrawIfMoved();
+		if (here != null && (before == null || before.getRegionID() != here.getRegionID())
+			&& GearChecks.forRegion(here.getRegionID()) != null)
+		{
+			// Entering a place with a gear rule: the Gear tab picks it up on this redraw.
+			onChange.run();
+		}
 		long now = System.currentTimeMillis();
 		refreshRoster();
 		if (!member())
@@ -1208,6 +1266,9 @@ class GroupService
 		if (!session)
 		{
 			session = true;
+			// Fill your card now: turning the plugin on while logged in fires no container or stat events.
+			statsDirty = true;
+			carriedDirty = true;
 			extrasDirty = true;
 			Player player = client.getLocalPlayer();
 			if (player != null && player.getName() != null)
@@ -1231,21 +1292,77 @@ class GroupService
 		carriedDirty |= containers.tick();
 		GroupOutbox.Switches s = switches();
 		updateCarried(s);
-		if (!syncing())
+		if (syncing())
 		{
-			return;
+			flushGovernance();
+			sendBoardBeacon();
 		}
-		flushGovernance();
+		// Your own card is filled from this client, synced or not; only the party send waits on syncing.
+		pollStats(s);
 
-		if (s.stats)
-		{
-			pollStats(s);
-		}
-
-		if (s.extras && extrasDirty && ticksSinceExtras >= EXTRAS_INTERVAL_TICKS)
+		if (extrasDirty && ticksSinceExtras >= EXTRAS_INTERVAL_TICKS)
 		{
 			extrasDirty = false;
 			sendExtras(s);
+		}
+	}
+
+	/** Names already reported as removed this session, so each is logged once. */
+	private final Set<String> purgeLogged = new HashSet<>();
+
+	/**
+	 * Removes every entry filed under a name that is not on the group roster from this client's Log, storage log,
+	 * banks and live data. Each client runs this on its own copy, so the entries go from everyone's, including the
+	 * client that recorded them (Board 2026-11-17). Never the local player or a roster member, and nothing while
+	 * the roster is unknown.
+	 */
+	private void purgeNonRoster(GroupMembers roster)
+	{
+		String self = localName();
+		Set<String> hit = this.roster.purge(name -> EventBackfill.offRoster(roster, self, name));
+		if (hit.isEmpty())
+		{
+			return;
+		}
+		for (String name : hit)
+		{
+			if (purgeLogged.add(GroupMembers.key(name)))
+			{
+				log.debug("removed entries from {}: not on the group roster", name);
+			}
+		}
+		saveCache();
+		onChange.run();
+	}
+
+	/** Any thread: whether this client keeps the live status board, so its beacon goes out while it does. */
+	void keepingBoard(boolean keeping)
+	{
+		keepingBoard = keeping;
+	}
+
+	/**
+	 * Any thread: whether another member's client keeps the live status board, heard of in the last
+	 * {@link BoardBeacon#STALE_MS}. This client then posts no separate online or offline messages.
+	 */
+	boolean boardKeptByOthers(long now)
+	{
+		return boardBeacon.fresh(now);
+	}
+
+	/** Client thread, syncing: a beacon about once a minute while this client keeps the board. */
+	private void sendBoardBeacon()
+	{
+		if (!keepingBoard)
+		{
+			// The next time it keeps the board, the beacon goes out at once.
+			ticksSinceBeacon = STATS_HEARTBEAT_TICKS;
+			return;
+		}
+		if (++ticksSinceBeacon >= STATS_HEARTBEAT_TICKS)
+		{
+			ticksSinceBeacon = 0;
+			send(BoardBeacon.encode(gson, System.currentTimeMillis()));
 		}
 	}
 
@@ -1268,6 +1385,11 @@ class GroupService
 		boolean wasMember = member();
 		checkMember(now);
 		boolean isMember = member();
+		if (isMember)
+		{
+			// Another group's roster must never clear this group's cache.
+			purgeNonRoster(now);
+		}
 		changed |= wasMember != isMember;
 		if (now.known() && isMember)
 		{
@@ -1533,6 +1655,14 @@ class GroupService
 		return GroupMembers.UNKNOWN;
 	}
 
+	/** Client thread. The pet following the local player, by name; "" when none is out. */
+	private String followerName()
+	{
+		NPC pet = client.getFollower();
+		String name = pet == null ? null : pet.getName();
+		return name == null ? "" : name;
+	}
+
 	/** Client thread. Run energy, special attack and location fire no StatChanged; poll the cheap ints. */
 	private void pollStats(GroupOutbox.Switches s)
 	{
@@ -1544,9 +1674,14 @@ class GroupService
 		int x = at == null ? 0 : at.getX();
 		int y = at == null ? 0 : at.getY();
 		int plane = at == null ? 0 : at.getPlane();
+		MemberStatus status = MemberStatus.fromGame(client.getVarbitValue(VarbitID.PRAYER_ALLACTIVE),
+			client.getVarpValue(VarPlayerID.POISON), client.getVarpValue(VarPlayerID.DISEASE))
+			.withPet(followerName());
 		if (run != lastRun || spec != lastSpec || world != lastWorld || region != lastRegion
-			|| plane != lastPlane || Math.abs(x - lastX) + Math.abs(y - lastY) >= MOVE_TILES)
+			|| plane != lastPlane || Math.abs(x - lastX) + Math.abs(y - lastY) >= MOVE_TILES
+			|| !status.equals(lastStatus))
 		{
+			lastStatus = status;
 			lastRun = run;
 			lastSpec = spec;
 			lastWorld = world;
@@ -1558,7 +1693,8 @@ class GroupService
 		}
 		if (ticksSinceStats >= STATS_HEARTBEAT_TICKS)
 		{
-			// Nothing changed for a minute: send the same again so members still see us online.
+			// Nothing changed for a minute: recapture so your own card stays online, and while syncing send the
+			// same again so members still see us online.
 			lastStatsSent = null;
 			statsDirty = true;
 		}
@@ -1587,8 +1723,7 @@ class GroupService
 				GroupOutbox.bank(gson, switches(), lastBank).forEach(this::send);
 			}
 			// The joiner may have been offline for these: this is how "since you last played" works with no server.
-			List<GroupEvent> mine = roster.events().recentBy(localName(), System.currentTimeMillis());
-			GroupOutbox.events(gson, switches(), mine).forEach(this::send);
+			uploadOwnEvents();
 			if (lastActivity.active())
 			{
 				// A joiner mid-run sees it now, not at the next wave.
@@ -1611,7 +1746,36 @@ class GroupService
 		assembler.clear();
 		roster.clearStrangers();
 		resendLive();
+		if (syncing())
+		{
+			// Joining the sync later: what this player did while not synced goes up now (Board 2026-11-17).
+			uploadOwnEvents();
+		}
 		onChange.run();
+	}
+
+	/**
+	 * Sends this player's recent events, drops and log slots under the drops switch and every other kind under
+	 * "Share group events". Receivers keep their original times and log each once ({@link EventBackfill}).
+	 */
+	private void uploadOwnEvents()
+	{
+		if (!syncing() || !member())
+		{
+			return;
+		}
+		long now = System.currentTimeMillis();
+		List<GroupEvent> mine = EventBackfill.upload(roster, localName(), now);
+		List<GroupEvent> drops = new ArrayList<>();
+		for (GroupEvent e : mine)
+		{
+			if (e.type.logged())
+			{
+				drops.add(e);
+			}
+		}
+		GroupOutbox.events(gson, switches(), drops).forEach(this::send);
+		GroupOutbox.groupEvents(gson, config.groupShareEvents(), mine).forEach(this::send);
 	}
 
 	/**
@@ -1693,7 +1857,11 @@ class GroupService
 				if (roster.putStorage(change))
 				{
 					resolve(ItemCounts.ids(change.after(), change.took(), change.deposited()));
-					checkLowStock(change.after());
+					// A late or out-of-order visit is history: it must not alert on a stale snapshot (RUNELITE-510).
+					if (!EventBackfill.late(change.at(), now) && roster.storageAt() == change.at())
+					{
+						checkLowStock(change.after());
+					}
 					memberStorage(change);
 					saveCache();
 				}
@@ -1744,6 +1912,14 @@ class GroupService
 		if (ActivityCodec.isActivity(payload))
 		{
 			receiveActivity(name, payload);
+			return;
+		}
+		if (BoardBeacon.isBeacon(payload))
+		{
+			if (BoardBeacon.valid(gson, payload))
+			{
+				boardBeacon.heard(System.currentTimeMillis());
+			}
 			return;
 		}
 		if (g != null && GovernanceSync.isGovernance(payload) && g.receive(name, payload))
@@ -1811,6 +1987,7 @@ class GroupService
 		}
 		boolean added = false;
 		GroupEventEngine engine = events;
+		long now = System.currentTimeMillis();
 		for (GroupEvent e : received)
 		{
 			GroupEvent mine = e.withMember(name);
@@ -1819,11 +1996,25 @@ class GroupService
 			{
 				continue;
 			}
+			// A message carrying several events is catch-up, never something happening now (RUNELITE-510).
+			EventBackfill.Arrival arrival = EventBackfill.classify(roster.feed(), mine, now, received.size());
+			if (arrival == EventBackfill.Arrival.DUPLICATE)
+			{
+				continue;
+			}
 			resolve(e.items.keySet());
 			added |= logged;
 			if (engine != null)
 			{
-				engine.member(mine);
+				// Earlier events a member uploaded on joining the sync, or any catch-up batch, reach the Log only.
+				if (arrival == EventBackfill.Arrival.BACKFILL)
+				{
+					engine.backfill(mine);
+				}
+				else
+				{
+					engine.member(mine);
+				}
 			}
 		}
 		if (added)
@@ -1935,35 +2126,58 @@ class GroupService
 			skills.put(skill.getName(), new MemberStats.Level(client.getRealSkillLevel(skill),
 				client.getBoostedSkillLevel(skill)));
 		}
-		MemberStats stats = new MemberStats(skills, lastRun, lastSpec, lastWorld, lastRegion, lastX, lastY, lastPlane);
-		String payload = GroupOutbox.stats(gson, s, stats);
-		if (payload == null || Objects.equals(payload, lastStatsSent))
+		MemberStats stats = new MemberStats(skills, lastRun, lastSpec, lastWorld, lastRegion, lastX, lastY, lastPlane,
+			lastStatus);
+		String me = localName();
+		boolean changed = !stats.equals(roster.allStats().get(me));
+		roster.putStats(me, stats);
+		roster.heard(me, System.currentTimeMillis());
+		if (changed)
+		{
+			onChange.run();
+		}
+		String payload = syncing() ? GroupOutbox.stats(gson, s, stats) : null;
+		if (payload == null)
+		{
+			// Nothing goes out (sync off or the stats switch off); this still paces the next local capture.
+			ticksSinceStats = 0;
+			return;
+		}
+		if (Objects.equals(payload, lastStatsSent))
 		{
 			return;
 		}
 		send(payload);
 		lastStatsSent = payload;
 		ticksSinceStats = 0;
-		roster.putStats(localName(), stats);
-		roster.heard(localName(), System.currentTimeMillis());
-		onChange.run();
 	}
 
 	/** Client thread. */
 	private void sendExtras(GroupOutbox.Switches s)
 	{
 		MemberExtras extras = new MemberExtras(runePouch(), quiver(), seedVault, seedVaultAt);
-		String payload = GroupOutbox.extras(gson, s, extras);
-		if (payload == null || Objects.equals(payload, lastExtrasSent))
+		String me = localName();
+		boolean changed = !extras.equals(roster.extras().get(me));
+		if (changed)
+		{
+			// Names first: a changed card redraws straight away.
+			resolveNow(ItemCounts.ids(extras.runePouch, extras.quiver, extras.seedVault));
+			roster.putExtras(me, extras);
+			onChange.run();
+		}
+		String payload = syncing() ? GroupOutbox.extras(gson, s, extras) : null;
+		if (payload == null)
+		{
+			ticksSinceExtras = 0;
+			return;
+		}
+		if (Objects.equals(payload, lastExtrasSent))
 		{
 			return;
 		}
 		send(payload);
 		lastExtrasSent = payload;
 		ticksSinceExtras = 0;
-		resolveNow(ItemCounts.ids(extras.runePouch, extras.quiver, extras.seedVault));
-		roster.putExtras(localName(), extras);
-		onChange.run();
 	}
 
 	/** Client thread. Rune type varbits index the RUNEPOUCH_RUNE enum, the way the base rune pouch plugin reads them. */
@@ -2131,7 +2345,9 @@ class GroupService
 		}
 		resolveNow(storage.keySet());
 		GroupEventEngine engine = events;
-		for (LowStock.Alert alert : lowStock.check(storage, lookup))
+		// A member's first state after a restart or reconnect is a baseline, not an alert for every short item.
+		LowStock rules = lowStock;
+		for (LowStock.Alert alert : own ? rules.check(storage, lookup) : rules.checkMember(storage, lookup))
 		{
 			notifier.notify(GroupIronmanPlugin.NAME + ": " + alert.message());
 			if (engine != null)
@@ -2337,7 +2553,50 @@ class GroupService
 		{
 			names.add(self);
 		}
-		return new CompareTab.View(self, CompareSupport.figures(roster, names, view), names);
+		return new CompareTab.View(self, CompareSupport.figures(roster, names, view), names,
+			CompareSupport.banked(roster, names), CompareSupport.storageBanked(roster));
+	}
+
+	/** What the Gear tab shows: this player's last shared inventory and worn items, the region, and the group's items. */
+	GearTab.View gearView()
+	{
+		GroupCodec.Carried mine = roster.allCarried().get(self);
+		WorldPoint at = here;
+		return new GearTab.View(self, at == null ? 0 : at.getRegionID(),
+			mine == null ? Collections.emptyMap() : mine.inventory, mine == null ? Collections.emptyMap() : mine.worn,
+			roster.searchSources(), lookup);
+	}
+
+	/**
+	 * Gear tab: ask the group for {@code itemName}, or put it on this player's own shopping list. The id comes from
+	 * the item search on the client thread; {@code done} gets the line to show, on that thread.
+	 */
+	void gearItem(String itemName, boolean shopping, Consumer<String> done)
+	{
+		clientThread.invokeLater(() ->
+		{
+			Integer id = null;
+			for (ItemPrice p : itemManager.search(itemName))
+			{
+				if (GearChecks.matches(p.getName(), itemName))
+				{
+					id = p.getId();
+					names.putIfAbsent(p.getId(), p.getName());
+					break;
+				}
+			}
+			if (id == null)
+			{
+				done.accept("Could not find " + itemName + " to add.");
+				return;
+			}
+			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
+			boolean ok = shopping
+				? addShoppingList(itemName, "", Collections.emptyList(), Collections.singletonList(self), one)
+				: addRequest(itemName, one);
+			done.accept(ok ? (shopping ? "Added " + itemName + " to your shopping lists."
+				: "Asked the group for " + itemName + ".") : "Not added: log in first, or the list is full.");
+		});
 	}
 
 	/** "Who benefits most" for an item picked from the dropdown; {@code done} runs on the client thread. */
