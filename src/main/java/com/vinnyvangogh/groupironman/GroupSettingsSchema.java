@@ -144,7 +144,7 @@ final class GroupSettingsSchema
 		flag(PICKUP_SHOT, "Add picked-up screenshot", TIMING, GroupIronmanConfig::discordPickupShot);
 		timing(PICKUP_MINUTES, "Pickup wait (minutes)", 1, 30, GroupIronmanConfig::discordPickupMinutes);
 		timing(GRAVE_SHOT, "Grave picture (0 death, 1 now, 2 none)", 0, GraveScreenshot.values().length - 1,
-			c -> c.discordGravestoneScreenshot() == null ? 0 : c.discordGravestoneScreenshot().ordinal());
+			GroupSettingsSchema::graveShotOf);
 		flag(REPOST_BOARD, "Repost online board daily", TIMING, GroupIronmanConfig::discordRepostBoard);
 
 		ALL = Collections.unmodifiableList(new ArrayList<>(BY_KEY.values()));
@@ -152,6 +152,13 @@ final class GroupSettingsSchema
 
 	private GroupSettingsSchema()
 	{
+	}
+
+	/** The member's "Grave picture" as an ordinal; a config that has none (null) seeds "Where I died". */
+	private static long graveShotOf(GroupIronmanConfig config)
+	{
+		GraveScreenshot shot = config.discordGravestoneScreenshot();
+		return shot == null ? 0 : shot.ordinal();
 	}
 
 	private static void number(String key, String label, long min, long max, ToLongFunction<GroupIronmanConfig> seed)
