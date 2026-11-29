@@ -56,7 +56,7 @@ public class GimConfigPanelUiTest
 		});
 	}
 
-	/** Webhooks are Discord Relay's settings: GIM's page holds no secret field and no "Post to Discord". */
+	/** Webhooks are Discord Relay's settings: GIM's Discord sections hold no secret field and no "Post to Discord". */
 	@Test
 	public void noWebhookFieldsAreLeftInGimsSettings()
 	{
@@ -66,7 +66,10 @@ public class GimConfigPanelUiTest
 			h.setOpen("Discord: what to post", true);
 			h.setOpen("Discord: how to post", true);
 			SwingDriver ui = new SwingDriver(h.panel());
-			assertEquals(0, ui.all(JPasswordField.class).size());
+			// The group key in Group is the only secret left; the Discord sections hold none.
+			assertEquals(1, ui.all(JPasswordField.class).size());
+			assertEquals(0, new SwingDriver(h.section("Discord: what to post")).all(JPasswordField.class).size());
+			assertEquals(0, new SwingDriver(h.section("Discord: how to post")).all(JPasswordField.class).size());
 			ui.assertHides("Main webhook");
 			ui.assertShows("Don't post my events");
 			JCheckBox drop = new SwingDriver(h.section("Discord: what to post")).find(JCheckBox.class, b -> true,
