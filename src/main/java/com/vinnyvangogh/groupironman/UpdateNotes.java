@@ -28,10 +28,9 @@ final class UpdateNotes
 	 * release: an update to a version with no notes posts nothing.
 	 */
 	static final List<String> NOTES = Collections.unmodifiableList(Arrays.asList(
-		"Compare tab: members side by side, with banked experience; Leaderboard skill grid and personal bests.",
-		"Fight Caves, Inferno and Colosseum entry posts are on; set milestone waves and per-activity switches.",
+		"Discord posts now come from Discord Relay; install it from the Plugin Hub to keep posting.",
+		"Compare comes from Player Compare and Shopping from Group Shopping; both are on the Plugin Hub.",
 		"Group box shows short event lines with icons; new Group box size, icons and times settings.",
-		"Shopping: Path to / Path to next routes you to the next stop with the Shortest Path plugin.",
 		"Member login and logout banners and Log lines show at once. Type ::whatsnew to see these again."
 	));
 
@@ -40,9 +39,9 @@ final class UpdateNotes
 		"GIM Utilities is on. Everything starts off; turn on what you want.",
 		"1. Group: open the GIM Utilities panel, Create group key, send it to your group; everyone Pastes it and"
 			+ " clicks Join group sync.",
-		"2. Discord: Server Settings > Integrations > Webhooks > Copy URL, paste it in Configure GIM Utilities >"
-			+ " Discord: connection, and tick Post to Discord.",
-		"3. You get: shared banks and storage log, ::find, member cards, the Log, and Discord posts + banners for"
+		"2. Discord, Compare and Shopping are the Discord Relay, Player Compare and Group Shopping plugins on the"
+			+ " Plugin Hub; install what you want.",
+		"3. You get: shared banks and storage log, ::find, member cards, the Log, and banners for"
 			+ " drops, deaths, levels & more."
 	));
 

@@ -1604,7 +1604,7 @@ class GroupService
 		if (say && !toldNotMember && !name.isEmpty())
 		{
 			toldNotMember = true;
-			log.info("logged-in account is not in this client's group: nothing is posted, logged or shared for it");
+			log.debug("logged-in account is not in this client's group: nothing is posted, logged or shared for it");
 			tell(name + (r.verdict == GroupBinding.Verdict.NOT_MEMBER
 				? " isn't in the group this client is set up for" : " isn't on a Group Ironman group")
 				+ ": nothing is posted to Discord, logged or shared for this account.");

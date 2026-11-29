@@ -122,7 +122,9 @@ public class UpdateNotesTest
 		{
 			assertTrue(b.label + " missing", welcome.contains(b.label));
 		}
-		assertTrue(welcome.contains("Post to Discord"));
-		assertTrue(welcome.contains("Discord: connection"));
+		for (String companion : new String[]{"Discord Relay", "Player Compare", "Group Shopping"})
+		{
+			assertTrue(companion + " missing", welcome.contains(companion));
+		}
 	}
 }

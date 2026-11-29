@@ -1352,7 +1352,7 @@ class GroupEventEngine
 		int members = broadcastBurst.takeDropped();
 		if (own + members > 0)
 		{
-			log.info("login burst held and not posted: {} own events, {} member broadcasts", own, members);
+			log.debug("login burst held and not posted: {} own events, {} member broadcasts", own, members);
 		}
 	}
 
