@@ -176,7 +176,7 @@ public class PresenceDebounceTest
 		tickThrough(NOW + 30 * MIN, NOW + 33 * MIN, GRACE);
 		login(NOW + 40 * MIN, 303, "GroupShip", GRACE);
 		assertEquals(3, posted.size());
-		// What Discord Relay is handed for each: the member's name and the right heading (its payload tests
+		// What Discord Runner is handed for each: the member's name and the right heading (its payload tests
 		// check the embed and plain text built from these).
 		String[] titles = {"Online", "Offline", "Online"};
 		for (int i = 0; i < 3; i++)
@@ -184,7 +184,7 @@ public class PresenceDebounceTest
 			GroupEvent e = posted.get(i);
 			assertEquals("GroupShip", e.member);
 			assertEquals(titles[i], EventText.title(e));
-			Map<String, Object> sent = DiscordRelay.event(e, new FakeItems(), true, false, false);
+			Map<String, Object> sent = DiscordRunner.event(e, new FakeItems(), true, false, false);
 			assertEquals(titles[i], sent.get("title"));
 			String text = String.valueOf(sent.get("text"));
 			assertFalse(text, text.contains("You"));

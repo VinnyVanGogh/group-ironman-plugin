@@ -8,9 +8,9 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * A snapshot of the seven webhooks' settings (URL, poster-name choice, custom name). Discord Relay owns the
+ * A snapshot of the seven webhooks' settings (URL, poster-name choice, custom name). Discord Runner owns the
  * webhooks and does every post; GIM keeps this only for the group: the leader's "Share webhooks with the group"
- * signs Discord Relay's own webhooks into a {@link GroupWebhooks} document, and the live board's "who keeps it"
+ * signs Discord Runner's own webhooks into a {@link GroupWebhooks} document, and the live board's "who keeps it"
  * rule reads where the Online status posts would go ({@link BoardLines#keeps}).
  *
  * <ul>
@@ -43,7 +43,7 @@ final class Webhooks
 		}
 	}
 
-	/** No webhooks at all: Discord Relay not installed, or nothing set. */
+	/** No webhooks at all: Discord Runner not installed, or nothing set. */
 	static final Webhooks NONE = new Webhooks(Collections.<Webhook, Setting>emptyMap());
 
 	private static final Setting UNSET = new Setting("", DiscordPosterName.WEBHOOK, "");

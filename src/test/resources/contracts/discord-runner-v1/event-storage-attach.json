@@ -1,5 +1,5 @@
 {
-  "namespace": "discord-relay",
+  "namespace": "discord-runner",
   "name": "event",
   "data": {
     "v": 1,

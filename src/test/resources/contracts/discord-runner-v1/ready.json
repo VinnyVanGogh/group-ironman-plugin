@@ -1,9 +1,9 @@
 {
-  "namespace": "discord-relay",
+  "namespace": "discord-runner",
   "name": "ready",
   "data": {
     "v": 1,
-    "source": "discord-relay",
+    "source": "discord-runner",
     "version": "1.0.0",
     "enabled": true,
     "channels": {

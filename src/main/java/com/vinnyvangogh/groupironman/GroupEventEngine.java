@@ -68,12 +68,12 @@ import net.runelite.client.ui.overlay.OverlayManager;
  * Group events: notices this player's own (drops, pets, deaths, levels,
  * quests, logins, Barrows chests, storage visits), takes in members' from
  * {@link GroupService}, and feeds both outputs through one
- * {@link EventRouter}: Discord (own events only, handed to the Discord Relay
- * plugin, {@link DiscordRelay}) and the overlays (everyone's).
+ * {@link EventRouter}: Discord (own events only, handed to the Discord Runner
+ * plugin, {@link DiscordRunner}) and the overlays (everyone's).
  *
  * <p>Nothing is detected for a kind no output wants and the party is not
  * sent: every switch is off by default, so a fresh install does nothing here.
- * The plugin makes no network call of its own: Discord Relay posts.
+ * The plugin makes no network call of its own: Discord Runner posts.
  */
 @Slf4j
 class GroupEventEngine
@@ -103,7 +103,7 @@ class GroupEventEngine
 	/**
 	 * Before the split, GIM's own Discord state: the live board's message ids (this config key, then
 	 * {@link #BOARD_FILE}), and the open level-streak and grouped posts. Read only, once per run, and handed to
-	 * Discord Relay ({@link DiscordRelay#legacy}) so it keeps editing the same messages. Never written now.
+	 * Discord Runner ({@link DiscordRunner#legacy}) so it keeps editing the same messages. Never written now.
 	 */
 	static final String BOARD_KEY = "statusBoardMessage";
 	static final String BOARD_FILE = "status-board.txt";
@@ -161,13 +161,13 @@ class GroupEventEngine
 	private KeyManager keyManager;
 
 	private final ToastQueue toasts = new ToastQueue();
-	/** Every Discord post goes out through the Discord Relay plugin; set in {@link #startUp}. */
-	private DiscordRelay relay = new DiscordRelay(m ->
+	/** Every Discord post goes out through the Discord Runner plugin; set in {@link #startUp}. */
+	private DiscordRunner runner = new DiscordRunner(m ->
 	{
 	});
-	/** The pre-split Discord state was handed to Discord Relay this run ({@link DiscordRelay#legacy}). */
+	/** The pre-split Discord state was handed to Discord Runner this run ({@link DiscordRunner#legacy}). */
 	private volatile boolean legacySent;
-	/** A death frame is held in Discord Relay for the gravestone warning ({@link DiscordRelay#GRAVE}). Client thread. */
+	/** A death frame is held in Discord Runner for the gravestone warning ({@link DiscordRunner#GRAVE}). Client thread. */
 	private boolean graveHeld;
 	private final ProgressTracker progress = new ProgressTracker(Skill.values().length - 1);
 	/** Guards {@link #presence}: the client thread logs in and out, the executor polls. */
@@ -240,7 +240,7 @@ class GroupEventEngine
 	{
 		this.group = group;
 		group.events(this);
-		relay = new DiscordRelay(eventBus::post);
+		runner = new DiscordRunner(eventBus::post);
 		legacySent = false;
 		chooseOnlineStatus();
 		reloadConfig();
@@ -256,25 +256,25 @@ class GroupEventEngine
 	}
 
 	/**
-	 * Once this engine is on the event bus: asks Discord Relay to answer ({@code ready}, heard by
+	 * Once this engine is on the event bus: asks Discord Runner to answer ({@code ready}, heard by
 	 * {@link #onPluginMessage}). Until it does, nothing is posted and the settings show the install hint.
 	 */
-	void greetRelay()
+	void greetRunner()
 	{
-		relay.send(DiscordRelay.HELLO, DiscordRelay.hello(UpdateNotes.VERSION));
+		runner.send(DiscordRunner.HELLO, DiscordRunner.hello(UpdateNotes.VERSION));
 	}
 
-	/** True once Discord Relay has answered: GIM's Discord posts have somewhere to go. */
-	boolean relayInstalled()
+	/** True once Discord Runner has answered: GIM's Discord posts have somewhere to go. */
+	boolean runnerInstalled()
 	{
-		return relay.installed();
+		return runner.installed();
 	}
 
-	/** A message on RuneLite's bus: Discord Relay's {@code ready} or {@code bye}; anything else is ignored. */
+	/** A message on RuneLite's bus: Discord Runner's {@code ready} or {@code bye}; anything else is ignored. */
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
-		Webhooks own = relay.receive(message);
+		Webhooks own = runner.receive(message);
 		if (own == null)
 		{
 			return;
@@ -282,17 +282,17 @@ class GroupEventEngine
 		GroupService g = group;
 		if (g != null)
 		{
-			g.relayWebhooks(own);
+			g.runnerWebhooks(own);
 		}
-		if (relay.installed() && !legacySent)
+		if (runner.installed() && !legacySent)
 		{
 			legacySent = true;
-			relay.send(DiscordRelay.LEGACY, DiscordRelay.legacy(legacyBoards(), readData(LEVEL_FILE),
+			runner.send(DiscordRunner.LEGACY, DiscordRunner.legacy(legacyBoards(), readData(LEVEL_FILE),
 				readData(GROUPED_FILE)));
 		}
-		if (relay.installed())
+		if (runner.installed())
 		{
-			// What Relay holds was forgotten with the ready: the settings and board go again on the next tick.
+			// What Runner holds was forgotten with the ready: the settings and board go again on the next tick.
 			reloadConfig();
 		}
 	}
@@ -333,8 +333,8 @@ class GroupEventEngine
 		boxOverlay = null;
 		boardLoginAt = 0;
 		graveHeld = false;
-		// Discord Relay stops keeping the board for GIM and drops what it held for it.
-		relay.send(DiscordRelay.BYE, DiscordRelay.bye());
+		// Discord Runner stops keeping the board for GIM and drops what it held for it.
+		runner.send(DiscordRunner.BYE, DiscordRunner.bye());
 		toasts.clear();
 		// Held login events are dropped with the rest of the unsent posts.
 		gate.startOver();
@@ -360,16 +360,16 @@ class GroupEventEngine
 		sendSettings();
 	}
 
-	/** The group's Discord settings, to Discord Relay when they changed (or it has just answered). */
+	/** The group's Discord settings, to Discord Runner when they changed (or it has just answered). */
 	private void sendSettings()
 	{
-		if (!relay.installed())
+		if (!runner.installed())
 		{
 			return;
 		}
 		GroupSettingsSchema.Resolved v = resolved();
 		GroupService g = group;
-		relay.sendIfChanged(DiscordRelay.SETTINGS, DiscordRelay.settings(settings, v.intValue("discordQuietStart"),
+		runner.sendIfChanged(DiscordRunner.SETTINGS, DiscordRunner.settings(settings, v.intValue("discordQuietStart"),
 			v.intValue("discordQuietEnd"), offlineGrace(), eggSettings(),
 			BoardLines.effective(config.discordOnlineStatus(), v, webhooks()),
 			g == null ? null : g.sharedWebhooks()));
@@ -510,23 +510,23 @@ class GroupEventEngine
 	}
 
 	/**
-	 * Timer: the live board, when 'Online status' is the board, Discord Relay posts, and the Online status webhook
-	 * (or Main) is set. Members are read from the roster the party fills; Discord Relay posts and edits the
+	 * Timer: the live board, when 'Online status' is the board, Discord Runner posts, and the Online status webhook
+	 * (or Main) is set. Members are read from the roster the party fills; Discord Runner posts and edits the
 	 * message. On the leader's shared webhook only the leader's client keeps it ({@link BoardLines#keeps}).
 	 */
 	private void boardTick(long now)
 	{
-		boolean keep = relay.posting() && BoardLines.keeps(BoardLines.effective(config.discordOnlineStatus(),
+		boolean keep = runner.posting() && BoardLines.keeps(BoardLines.effective(config.discordOnlineStatus(),
 			resolved(), webhooks()), webhooks(), group.isLeader());
 		// Tells the party this client keeps the board, so the others post no separate online/offline messages.
 		group.keepingBoard(keep);
-		if (!relay.installed())
+		if (!runner.installed())
 		{
 			return;
 		}
 		// Board 2026-11-14: nothing goes out until the leader's role and the shared webhooks are in.
 		boolean settled = BoardLines.settled(boardLoginAt, now, group.cacheLoaded());
-		relay.sendIfChanged(DiscordRelay.BOARD, DiscordRelay.board(keep, settled, keep ? boardLines(now) : ""));
+		runner.sendIfChanged(DiscordRunner.BOARD, DiscordRunner.board(keep, settled, keep ? boardLines(now) : ""));
 	}
 
 	/** Timer: the board's lines now. Logged out too: the last plugin user's client marks the board stale. */
@@ -581,7 +581,7 @@ class GroupEventEngine
 
 	/**
 	 * Once per install: an upgrade keeps what its old "Online and offline" switch did ({@link OnlineStatus#upgrading}).
-	 * Both old switches are read as stored: their settings moved to Discord Relay ("discordOnline" was retired
+	 * Both old switches are read as stored: their settings moved to Discord Runner ("discordOnline" was retired
 	 * before that), and the stored values are never removed.
 	 */
 	private void chooseOnlineStatus()
@@ -774,10 +774,10 @@ class GroupEventEngine
 				continue;
 			}
 			router.route(e, own, settings, group.lookup);
-			if (own && e.type == GroupEvent.Type.STORAGE_SUMMARY && relay.installed())
+			if (own && e.type == GroupEvent.Type.STORAGE_SUMMARY && runner.installed())
 			{
 				// A big move's post lists the whole visit, whether or not the summary is switched on.
-				relay.send(DiscordRelay.EVENT, DiscordRelay.event(e, group.lookup, false, false, true));
+				runner.send(DiscordRunner.EVENT, DiscordRunner.event(e, group.lookup, false, false, true));
 			}
 		}
 		if (own && wanted(GroupEvent.Type.WEEKLY_RECAP))
@@ -989,7 +989,7 @@ class GroupEventEngine
 	/** A game message that is not a count: a pet or a collection log slot. */
 	private void gameMessage(String message, long now)
 	{
-		// A level-up line is Discord Relay's cue for the level-up's picture; it reads the chat itself.
+		// A level-up line is Discord Runner's cue for the level-up's picture; it reads the chat itself.
 		if (EventText.isPet(message) && wanted(GroupEvent.Type.PET))
 		{
 			own(GroupEvent.of(GroupEvent.Type.PET, now, group.localPlayer()).build());
@@ -1108,11 +1108,11 @@ class GroupEventEngine
 		{
 			deathPost(me, where);
 		}
-		// The death's frame, held by Discord Relay for the gravestone warning (its 'Grave picture' decides).
+		// The death's frame, held by Discord Runner for the gravestone warning (its 'Grave picture' decides).
 		if (wantsGraveFrame())
 		{
 			graveHeld = true;
-			relay.send(DiscordRelay.CAPTURE, DiscordRelay.capture(DiscordRelay.GRAVE));
+			runner.send(DiscordRunner.CAPTURE, DiscordRunner.capture(DiscordRunner.GRAVE));
 		}
 	}
 
@@ -1142,7 +1142,7 @@ class GroupEventEngine
 	/** The gravestone warning posts to Discord, so its death frame may be wanted. */
 	private boolean wantsGraveFrame()
 	{
-		return relay.posting() && settings.discord.contains(GroupEvent.Type.GRAVESTONE_EXPIRING)
+		return runner.posting() && settings.discord.contains(GroupEvent.Type.GRAVESTONE_EXPIRING)
 			&& webhooks().url(Webhook.of(GroupEvent.Type.GRAVESTONE_EXPIRING)) != null;
 	}
 
@@ -1152,7 +1152,7 @@ class GroupEventEngine
 		if (graveHeld)
 		{
 			graveHeld = false;
-			relay.send(DiscordRelay.RELEASE, DiscordRelay.release(DiscordRelay.GRAVE));
+			runner.send(DiscordRunner.RELEASE, DiscordRunner.release(DiscordRunner.GRAVE));
 		}
 	}
 
@@ -1256,7 +1256,7 @@ class GroupEventEngine
 		{
 			loginPending = true;
 		}
-		// A hop or logout flushes Discord Relay's held moments and ends its level streaks: it reads the game state.
+		// A hop or logout flushes Discord Runner's held moments and ends its level streaks: it reads the game state.
 		if (state == GameState.LOGIN_SCREEN)
 		{
 			// A world hop (HOPPING) is never a logout: it posts nothing, whatever the grace.
@@ -1542,7 +1542,7 @@ class GroupEventEngine
 
 	/**
 	 * The weekly recap when due. A first run records the time and sends nothing. The daily digest is Discord
-	 * Relay's, at the group's digest hour ({@code settings} message).
+	 * Runner's, at the group's digest hour ({@code settings} message).
 	 */
 	private void schedule(long now, String name)
 	{
@@ -1739,24 +1739,24 @@ class GroupEventEngine
 	}
 
 	/**
-	 * Router output: one of this player's events for its category's daily digest, held by Discord Relay. Separate
+	 * Router output: one of this player's events for its category's daily digest, held by Discord Runner. Separate
 	 * from {@link #toDiscord}: the digest is a summary on top, never a hold.
 	 */
 	private void toDigest(GroupEvent event)
 	{
-		if (relay.installed())
+		if (runner.installed())
 		{
-			relay.send(DiscordRelay.EVENT, DiscordRelay.event(event, group.lookup, false, true, false));
+			runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, false, true, false));
 		}
 	}
 
 	/**
 	 * Router output: one of this player's events (or one this client posts for the group) to post now. Discord
-	 * Relay groups a moment's events, picks the webhook and takes the picture.
+	 * Runner groups a moment's events, picks the webhook and takes the picture.
 	 */
 	private void toDiscord(GroupEvent event)
 	{
-		if (!relay.installed())
+		if (!runner.installed())
 		{
 			return;
 		}
@@ -1765,7 +1765,7 @@ class GroupEventEngine
 			// Another member's client keeps the live board: it already shows who is online, so no separate post.
 			return;
 		}
-		relay.send(DiscordRelay.EVENT, DiscordRelay.event(event, group.lookup, true, false, false));
+		runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, true, false, false));
 	}
 
 	/** The Easter egg settings now: the group's when it has them. Also read by the overlays for the 67/69 tag. */

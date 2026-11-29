@@ -55,7 +55,7 @@ public class GimConfigPanelUiTest
 		});
 	}
 
-	/** Webhooks are Discord Relay's settings: GIM's Discord sections hold no secret field and no "Post to Discord". */
+	/** Webhooks are Discord Runner's settings: GIM's Discord sections hold no secret field and no "Post to Discord". */
 	@Test
 	public void noWebhookFieldsAreLeftInGimsSettings()
 	{

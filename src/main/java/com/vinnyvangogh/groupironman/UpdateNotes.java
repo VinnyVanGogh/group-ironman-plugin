@@ -28,7 +28,7 @@ final class UpdateNotes
 	 * release: an update to a version with no notes posts nothing.
 	 */
 	static final List<String> NOTES = Collections.unmodifiableList(Arrays.asList(
-		"Discord posts now come from Discord Relay; install it from the Plugin Hub to keep posting.",
+		"Discord posts now come from Discord Runner; install it from the Plugin Hub to keep posting.",
 		"Compare comes from Player Compare and Shopping from Group Shopping; both are on the Plugin Hub.",
 		"Group box shows short event lines with icons; new Group box size, icons and times settings.",
 		"Member login and logout banners and Log lines show at once. Type ::whatsnew to see these again."
@@ -39,7 +39,7 @@ final class UpdateNotes
 		"GIM Utilities is on. Everything starts off; turn on what you want.",
 		"1. Group: open the GIM Utilities panel, Create group key, send it to your group; everyone Pastes it and"
 			+ " clicks Join group sync.",
-		"2. Discord, Compare and Shopping are the Discord Relay, Player Compare and Group Shopping plugins on the"
+		"2. Discord, Compare and Shopping are the Discord Runner, Player Compare and Group Shopping plugins on the"
 			+ " Plugin Hub; install what you want.",
 		"3. You get: shared banks and storage log, ::find, member cards, the Log, and banners for"
 			+ " drops, deaths, levels & more."

@@ -14,8 +14,8 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The live board's lines, which GIM works out from the group and hands to Discord Relay ({@link BoardLines}).
- * Posting and editing the message is Discord Relay's, tested there (StatusBoardTest moved with it).
+ * The live board's lines, which GIM works out from the group and hands to Discord Runner ({@link BoardLines}).
+ * Posting and editing the message is Discord Runner's, tested there (StatusBoardTest moved with it).
  */
 public class BoardLinesTest
 {
@@ -101,7 +101,7 @@ public class BoardLinesTest
 	/**
 	 * Board 2026-11-11: the last plugin user logs out. Its final lines keep every last seen, show the members no one
 	 * can see now as unknown, and say the board may be out of date as of the logout; they do not change as time
-	 * passes, so Discord Relay is not asked to edit again.
+	 * passes, so Discord Runner is not asked to edit again.
 	 */
 	@Test
 	public void theLastPluginUserLoggingOutMarksTheBoardStale()

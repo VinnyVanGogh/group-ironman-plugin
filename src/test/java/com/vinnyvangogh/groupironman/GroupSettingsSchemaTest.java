@@ -54,7 +54,7 @@ public class GroupSettingsSchemaTest
 		assertFalse(payload, payload.contains("SECRETTOKEN"));
 		assertFalse(payload, payload.contains("discord.com"));
 
-		// The leader's own webhooks, as Discord Relay reports them: every one set.
+		// The leader's own webhooks, as Discord Runner reports them: every one set.
 		java.util.Map<Webhook, Webhooks.Setting> all = new java.util.EnumMap<>(Webhook.class);
 		for (Webhook w : Webhook.values())
 		{

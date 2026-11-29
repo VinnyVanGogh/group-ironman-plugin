@@ -24,12 +24,12 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The Discord Relay contract, v1 (docs/contracts/discord-relay-v1.md): every message GIM sends matches its shared
- * fixture in src/test/resources/contracts/discord-relay-v1 (namespace, name, and each key's type and value), and
- * GIM reads Discord Relay's {@code ready} and {@code bye} fixtures. Discord Relay runs the same fixtures from its
+ * The Discord Runner contract, v1 (docs/contracts/discord-runner-v1.md): every message GIM sends matches its shared
+ * fixture in src/test/resources/contracts/discord-runner-v1 (namespace, name, and each key's type and value), and
+ * GIM reads Discord Runner's {@code ready} and {@code bye} fixtures. Discord Runner runs the same fixtures from its
  * side, so a change to either plugin that breaks the other fails here first.
  */
-public class DiscordRelayContractTest
+public class DiscordRunnerContractTest
 {
 	private static final long AT = 1767225600000L;
 	private static final Gson GSON = new GsonBuilder().serializeNulls().create();
@@ -50,12 +50,12 @@ public class DiscordRelayContractTest
 	};
 
 	private final List<PluginMessage> sent = new ArrayList<>();
-	private final DiscordRelay relay = new DiscordRelay(o -> sent.add((PluginMessage) o));
+	private final DiscordRunner runner = new DiscordRunner(o -> sent.add((PluginMessage) o));
 
 	private static JsonObject fixture(String name)
 	{
-		String path = "/contracts/discord-relay-v1/" + name + ".json";
-		try (InputStream in = DiscordRelayContractTest.class.getResourceAsStream(path))
+		String path = "/contracts/discord-runner-v1/" + name + ".json";
+		try (InputStream in = DiscordRunnerContractTest.class.getResourceAsStream(path))
 		{
 			assertNotNull("missing fixture " + path, in);
 			try (Reader r = new InputStreamReader(in, StandardCharsets.UTF_8))
@@ -72,7 +72,7 @@ public class DiscordRelayContractTest
 	/** {@code name}'s message as GIM sends it equals the fixture: namespace, name and data. */
 	private void matches(String fixture, String name, Map<String, Object> data)
 	{
-		relay.send(name, data);
+		runner.send(name, data);
 		PluginMessage m = sent.remove(sent.size() - 1);
 		JsonObject want = fixture(fixture);
 		assertEquals(want.get("namespace").getAsString(), m.getNamespace());
@@ -94,39 +94,39 @@ public class DiscordRelayContractTest
 	@Test
 	public void hello()
 	{
-		matches("hello", DiscordRelay.HELLO, DiscordRelay.hello("1.0.0"));
+		matches("hello", DiscordRunner.HELLO, DiscordRunner.hello("1.0.0"));
 	}
 
 	@Test
 	public void bye()
 	{
-		matches("bye", DiscordRelay.BYE, DiscordRelay.bye());
+		matches("bye", DiscordRunner.BYE, DiscordRunner.bye());
 	}
 
 	@Test
 	public void captureAndRelease()
 	{
-		matches("capture", DiscordRelay.CAPTURE, DiscordRelay.capture(DiscordRelay.GRAVE));
-		matches("release", DiscordRelay.RELEASE, DiscordRelay.release(DiscordRelay.GRAVE));
+		matches("capture", DiscordRunner.CAPTURE, DiscordRunner.capture(DiscordRunner.GRAVE));
+		matches("release", DiscordRunner.RELEASE, DiscordRunner.release(DiscordRunner.GRAVE));
 	}
 
 	@Test
 	public void legacy()
 	{
-		matches("legacy", DiscordRelay.LEGACY, DiscordRelay.legacy("w111\t1234567890\t20454\t", null, null));
+		matches("legacy", DiscordRunner.LEGACY, DiscordRunner.legacy("w111\t1234567890\t20454\t", null, null));
 	}
 
 	@Test
 	public void board()
 	{
 		String lines = "🟢 **Alice** online (world 302)\n🔴 **Bob** last seen <t:1767225000:R> on world 330";
-		matches("board", DiscordRelay.BOARD, DiscordRelay.board(true, true, lines));
+		matches("board", DiscordRunner.BOARD, DiscordRunner.board(true, true, lines));
 	}
 
 	@Test
 	public void boardNotKeptSendsNoLines()
 	{
-		Map<String, Object> m = DiscordRelay.board(false, true, "anything");
+		Map<String, Object> m = DiscordRunner.board(false, true, "anything");
 		assertEquals(false, m.get("keep"));
 		assertEquals("", m.get("lines"));
 	}
@@ -136,7 +136,7 @@ public class DiscordRelayContractTest
 	{
 		GroupEvent e = GroupEvent.of(GroupEvent.Type.DROP, AT, "Alice").text("Abyssal demon")
 			.items(items(4151, 1, 526, 2)).number(120).build();
-		matches("event-drop", DiscordRelay.EVENT, DiscordRelay.event(e, LOOKUP, true, false, false));
+		matches("event-drop", DiscordRunner.EVENT, DiscordRunner.event(e, LOOKUP, true, false, false));
 	}
 
 	@Test
@@ -144,7 +144,7 @@ public class DiscordRelayContractTest
 	{
 		GroupEvent e = GroupEvent.of(GroupEvent.Type.LEVEL_UP, AT, "Alice").text("Attack").number(67).previous(66)
 			.world(302).build();
-		matches("event-level-digest", DiscordRelay.EVENT, DiscordRelay.event(e, LOOKUP, false, true, false));
+		matches("event-level-digest", DiscordRunner.EVENT, DiscordRunner.event(e, LOOKUP, false, true, false));
 	}
 
 	@Test
@@ -152,7 +152,7 @@ public class DiscordRelayContractTest
 	{
 		GroupEvent e = GroupEvent.of(GroupEvent.Type.STORAGE_SUMMARY, AT, "Alice").items(items(526, 2))
 			.taken(items(4151, 1)).build();
-		matches("event-storage-attach", DiscordRelay.EVENT, DiscordRelay.event(e, LOOKUP, false, false, true));
+		matches("event-storage-attach", DiscordRunner.EVENT, DiscordRunner.event(e, LOOKUP, false, false, true));
 	}
 
 	@Test
@@ -160,15 +160,15 @@ public class DiscordRelayContractTest
 	{
 		GroupEvent e = GroupEvent.of(GroupEvent.Type.GRAVESTONE_EXPIRING, AT, "Alice").number(3).world(302)
 			.location("Lumbridge").build();
-		matches("event-gravestone", DiscordRelay.EVENT, DiscordRelay.event(e, LOOKUP, true, false, false));
+		matches("event-gravestone", DiscordRunner.EVENT, DiscordRunner.event(e, LOOKUP, true, false, false));
 	}
 
 	@Test
 	public void noScreenshotForLoginsOrOtherMembersBroadcasts()
 	{
-		assertEquals(DiscordRelay.SHOT_NONE, DiscordRelay.screenshot(
+		assertEquals(DiscordRunner.SHOT_NONE, DiscordRunner.screenshot(
 			GroupEvent.of(GroupEvent.Type.ONLINE, AT, "Alice").text("online").build()));
-		assertEquals(DiscordRelay.SHOT_NONE, DiscordRelay.screenshot(
+		assertEquals(DiscordRunner.SHOT_NONE, DiscordRunner.screenshot(
 			GroupEvent.of(GroupEvent.Type.QUEST, AT, "Bob").text("Cook's Assistant").broadcast(true).build()));
 	}
 
@@ -187,19 +187,19 @@ public class DiscordRelayContractTest
 			DiscordPosterName.GIM_UTILITIES, ""));
 		hooks.put(Webhook.DEATHS, new Webhooks.Setting("", DiscordPosterName.CUSTOM, "Grim"));
 		GroupWebhooks shared = new GroupWebhooks("group", 1, AT, "Alice", "key", true, hooks, "sig");
-		matches("settings", DiscordRelay.SETTINGS, DiscordRelay.settings(s, 23, 7, 2,
+		matches("settings", DiscordRunner.SETTINGS, DiscordRunner.settings(s, 23, 7, 2,
 			new EasterEggs.Settings(true, 1_000_000, 1_000_000), OnlineStatus.LIVE_BOARD, shared));
 	}
 
 	@Test
 	public void sendIfChangedSendsOnceUntilReady()
 	{
-		Map<String, Object> board = DiscordRelay.board(true, true, "x");
-		relay.sendIfChanged(DiscordRelay.BOARD, board);
-		relay.sendIfChanged(DiscordRelay.BOARD, DiscordRelay.board(true, true, "x"));
+		Map<String, Object> board = DiscordRunner.board(true, true, "x");
+		runner.sendIfChanged(DiscordRunner.BOARD, board);
+		runner.sendIfChanged(DiscordRunner.BOARD, DiscordRunner.board(true, true, "x"));
 		assertEquals(1, sent.size());
-		relay.receive(inbound("ready"));
-		relay.sendIfChanged(DiscordRelay.BOARD, board);
+		runner.receive(inbound("ready"));
+		runner.sendIfChanged(DiscordRunner.BOARD, board);
 		assertEquals("a new ready forgets what was sent", 2, sent.size());
 	}
 
@@ -212,13 +212,13 @@ public class DiscordRelayContractTest
 	}
 
 	@Test
-	public void readyMarksRelayInstalledAndReadsItsWebhooks()
+	public void readyMarksRunnerInstalledAndReadsItsWebhooks()
 	{
-		assertFalse(relay.installed());
-		Webhooks own = relay.receive(inbound("ready"));
-		assertTrue(relay.installed());
-		assertTrue(relay.posting());
-		assertEquals("1.0.0", relay.relayVersion());
+		assertFalse(runner.installed());
+		Webhooks own = runner.receive(inbound("ready"));
+		assertTrue(runner.installed());
+		assertTrue(runner.posting());
+		assertEquals("1.0.0", runner.runnerVersion());
 		assertNotNull(own);
 		assertEquals("https://discord.com/api/webhooks/333/onlinetoken", own.url(Webhook.ONLINE));
 		assertEquals("Drops falls back to Main", "https://discord.com/api/webhooks/111/maintoken",
@@ -228,31 +228,31 @@ public class DiscordRelayContractTest
 	}
 
 	@Test
-	public void byeMarksRelayGone()
+	public void byeMarksRunnerGone()
 	{
-		relay.receive(inbound("ready"));
+		runner.receive(inbound("ready"));
 		Map<String, Object> bye = new java.util.HashMap<>();
 		bye.put("v", 1);
-		bye.put("source", DiscordRelay.RELAY);
-		Webhooks own = relay.receive(new PluginMessage(DiscordRelay.NAMESPACE, DiscordRelay.BYE, bye));
-		assertFalse(relay.installed());
+		bye.put("source", DiscordRunner.RUNNER);
+		Webhooks own = runner.receive(new PluginMessage(DiscordRunner.NAMESPACE, DiscordRunner.BYE, bye));
+		assertFalse(runner.installed());
 		assertFalse(own.any());
 	}
 
 	@Test
 	public void ignoresItsOwnMessagesAndOtherNamespaces()
 	{
-		assertNull(relay.receive(new PluginMessage(DiscordRelay.NAMESPACE, DiscordRelay.READY,
-			DiscordRelay.hello("1.0.0"))));
+		assertNull(runner.receive(new PluginMessage(DiscordRunner.NAMESPACE, DiscordRunner.READY,
+			DiscordRunner.hello("1.0.0"))));
 		JsonObject f = fixture("ready");
-		assertNull(relay.receive(new PluginMessage("shortestpath", "ready",
+		assertNull(runner.receive(new PluginMessage("shortestpath", "ready",
 			GSON.fromJson(f.get("data"), Map.class))));
-		assertFalse(relay.installed());
+		assertFalse(runner.installed());
 	}
 
 	@Test
 	public void installHintIsTheBoardsLine()
 	{
-		assertEquals("Install Discord Relay to post to Discord", DiscordRelay.INSTALL_HINT);
+		assertEquals("Install Discord Runner to post to Discord", DiscordRunner.INSTALL_HINT);
 	}
 }

@@ -63,7 +63,7 @@ final class SharingPrompt
 		}
 	}
 
-	/** What the card shows. Posting to Discord is Discord Relay's own switch, so the card has one button. */
+	/** What the card shows. Posting to Discord is Discord Runner's own switch, so the card has one button. */
 	static final class Card
 	{
 		final boolean sharing;

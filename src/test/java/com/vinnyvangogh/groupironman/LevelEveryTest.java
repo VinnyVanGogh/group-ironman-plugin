@@ -108,7 +108,7 @@ public class LevelEveryTest
 			levels.route(GroupEvent.of(GroupEvent.Type.LEVEL_UP, NOW, "Alex").text("Attack").number(level)
 				.previous(level - 1).build(), true, s, items);
 		}
-		// Only 60 and 65 reach Discord Relay, which combines them into one streak card (its LevelThreads test).
+		// Only 60 and 65 reach Discord Runner, which combines them into one streak card (its LevelThreads test).
 		assertEquals(2, posted.size());
 		assertEquals(60, posted.get(0).number);
 		assertEquals(65, posted.get(1).number);

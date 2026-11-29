@@ -100,8 +100,8 @@ public class PluginIdentityTest
 		// (In-game, Board 2026-11-14) adds one more, off: a chat line near a shop selling something a list still
 		// needs. Shopping requests (Board 2026-11-14) are one more kind, so two more switches, both off.
 		// Live activities Slice A adds four kinds (start, wave, completion, death): eight more switches, all off.
-		// Discord Relay split: "Post to Discord", "Attach a screenshot", "Add picked-up screenshot", "Repost board
-		// daily" and the hidden "Online and offline" moved to Discord Relay: five fewer.
+		// Discord Runner split: "Post to Discord", "Attach a screenshot", "Add picked-up screenshot", "Repost board
+		// daily" and the hidden "Online and offline" moved to Discord Runner: five fewer.
 		assertEquals(10 + 4 + 2 * GroupEvent.Type.values().length + GroupEvent.Category.values().length + 1 + 1 + 1
 			+ 1 + 1 + 1 + 1 + 1 + 1 + 3 - 5 - 2, switches);
 		// "Add picked-up screenshot" (Discord, Board 2026-11-18) is one more switch, off.
@@ -113,7 +113,7 @@ public class PluginIdentityTest
 		// login alert ("Banner: Online") and "Banner: Everyone online" stay off.
 		// Activity entered is on in both places and the three per-activity "Activity posts" switches are on
 		// (Board 2026-11-18); they post nothing until Discord or banners are turned on.
-		// Five switches moved to Discord Relay: Post to Discord, screenshots, picked-up screenshot, repost board and
+		// Five switches moved to Discord Runner: Post to Discord, screenshots, picked-up screenshot, repost board and
 		// the retired "Online and offline".
 		// Two switches moved to Group Shopping: "Path stop card" and "Shopping: shop alert".
 		assertEquals(109, switches);

@@ -19,12 +19,12 @@ Legend: **done** = already true, **fixed** = changed in this PR, **BOARD** = onl
 | 4 | Licence BSD-2 at repo root (`LICENSE`) | done | preflight "permissive licence" |
 | 5 | Third-party attribution: RuneLite region names and Time Tracking values (BSD-2), OSRS Wiki Group Ironman requirements (CC BY-NC-SA) | done | `THIRD_PARTY_NOTICES.md`, README footer |
 | 6 | No reflection, processes, JNI/Unsafe, serialization, dynamic loading, `Thread.sleep`, blocking `shutDown`, `java.awt.Desktop`, forbidden HTTP client, constructed Gson | done | preflight, all "ok" |
-| 7 | No network calls of its own (no OkHttp, URL or HTTP code in `src/main`), so no `warning=` is needed. Discord posting moved to Discord Relay. | done | `grep` for `okHttp\|newCall\|HttpUrl\|http(s)://` in `src/main/java` finds nothing |
+| 7 | No network calls of its own (no OkHttp, URL or HTTP code in `src/main`), so no `warning=` is needed. Discord posting moved to Discord Runner. | done | `grep` for `okHttp\|newCall\|HttpUrl\|http(s)://` in `src/main/java` finds nothing |
 | 8 | Party join is only ever a player click (*Join group sync*, *Paste group key*, the chat reminder); nothing joins on login | done | `GroupService.joinGroup`, `GroupSync.join`; preflight R24 flags `changeParty` at `GroupService.java:414` but it is the click path. Expect a reviewer question; the answer is in the Javadoc above `joinGroup`. |
 | 9 | Config group `gimutilities` is specific and distinct from Hub "Group Iron Man" (`groupironman`) and Build Guard | done | preflight; `PluginIdentityTest` |
 | 10 | No config key renamed without a migration | done | Removed keys are kept in storage; companions read them read-only (`docs/contracts/*.md` migration tables) |
 | 11 | `log.info` in per-event paths | fixed | `GroupService` (account not in group) and `GroupEventEngine` (login burst held) now `log.debug` |
-| 12 | Stale first-login chat text (welcome step 2 told players to paste a Discord webhook under *Discord: connection*, a section that no longer exists; the update notes advertised Compare and Path to) | fixed | `UpdateNotes.WELCOME` / `NOTES` now name Discord Relay, Player Compare, Group Shopping; `UpdateNotesTest` updated |
+| 12 | Stale first-login chat text (welcome step 2 told players to paste a Discord webhook under *Discord: connection*, a section that no longer exists; the update notes advertised Compare and Path to) | fixed | `UpdateNotes.WELCOME` / `NOTES` now name Discord Runner, Player Compare, Group Shopping; `UpdateNotesTest` updated |
 | 13 | Merge conflicts between the split (#147) and main's #142 / #145 | fixed | `GroupEventEngine`, `GroupIronmanPlugin` resolved for the split; `PathStopOverlay` and `PathStopMenuTest` removed (moved to Group Shopping); `NeverOpensWorldMapTest` now allows the three companion bridge classes to send `PluginMessage` |
 | 14 | Size under the 200k automatic-review limit | done | `python3 tools/tokens.py`: **191,036** bot estimate (166,840 raw chars/4); main was 264,713. **Margin is 8,964 tokens; any feature added before submitting needs a matching cut.** |
 | 15 | README and SETUP describe what ships (companions section, install hints, no dead Discord/Compare/Shopping sections) | done | `663fc4a`; every config key named in README/SETUP exists in `GroupIronmanConfig` (checked by script) |
@@ -56,16 +56,16 @@ returned null and `Quest.getState` threw. Fixed in the test setup only (`ticksSi
 main code unchanged. **Not yet re-run:** this sandbox skips both tests (no Mockito agent), so the
 post-fix total is unverified. Re-run `./gradlew test` on the Board's Mac and record the totals
 here; the expected result is 0 failed.
-`ContractTests` (`DiscordRelayContractTest`, `PlayerCompareContractTest`,
+`ContractTests` (`DiscordRunnerContractTest`, `PlayerCompareContractTest`,
 `GroupShoppingContractTest`) and `UpdateNotesTest` pass.
 
 ## Blockers
 
-0. **Order (Board 2026-11-29): Discord Relay and Group Shopping launch first. GIM submits
+0. **Order (Board 2026-11-29): Discord Runner and Group Shopping launch first. GIM submits
    to the Hub only after both are live.** `UpdateNotes.java` already tells players the
    companions are on the Hub, so it is only true once they are. Do not submit GIM before then.
 1. **Companions are not on the Hub.** Players lose Discord posting, Compare and Shopping
-   until they install them. Per the contracts: Discord Relay "must reach the Plugin Hub
+   until they install them. Per the contracts: Discord Runner "must reach the Plugin Hub
    first (Board 2026-11-25)"; Group Shopping "should be on the Hub before (or with) the
    GIM update that removes the tab". Repos: `VinnyVanGogh/discord-relay-plugin`,
    `VinnyVanGogh/player-compare-plugin` (a "Group" source in Player Compare),
@@ -90,14 +90,14 @@ key. For party checks you need two clients (`-PaltHome`, see `SETUP.md` section 
 Without any companion installed:
 
 1. First login on a fresh profile: the four welcome chat lines appear; step 2 names
-   Discord Relay, Player Compare and Group Shopping (no Discord webhook instructions).
+   Discord Runner, Player Compare and Group Shopping (no Discord webhook instructions).
 2. **Group** tab: *Create group key*, then on the second client *Paste group key* and
    *Join group sync*. Nothing joins until you click. Members, stats, banks and the Log fill in.
 3. Banks, Storage, Find tabs and `::find`: items from the second client show up.
 4. Group box overlay, an event banner (level up or a drop) and *Members on world map*.
 5. **Compare** tab shows *Install Player Compare to compare your group*; **Shopping**
    shows *Install Group Shopping for shared shopping lists*; Settings shows
-   *Install Discord Relay to post to Discord*.
+   *Install Discord Runner to post to Discord*.
 6. Settings: every section opens; each name in `SETUP.md` exists; changing a switch is
    honoured (group-shared settings are read-only on a non-leader).
 7. Turn the plugin off and on; log out and in; no errors in the RuneLite console, and no
@@ -105,7 +105,7 @@ Without any companion installed:
 
 With the three companions installed (dev builds):
 
-8. Discord Relay: on login, the hand-off completes (`hello` / `ready`); a level up posts
+8. Discord Runner: on login, the hand-off completes (`hello` / `ready`); a level up posts
    to a test webhook; the old GIM webhook settings were picked up.
 9. Player Compare: the **Compare** tab opens its Group view with the group's shared stats.
 10. Group Shopping: the **Shopping** tab opens the lists; a list edit on one client

@@ -232,8 +232,8 @@ class GroupService
 	private volatile GovernanceSync governance;
 	/** The leader's signed webhooks document as the cache file keeps it, or null. Never put in the config. */
 	private volatile String cachedWebhooks;
-	/** This member's own webhooks, from Discord Relay ({@link #relayWebhooks(Webhooks)}). */
-	private volatile Webhooks relayWebhooks = Webhooks.NONE;
+	/** This member's own webhooks, from Discord Runner ({@link #runnerWebhooks(Webhooks)}). */
+	private volatile Webhooks runnerWebhooks = Webhooks.NONE;
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
 	/**
@@ -874,26 +874,26 @@ class GroupService
 	}
 
 	/**
-	 * This member's own webhooks, as Discord Relay reported them ({@code ready} message); none while it is not
+	 * This member's own webhooks, as Discord Runner reported them ({@code ready} message); none while it is not
 	 * installed. GIM never posts with them: they are read only to share them and to place the live board.
 	 */
-	void relayWebhooks(Webhooks own)
+	void runnerWebhooks(Webhooks own)
 	{
 		Webhooks next = own == null ? Webhooks.NONE : own;
-		boolean changed = next != relayWebhooks;
-		relayWebhooks = next;
+		boolean changed = next != runnerWebhooks;
+		runnerWebhooks = next;
 		if (changed)
 		{
 			republishWebhooks();
 		}
-		// The settings tab's install hint follows Discord Relay coming and going.
+		// The settings tab's install hint follows Discord Runner coming and going.
 		onChange.run();
 	}
 
 	/** The leader's "Share webhooks with the group". False when refused: this client is not the leader. */
 	boolean shareWebhooks(boolean share)
 	{
-		return asSelf(governance, g -> g.shareWebhooks(self, share, relayWebhooks, System.currentTimeMillis()));
+		return asSelf(governance, g -> g.shareWebhooks(self, share, runnerWebhooks, System.currentTimeMillis()));
 	}
 
 	/** The leader's shared webhooks this client holds, or null when the leader shares none. */
@@ -905,12 +905,12 @@ class GroupService
 
 	/**
 	 * Where this client's posts go: its own webhooks, with the leader's shared ones filling every field it left
-	 * empty ({@link Webhooks#withGroup}). Discord Relay applies the same rule to the {@code shared} webhooks GIM
+	 * empty ({@link Webhooks#withGroup}). Discord Runner applies the same rule to the {@code shared} webhooks GIM
 	 * sends it; GIM reads this only to decide who keeps the live board.
 	 */
 	Webhooks webhooks()
 	{
-		return relayWebhooks.withGroup(sharedWebhooks());
+		return runnerWebhooks.withGroup(sharedWebhooks());
 	}
 
 	/** True when this client is the group's leader, holding the leader's key. */
@@ -926,7 +926,7 @@ class GroupService
 		GovernanceSync g = governance;
 		if (g != null && sharedWebhooks() != null && isLeader())
 		{
-			g.shareWebhooks(self, true, relayWebhooks, System.currentTimeMillis());
+			g.shareWebhooks(self, true, runnerWebhooks, System.currentTimeMillis());
 		}
 	}
 

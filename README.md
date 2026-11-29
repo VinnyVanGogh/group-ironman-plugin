@@ -9,7 +9,7 @@ plugins can run side by side.
 Three companion plugins from the Plugin Hub add more, and GIM Utilities hands
 them your group's data so they feel built in:
 
-- **Discord Relay** posts your group's events to Discord.
+- **Discord Runner** posts your group's events to Discord.
 - **Player Compare** draws the **Compare** tab (leaderboard, banked XP, gear).
 - **Group Shopping** draws the **Shopping** tab (shared lists, requests,
   *Path to*).
@@ -33,7 +33,7 @@ to install. Everything else works on its own.
    a *Group sync is off - click to join* banner and one chat reminder per login
    show; right-click the banner and pick **Join group sync** to join from
    there. The built-in Party plugin is not needed.
-5. Optional: install **Discord Relay**, **Player Compare** and **Group
+5. Optional: install **Discord Runner**, **Player Compare** and **Group
    Shopping** from the Plugin Hub for Discord posts, Compare and Shopping.
 
 Anyone with your group key can join that party, so share it only inside your
@@ -125,9 +125,9 @@ settings**. Below it sit ten tabs:
 - **Settings** (panel tab): ECDSA-signed group leader and editor roles, one
   group-wide set of thresholds and event switches (saved by the leader or an
   editor, read-only for other members, with version history), optional
-  leader-shared Discord webhooks (taken from the leader's Discord Relay),
+  leader-shared Discord webhooks (taken from the leader's Discord Runner),
   per-member Discord and banner opt-outs, and a read-only **Who posts what**
-  table. Without Discord Relay it shows *Install Discord Relay to post to
+  table. Without Discord Runner it shows *Install Discord Runner to post to
   Discord*.
 
   <details><summary>As the leader</summary>
@@ -159,14 +159,14 @@ settings**. Below it sit ten tabs:
   offline, everyone online, "back after a break", weekly recaps and Barrows
   chests—plus desktop notifications for *Storage minimums* and *Show members on
   world map*. Each event can go to:
-  - **Discord**, through the **Discord Relay** plugin. GIM Utilities decides
+  - **Discord**, through the **Discord Runner** plugin. GIM Utilities decides
     which events go out and which member's client posts them (the group's
     switches, thresholds, opt-outs, the *Live board* lines, daily digest
     categories, quiet hours, Easter egg settings, and single-poster relay of
-    in-game Group broadcasts for *Members without the plugin*). Discord Relay
+    in-game Group broadcasts for *Members without the plugin*). Discord Runner
     holds the webhooks and does the posting: embeds or plain text, combined
     level-ups and grouped posts, screenshots, role mentions and the daily
-    digest. Your existing webhook settings carry over to Discord Relay on its
+    digest. Your existing webhook settings carry over to Discord Runner on its
     first run.
   - **In-game**, via deduplicated *Banner:* toasts (*Top centre*, *Top left*,
     *Top right*, *Above chatbox* or *Above player*, dismissable by hotkey or
@@ -178,7 +178,7 @@ settings**. Below it sit ten tabs:
 - **RuneLite configuration:** seven sections—*Group* (open by default) and
   *Discord: what to post*, *Discord: how to post*, *Discord: daily digest*,
   *In-game*, *Thresholds* and *Advanced* (closed by default). Webhook URLs and
-  poster names live in Discord Relay's settings. Full setting reference:
+  poster names live in Discord Runner's settings. Full setting reference:
   [SETUP.md](SETUP.md#settings).
 
 ## Privacy and network
@@ -187,19 +187,19 @@ GIM Utilities runs no server of its own and makes no network calls of its own
 beyond RuneLite's. Group sync travels only through RuneLite's built-in
 `PartyService`, restricted to names on your in-game Group Ironman roster, and
 hiscore lookups read only from Jagex's official hiscores through RuneLite's
-`HiscoreClient`. Discord posts are made by the separate **Discord Relay**
+`HiscoreClient`. Discord posts are made by the separate **Discord Runner**
 plugin, which stays off until you turn it on there; GIM Utilities passes it
 events inside your own RuneLite client (RuneLite's `PluginMessage`), never over
 the network.
 
 ## Discord
 
-Install **Discord Relay** from the Plugin Hub, turn on its *Post to Discord*
+Install **Discord Runner** from the Plugin Hub, turn on its *Post to Discord*
 and set its webhooks there. GIM Utilities' *Discord: what to post*, *how to
 post* and *daily digest* sections (shared by the group leader or an editor)
 still choose which events go to Discord, and each event names the channel it
 belongs to: Main, Online status, Drops & loot, Progress, Deaths & danger, Group
-storage or Daily digest. Leave a channel's webhook empty in Discord Relay and
+storage or Daily digest. Leave a channel's webhook empty in Discord Runner and
 its posts go to Main.
 
 ## License

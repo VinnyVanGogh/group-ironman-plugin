@@ -8,7 +8,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** The weekly recap's schedule and tally. The daily digest's queue and schedule moved to Discord Relay. */
+/** The weekly recap's schedule and tally. The daily digest's queue and schedule moved to Discord Runner. */
 public class DigestTest
 {
 	private static final ZoneId UTC = ZoneOffset.UTC;

@@ -16,7 +16,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The "Turn on sharing" card: one click after pasting the key, nothing on without it (Board 2026-11-13). Its old
- * "Post my events to Discord" button went with the Discord settings to Discord Relay.
+ * "Post my events to Discord" button went with the Discord settings to Discord Runner.
  */
 public class SharingPromptTest
 {

@@ -58,8 +58,8 @@ import net.runelite.client.ui.overlay.OverlayMenuEntry;
  *
  * <p>Party traffic goes only through RuneLite's own {@code PartyService}. The
  * plugin makes no network call of its own and runs no server: Discord posts are
- * the separate Discord Relay plugin's, handed over through RuneLite's
- * {@code PluginMessage} ({@link DiscordRelay}). It joins the
+ * the separate Discord Runner plugin's, handed over through RuneLite's
+ * {@code PluginMessage} ({@link DiscordRunner}). It joins the
  * group's party by itself once there is a group key, so the Party plugin can
  * stay off. The key travels outside the game: "Copy group key" puts it on the
  * computer's clipboard for the player to send (e.g. in Discord) and "Paste
@@ -299,7 +299,7 @@ public class GroupIronmanPlugin extends Plugin
 		group.startUp(this::redraw, this::getPluginDirectory);
 		events.startUp(group);
 		eventBus.register(events);
-		events.greetRelay();
+		events.greetRunner();
 		sidebar.startUp();
 		redraw();
 
@@ -523,7 +523,7 @@ public class GroupIronmanPlugin extends Plugin
 			current.put(s.key, values.value(s.key));
 		}
 		return GroupSettingsTab.View.of(g, self, group.members().names(), current, MemberPrefs.of(config),
-			group.syncing()).relayMissing(!events.relayInstalled());
+			group.syncing()).runnerMissing(!events.runnerInstalled());
 	}
 
 	/** Markers only add points to the world map; they never open it (that stays the player's click). */

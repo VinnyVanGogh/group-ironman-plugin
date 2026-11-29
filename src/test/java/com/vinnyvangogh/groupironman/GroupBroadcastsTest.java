@@ -270,17 +270,17 @@ public class GroupBroadcastsTest
 	}
 
 	@Test
-	public void discordRelayIsToldWhereThePostCameFrom()
+	public void discordRunnerIsToldWhereThePostCameFrom()
 	{
 		FakeItems items = new FakeItems();
 		GroupEvent e = parse("Ott has completed a quest: Cook's Assistant");
-		// Discord Relay writes the "group broadcast" footer from this flag, and never screenshots this screen for it.
+		// Discord Runner writes the "group broadcast" footer from this flag, and never screenshots this screen for it.
 		@SuppressWarnings("unchecked")
-		Map<String, Object> sent = (Map<String, Object>) DiscordRelay.event(e, items, true, false, false).get("event");
+		Map<String, Object> sent = (Map<String, Object>) DiscordRunner.event(e, items, true, false, false).get("event");
 		assertEquals(true, sent.get("broadcast"));
-		assertEquals(DiscordRelay.SHOT_NONE, DiscordRelay.screenshot(e));
+		assertEquals(DiscordRunner.SHOT_NONE, DiscordRunner.screenshot(e));
 		GroupEvent own = GroupEvent.of(GroupEvent.Type.QUEST, NOW, "Alex").text("Cook's Assistant").build();
-		assertEquals(false, DiscordRelay.eventData(own, items).get("broadcast"));
+		assertEquals(false, DiscordRunner.eventData(own, items).get("broadcast"));
 		String drop = EventText.describe(parse("Ott received a drop: Abyssal whip (1,500,000 coins)."), items);
 		assertTrue(drop, drop.startsWith("received a drop: 1 x Abyssal whip"));
 	}

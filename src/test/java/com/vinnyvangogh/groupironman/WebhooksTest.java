@@ -14,9 +14,9 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Seven webhooks: Main and six categories (Board 2026-11-11). Discord Relay owns them and posts; GIM keeps where
+ * Seven webhooks: Main and six categories (Board 2026-11-11). Discord Runner owns them and posts; GIM keeps where
  * each event goes and the URL fallback, for the leader's sharing and the live board. Poster names, warnings and
- * the webhook settings' layout moved to Discord Relay with their tests.
+ * the webhook settings' layout moved to Discord Runner with their tests.
  */
 public class WebhooksTest
 {
@@ -171,7 +171,7 @@ public class WebhooksTest
 		}
 	}
 
-	/** The webhooks, poster names and "Post to Discord" are Discord Relay's settings now, never GIM's. */
+	/** The webhooks, poster names and "Post to Discord" are Discord Runner's settings now, never GIM's. */
 	@Test
 	public void gimHasNoWebhookSettingsLeft()
 	{

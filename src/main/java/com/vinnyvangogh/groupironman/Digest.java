@@ -8,8 +8,8 @@ import java.time.temporal.TemporalAdjusters;
 
 /**
  * The weekly recap: when it is due, and one player's week tallied for it. The daily digest itself (each
- * category's lines, held and posted once a day) is Discord Relay's: GIM marks which events go in it
- * ({@code digest} on the {@code event} message, docs/contracts/discord-relay-v1.md).
+ * category's lines, held and posted once a day) is Discord Runner's: GIM marks which events go in it
+ * ({@code digest} on the {@code event} message, docs/contracts/discord-runner-v1.md).
  */
 final class Digest
 {

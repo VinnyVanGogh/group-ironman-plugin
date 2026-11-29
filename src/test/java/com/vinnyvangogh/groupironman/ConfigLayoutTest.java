@@ -57,10 +57,10 @@ public class ConfigLayoutTest
 		"digestProgress", "digestGroup", "digestActivities", "showUpdateNotes", "lastSeenVersion"));
 
 	/**
-	 * Published keys whose settings moved to the Discord Relay plugin (docs/contracts/discord-relay-v1.md,
-	 * "Config migration"): Relay reads their stored values once, and GIM never unsets them.
+	 * Published keys whose settings moved to the Discord Runner plugin (docs/contracts/discord-runner-v1.md,
+	 * "Config migration"): Runner reads their stored values once, and GIM never unsets them.
 	 */
-	static final Set<String> MOVED_TO_RELAY = new HashSet<>(Arrays.asList("discordEnabled", "discordWebhookUrl",
+	static final Set<String> MOVED_TO_RUNNER = new HashSet<>(Arrays.asList("discordEnabled", "discordWebhookUrl",
 		"discordDropsUrl", "discordDeathsUrl", "discordStorageUrl", "discordProgressUrl", "discordGroupUrl",
 		"discordActivitiesUrl", "discordStyle", "discordScreenshot", "discordGravestoneScreenshot", "discordMention",
 		"discordCombineLevels", "discordPosterName", "discordNameMain", "discordNameDrops", "discordNameDeaths",
@@ -93,12 +93,12 @@ public class ConfigLayoutTest
 		}
 		Set<String> lost = new HashSet<>(PUBLISHED_KEYS);
 		lost.removeAll(keys);
-		lost.removeAll(MOVED_TO_RELAY);
+		lost.removeAll(MOVED_TO_RUNNER);
 		lost.removeAll(MOVED_TO_SHOPPING);
 		assertTrue("published keys renamed or removed: " + lost, lost.isEmpty());
-		for (String moved : MOVED_TO_RELAY)
+		for (String moved : MOVED_TO_RUNNER)
 		{
-			assertFalse(moved + " is Discord Relay's now, not shown twice", keys.contains(moved));
+			assertFalse(moved + " is Discord Runner's now, not shown twice", keys.contains(moved));
 		}
 		for (String moved : MOVED_TO_SHOPPING)
 		{

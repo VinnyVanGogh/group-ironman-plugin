@@ -41,7 +41,7 @@ When your group leader or an editor saves group-wide settings on the panel's
 **Settings** tab, those group values override individual thresholds, event
 switches, digest ticks and Discord timing/online-status rules (while *Don't
 post my events*, all *Share* switches, and the webhooks and *Post to Discord*
-in Discord Relay always remain yours alone).
+in Discord Runner always remain yours alone).
 
 ### Sidebar Quick settings
 
@@ -67,7 +67,7 @@ setting shows a single line naming the plugin to install.
 
 | Plugin | What it adds | Without it |
 | --- | --- | --- |
-| Discord Relay | Every Discord post: webhooks, poster names, embeds or plain text, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Relay to post to Discord*. |
+| Discord Runner | Every Discord post: webhooks, poster names, embeds or plain text, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
 | Player Compare | The **Compare** tab's leaderboard, side-by-side members, group against typed players, *Who benefits most?* and banked XP, using your group's shared stats. | **Compare** shows *Install Player Compare to compare your group*. |
 | Group Shopping | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Group Shopping for shared shopping lists*. |
 
@@ -97,14 +97,14 @@ categories you also share yourself.
 
 ### 2. Discord: what to post
 
-These choose which events GIM Utilities hands to **Discord Relay**; the
-webhooks, poster names and *Post to Discord* switch are Discord Relay's own
+These choose which events GIM Utilities hands to **Discord Runner**; the
+webhooks, poster names and *Post to Discord* switch are Discord Runner's own
 settings. Each client hands over only its own player's events (plus a single
 elected poster for in-game Group channel broadcasts when *Members without the
 plugin* is on), so nothing is posted twice.
 
 41 per-event switches. Every switch defaults to **Off** except **Activity
-started** (**On**, which still sends nothing unless Discord Relay is installed
+started** (**On**, which still sends nothing unless Discord Runner is installed
 with *Post to Discord* and a webhook set). *Don't post my events* (Off) is your
 personal opt-out: none of your events go to Discord regardless of group
 settings. Per-event opt-outs live on the panel's **Settings** tab.
@@ -125,9 +125,9 @@ settings. Per-event opt-outs live on the panel's **Settings** tab.
 
 ### 3. Discord: how to post
 
-Group-wide rules Discord Relay follows when it posts GIM Utilities' events.
+Group-wide rules Discord Runner follows when it posts GIM Utilities' events.
 Message style, screenshots, mentions, *Combine level-ups*, *Group posts*,
-*Repost board daily* and the picked-up screenshot are Discord Relay's own
+*Repost board daily* and the picked-up screenshot are Discord Runner's own
 settings now.
 
 <details><summary>Screenshot: Discord: how to post</summary>
@@ -265,7 +265,7 @@ announcement over RuneLite Party without sending public chat.
 On-disk cache and state files live under
 `.runelite/plugin-data/gim-utilities/` via RuneLite's `Filepath` API
 (`group-cache.json`; older `status-board.txt`, `level-streaks.txt` and
-`grouped-posts.txt` are read once and handed to Discord Relay, and no longer
+`grouped-posts.txt` are read once and handed to Discord Runner, and no longer
 written); any legacy `.runelite/gim-utilities/` folder is migrated
 automatically by RuneLite on first launch. Deleting `group-cache.json` clears
 cached banks, storage history and events on that machine if you switch groups.
@@ -385,9 +385,9 @@ Core tabs and sharing (two or more members in group sync with matching switches 
 9. **Shopping tab.** Without Group Shopping it shows *Install Group Shopping for
    shared shopping lists*; with it, **Open shopping lists** shows the group's
    lists in Group Shopping's panel.
-10. **Discord.** Without Discord Relay the panel's **Settings** tab shows
-    *Install Discord Relay to post to Discord* and nothing posts. With it, your
-    old webhooks appear in Discord Relay's settings and a ticked event posts
+10. **Discord.** Without Discord Runner the panel's **Settings** tab shows
+    *Install Discord Runner to post to Discord* and nothing posts. With it, your
+    old webhooks appear in Discord Runner's settings and a ticked event posts
     there.
 11. **Sync reminder.** With *Sync with my group* on and a key set, log in
     without joining: the *Group sync is off - click to join* banner and one chat

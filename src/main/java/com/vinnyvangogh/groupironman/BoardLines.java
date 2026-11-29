@@ -12,8 +12,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * The group side of the live online board (Board 2026-11-10): which client keeps it, when its inputs have
- * settled, and what its lines say. Discord Relay posts and edits the message itself
- * ({@code docs/contracts/discord-relay-v1.md}, the {@code board} message); GIM decides everything that needs
+ * settled, and what its lines say. Discord Runner posts and edits the message itself
+ * ({@code docs/contracts/discord-runner-v1.md}, the {@code board} message); GIM decides everything that needs
  * the group: the roster, presence, the leader's role and the members' opt-outs.
  */
 final class BoardLines

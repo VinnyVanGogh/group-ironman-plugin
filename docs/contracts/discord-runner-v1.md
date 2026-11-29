@@ -1,45 +1,45 @@
-# Discord Relay contract, v1
+# Discord Runner contract, v1
 
-GIM Utilities no longer posts to Discord. Every Discord post is made by the separate **Discord Relay** plugin
+GIM Utilities no longer posts to Discord. Every Discord post is made by the separate **Discord Runner** plugin
 (repo `VinnyVanGogh/discord-relay-plugin`). GIM detects events, decides which client is responsible for each
 one (group logic), and hands it over through RuneLite's own `net.runelite.client.events.PluginMessage` on the
 injected `EventBus`. No reflection, no shared classes and no dependency between the two plugins: the contract is
 the namespace, the message names and the JSON-shaped maps below.
 
 This document is shared by both repos. A change to any message is a change to both plugins: bump `v`, update
-the fixtures in `src/test/resources/contracts/discord-relay-v1/` (copied byte for byte into Discord Relay), and
+the fixtures in `src/test/resources/contracts/discord-runner-v1/` (copied byte for byte into Discord Runner), and
 keep both contract tests green.
 
-- GIM side: `src/main/java/com/vinnyvangogh/groupironman/DiscordRelay.java` (builders, receive),
-  `GroupEventEngine` (when each message is sent), test `DiscordRelayContractTest`.
-- Relay side: ports the code listed under "Relay port list" and runs the same fixtures from its side.
+- GIM side: `src/main/java/com/vinnyvangogh/groupironman/DiscordRunner.java` (builders, receive),
+  `GroupEventEngine` (when each message is sent), test `DiscordRunnerContractTest`.
+- Runner side: ports the code listed under "Runner port list" and runs the same fixtures from its side.
 
 ## Transport
 
 | | |
 |---|---|
 | Event | `net.runelite.client.events.PluginMessage(namespace, name, data)` posted on the injected `EventBus` |
-| Namespace | `discord-relay` (both directions) |
+| Namespace | `discord-runner` (both directions) |
 | Data | `Map<String, Object>` holding only `String`, `Boolean`, numbers (`Integer`/`Long`; a receiver must accept any `Number`), `List`, `Map` and `null` |
-| Envelope | every message carries `v` (contract version, `1`) and `source` (`gim-utilities` from GIM, `discord-relay` from Relay) |
+| Envelope | every message carries `v` (contract version, `1`) and `source` (`gim-utilities` from GIM, `discord-runner` from Runner) |
 | Direction | a receiver ignores messages whose `source` is its own, and messages whose `v` it does not know |
-| Thread | `EventBus.post` runs subscribers on the caller's thread. GIM sends from the client thread and from its 1-second executor timer. Relay must not assume the client thread: anything that touches `Client` goes through `clientThread.invoke`, and the subscriber returns quickly (no network on the caller's thread) |
+| Thread | `EventBus.post` runs subscribers on the caller's thread. GIM sends from the client thread and from its 1-second executor timer. Runner must not assume the client thread: anything that touches `Client` goes through `clientThread.invoke`, and the subscriber returns quickly (no network on the caller's thread) |
 
 ## Handshake
 
 1. GIM starts (after it registers on the bus): sends `hello`.
-2. Relay answers any `hello` with `ready`. Relay also sends `ready` at its own start-up and after any change to
+2. Runner answers any `hello` with `ready`. Runner also sends `ready` at its own start-up and after any change to
    its webhook settings or its "Post to Discord" switch.
-3. GIM, on `ready`: marks Relay installed, takes Relay's webhooks (for the leader's sharing and the live
+3. GIM, on `ready`: marks Runner installed, takes Runner's webhooks (for the leader's sharing and the live
    board rule), sends `legacy` once per GIM run, then sends `settings` and `board` again (it forgets what it
-   sent before, since a fresh `ready` may be a restarted Relay).
-4. Either side stopping sends `bye`. GIM on Relay's `bye`: Relay is gone, nothing is posted, the hint shows.
-   Relay on GIM's `bye`: stop keeping the board for GIM and drop any held frame.
+   sent before, since a fresh `ready` may be a restarted Runner).
+4. Either side stopping sends `bye`. GIM on Runner's `bye`: Runner is gone, nothing is posted, the hint shows.
+   Runner on GIM's `bye`: stop keeping the board for GIM and drop any held frame.
 
 Until a `ready` arrives GIM posts nothing and shows one line in its Settings tab (above the shared-webhooks
-block): **"Install Discord Relay to post to Discord"** (`DiscordRelay.INSTALL_HINT`).
+block): **"Install Discord Runner to post to Discord"** (`DiscordRunner.INSTALL_HINT`).
 
-## Messages, GIM to Relay
+## Messages, GIM to Runner
 
 ### `hello`
 
@@ -61,7 +61,7 @@ Generic envelope (what any plugin may send; enough for a plain post):
 | `text` | string | one line, game amounts ("1.5M") (`EventText.describe`) |
 | `fields` | list of `{name, value, inline}` | `Items` with the items and their total when the event has items |
 | `iconItemId` | number or null | the most valuable item, for the embed thumbnail |
-| `screenshot` | string | `none` (never a frame of this screen: a login, or another member's event), `frame` (the next frame, if Relay's screenshots are on), `grave` (the frame held by `capture` with key `grave`, per Relay's 'Grave picture') |
+| `screenshot` | string | `none` (never a frame of this screen: a login, or another member's event), `frame` (the next frame, if Runner's screenshots are on), `grave` (the frame held by `capture` with key `grave`, per Runner's 'Grave picture') |
 | `mergeKey` | string | the member: events of one member's moment may merge |
 | `mention` | boolean | worth the configured mention (pets, 99s, max, Hardcore lives) |
 | `post` | boolean | post it now |
@@ -72,7 +72,7 @@ Generic envelope (what any plugin may send; enough for a plain post):
 when the group's settings tick the kind for Discord and this member has not opted out, and only from the one
 client responsible (see "Who posts"); it sends `digest` when the kind's category is in the group's digest.
 
-Structured `event` object (GIM's `GroupEvent`, so Relay's GIM rendering matches GIM's posts exactly):
+Structured `event` object (GIM's `GroupEvent`, so Runner's GIM rendering matches GIM's posts exactly):
 
 | Field | Type | |
 |---|---|---|
@@ -84,7 +84,7 @@ Structured `event` object (GIM's `GroupEvent`, so Relay's GIM rendering matches 
 | `text`, `detail`, `location` | string | |
 | `number`, `previous` | number | level, kill count, value...; `previous` a level-up's level before |
 | `world` | number | 0 when unknown |
-| `broadcast` | boolean | read from the game's Group channel for a member without the plugin: Relay adds the "group broadcast" footer, never merges it with this player's own moment, never screenshots |
+| `broadcast` | boolean | read from the game's Group channel for a member without the plugin: Runner adds the "group broadcast" footer, never merges it with this player's own moment, never screenshots |
 | `items`, `taken` | list of `{id, quantity, name, price}` | `price` per item in gp (long); `taken` only for a storage summary |
 
 ### `board`
@@ -94,23 +94,23 @@ The live online board. Sent when any field changes. Fixture: `board.json`.
 | Field | Type | |
 |---|---|---|
 | `channel` | string | `ONLINE` |
-| `keep` | boolean | this client keeps the board: 'Online status' is Live board, Relay posts, the Online status webhook (or Main) is set, and on a webhook the leader shares only the leader's client keeps it (`BoardLines.keeps`) |
-| `settled` | boolean | the session's first login was 20 s ago and the group cache is read; nothing is sent before (Board 2026-11-14). Relay adds its own "saved board ids are read" condition |
+| `keep` | boolean | this client keeps the board: 'Online status' is Live board, Runner posts, the Online status webhook (or Main) is set, and on a webhook the leader shares only the leader's client keeps it (`BoardLines.keeps`) |
+| `settled` | boolean | the session's first login was 20 s ago and the group cache is read; nothing is sent before (Board 2026-11-14). Runner adds its own "saved board ids are read" condition |
 | `lines` | string | one line per member (`BoardLines.lines`), empty while not kept. Empty while kept means "nothing to show yet" |
 
-Relay owns everything else of the board: post then edit, one edit per 10 s at most, quiet hours, daily repost
+Runner owns everything else of the board: post then edit, one edit per 10 s at most, quiet hours, daily repost
 and delete ('Repost board daily'), the saved message ids per webhook, 404/429 handling, the "Updated" line,
 embed or plain style and the poster name.
 
 ### `settings`
 
 The group's settings that shape posts: they are the group's (signed by the leader or an editor, shared over the
-party), so GIM resolves them and Relay only reads them. Sent when they change (checked every second, so the
+party), so GIM resolves them and Runner only reads them. Sent when they change (checked every second, so the
 leader's shared webhooks arriving over the party are passed on too). Fixture: `settings.json`.
 
 | Field | Type | |
 |---|---|---|
-| `discordTypes` | list of string | kinds ticked for Discord (Relay's `DiscordMerge` reads these: a death's window, whether a storage summary shows) |
+| `discordTypes` | list of string | kinds ticked for Discord (Runner's `DiscordMerge` reads these: a death's window, whether a storage summary shows) |
 | `digestCategories` | list of string | |
 | `digestHour` | number | 0-23, the daily digest's hour (and GIM's weekly recap) |
 | `quietStart`, `quietEnd` | number | hours; equal means no quiet hours |
@@ -118,7 +118,7 @@ leader's shared webhooks arriving over the party are passed on too). Fixture: `s
 | `onlineStatus` | string | `POSTS`, `LIVE_BOARD` or `OFF`, as in force for this client |
 | `dropMin`, `storageMin`, `clueMin` | number | thresholds (gp) |
 | `easterEggs` | `{on, legendAt, freeloaderAt}` | |
-| `shared` | object or null | the leader's shared webhooks, or null when the leader shares none: `{by, channels: {NAME: {url, poster, name}}}`. A member's own webhook (in Relay) wins per channel; an empty own URL takes the group's |
+| `shared` | object or null | the leader's shared webhooks, or null when the leader shares none: `{by, channels: {NAME: {url, poster, name}}}`. A member's own webhook (in Runner) wins per channel; an empty own URL takes the group's |
 
 ### `capture` and `release`
 
@@ -129,8 +129,8 @@ wanted (warned, looted, logged out). A later `event` with `screenshot: "grave"` 
 
 ### `legacy`
 
-Once per GIM run, after the first `ready`: what GIM kept for its own posts before the split, so Relay keeps
-editing the same Discord messages. Each value is the file's text as GIM wrote it, or null. Relay imports it only
+Once per GIM run, after the first `ready`: what GIM kept for its own posts before the split, so Runner keeps
+editing the same Discord messages. Each value is the file's text as GIM wrote it, or null. Runner imports it only
 when it holds nothing of its own yet. Fixture: `legacy.json`.
 
 | Field | Source in GIM |
@@ -145,7 +145,7 @@ GIM no longer writes any of them.
 
 Envelope only. Fixture: `bye.json`.
 
-## Messages, Relay to GIM
+## Messages, Runner to GIM
 
 ### `ready`
 
@@ -153,13 +153,13 @@ Fixture: `ready.json`.
 
 | Field | Type | |
 |---|---|---|
-| `version` | string | Relay's version |
-| `enabled` | boolean | Relay's own "Post to Discord" switch |
-| `channels` | `{NAME: {url, poster, name}}` | Relay's own webhooks (`poster`: `WEBHOOK`, `GIM_UTILITIES`, `CUSTOM`). GIM reads them only to sign them into the leader's "Share webhooks with the group" document and to apply the board's keeper rule; GIM never posts with them |
+| `version` | string | Runner's version |
+| `enabled` | boolean | Runner's own "Post to Discord" switch |
+| `channels` | `{NAME: {url, poster, name}}` | Runner's own webhooks (`poster`: `WEBHOOK`, `GIM_UTILITIES`, `CUSTOM`). GIM reads them only to sign them into the leader's "Share webhooks with the group" document and to apply the board's keeper rule; GIM never posts with them |
 
 ### `bye`
 
-Envelope with `source: "discord-relay"`.
+Envelope with `source: "discord-runner"`.
 
 ## Who posts (stays in GIM)
 
@@ -176,7 +176,7 @@ Envelope with `source: "discord-relay"`.
 ## Config migration
 
 GIM's config group is `gimutilities`. The keys below were removed from `GroupIronmanConfig` (their settings are
-Relay's now). **GIM never unsets them**, so the stored values stay. On its first run Relay reads each with
+Runner's now). **GIM never unsets them**, so the stored values stay. On its first run Runner reads each with
 `ConfigManager.getConfiguration("gimutilities", key)` (read-only), writes the value into its own group when its
 own key is unset, then marks the migration done in its own group.
 
@@ -217,7 +217,7 @@ own key is unset, then marks the migration done in its own group.
 | `discordMention` | String | "" | 'Mention for big events' |
 | `discordOnline` | boolean (hidden) | false | retired; GIM still reads its stored value once for `discordOnlineStatus`. Do not migrate |
 
-Other stored state Relay reads once (read-only):
+Other stored state Runner reads once (read-only):
 
 | Where | Key | |
 |---|---|---|
@@ -226,7 +226,7 @@ Other stored state Relay reads once (read-only):
 | config, group `gimutilities` | `combineLevelsChosen`, `onlineStatusChosen` | install markers (see `discordCombineLevels`) |
 | `legacy` message | board ids, level streaks, grouped posts | see above |
 
-Keys that stay in GIM because they are the group's shared settings (Relay receives them in `settings`): every
+Keys that stay in GIM because they are the group's shared settings (Runner receives them in `settings`): every
 per-kind `discord*` switch ("Discord: what to post"), `digest*` and `discordDigestHour`, `discordQuietStart`,
 `discordQuietEnd`, `discordOfflineGrace`, `discordOnlineStatus`, `discordEasterEggs`, `discordLegendAt`,
 `discordFreeloaderAt`, `discordNoPluginEvents`, and `eventOptOutAll` ("Don't post my events").
@@ -237,46 +237,46 @@ Every Discord feature GIM had on `main` before the split, and where it lives now
 
 | Feature / setting | GIM before (on `origin/main`) | Now |
 |---|---|---|
-| Post to Discord switch | `discordEnabled` | Relay setting; `ready.enabled` |
-| Seven webhooks, Main fallback | `Webhooks`, `Webhook`, 7 URL keys | Relay settings; `event.channel`; fallback rule in Relay (GIM keeps the rule for the board keeper) |
-| Poster names (Webhook's own / Default / Custom, refused names) | `Webhooks.name`, `PosterNames` | Relay |
+| Post to Discord switch | `discordEnabled` | Runner setting; `ready.enabled` |
+| Seven webhooks, Main fallback | `Webhooks`, `Webhook`, 7 URL keys | Runner settings; `event.channel`; fallback rule in Runner (GIM keeps the rule for the board keeper) |
+| Poster names (Webhook's own / Default / Custom, refused names) | `Webhooks.name`, `PosterNames` | Runner |
 | Leader's "Share webhooks with the group" | `GroupWebhooks`, governance | stays GIM (signed, over the party); source of the leader's URLs is `ready.channels`; members get them in `settings.shared` |
-| Webhook and poster-name warnings in chat | `WebhookWarnings`, `PosterNames.check` | Relay |
-| Hub third-party warning text | `DiscordWebhook.WARNING` on `discordEnabled` | Relay's own `discordEnabled`-equivalent `@ConfigItem(warning = ...)` and Relay's `@PluginDescriptor` |
+| Webhook and poster-name warnings in chat | `WebhookWarnings`, `PosterNames.check` | Runner |
+| Hub third-party warning text | `DiscordWebhook.WARNING` on `discordEnabled` | Runner's own `discordEnabled`-equivalent `@ConfigItem(warning = ...)` and Runner's `@PluginDescriptor` |
 | Which kinds post (per-kind switches, group-shared) | `EventSettings.DISCORD`, schema `discord.*` | stays GIM; GIM sends only ticked kinds; `settings.discordTypes` |
 | Thresholds, every N levels | `EventRouter.threshold` | stays GIM |
 | Opt-outs, "Don't post my events" | `MemberPrefs` | stays GIM |
-| Embeds / plain text, colours, icons, footer | `DiscordWebhook.payload`, `discordStyle` | Relay, from `event.event` |
-| Merged moments (a death with its value, a storage visit) | `DiscordBatch`, `DiscordMerge` | Relay (`settings.discordTypes`, `settings.storageMin`, `attach`) |
-| Grouped posts (same kind edits one message) | `EventPosts`, `EventThreads`, `EditedThreads`, `discordGroupPosts` | Relay; legacy `groupedPosts` |
-| Level streaks (combine level-ups) | `LevelPosts`, `LevelThreads`, `discordCombineLevels` | Relay; legacy `levelStreaks` |
-| Edited posts machinery | `EditedPosts`, `EditedThreads` | Relay |
-| Screenshots on posts | `discordScreenshot`, `nextFrame` | Relay (`event.screenshot`) |
-| Level-up picture waits for its chat line ("chat-box shot") | `LevelShot` | Relay, reading `ChatMessage` itself |
-| Picked-up screenshot edit | `PickupWatch`, `discordPickupShot`, `discordPickupMinutes` | Relay, reading inventory and position itself, own drops only (`event.broadcast` false, type `DROP`) |
+| Embeds / plain text, colours, icons, footer | `DiscordWebhook.payload`, `discordStyle` | Runner, from `event.event` |
+| Merged moments (a death with its value, a storage visit) | `DiscordBatch`, `DiscordMerge` | Runner (`settings.discordTypes`, `settings.storageMin`, `attach`) |
+| Grouped posts (same kind edits one message) | `EventPosts`, `EventThreads`, `EditedThreads`, `discordGroupPosts` | Runner; legacy `groupedPosts` |
+| Level streaks (combine level-ups) | `LevelPosts`, `LevelThreads`, `discordCombineLevels` | Runner; legacy `levelStreaks` |
+| Edited posts machinery | `EditedPosts`, `EditedThreads` | Runner |
+| Screenshots on posts | `discordScreenshot`, `nextFrame` | Runner (`event.screenshot`) |
+| Level-up picture waits for its chat line ("chat-box shot") | `LevelShot` | Runner, reading `ChatMessage` itself |
+| Picked-up screenshot edit | `PickupWatch`, `discordPickupShot`, `discordPickupMinutes` | Runner, reading inventory and position itself, own drops only (`event.broadcast` false, type `DROP`) |
 | Death posts; activity death replaces plain death | `postsPlainDeath` | stays GIM (decides which is sent) |
-| Gravestone warning and its picture | `GraveShot`, `GraveScreenshot`, `discordGravestoneScreenshot` | GIM sends `capture`/`release` key `grave` and `screenshot: "grave"`; Relay holds the frame and applies 'Grave picture' |
-| Mention for big events | `discordMention`, `Type.big` | Relay setting; `event.mention` |
-| Quiet hours (posts wait) | `DiscordQueue.quiet`, schema | Relay; `settings.quietStart/End` (GIM keeps its banner quiet hours) |
-| Rate limit, 429 / Retry-After, retries, queue | `DiscordQueue`, `DiscordSender` | Relay |
+| Gravestone warning and its picture | `GraveShot`, `GraveScreenshot`, `discordGravestoneScreenshot` | GIM sends `capture`/`release` key `grave` and `screenshot: "grave"`; Runner holds the frame and applies 'Grave picture' |
+| Mention for big events | `discordMention`, `Type.big` | Runner setting; `event.mention` |
+| Quiet hours (posts wait) | `DiscordQueue.quiet`, schema | Runner; `settings.quietStart/End` (GIM keeps its banner quiet hours) |
+| Rate limit, 429 / Retry-After, retries, queue | `DiscordQueue`, `DiscordSender` | Runner |
 | Online status: posts, live board, off | `OnlineStatus`, schema | stays GIM (group setting); `settings.onlineStatus` |
 | Live board: who keeps it, lines, stale line, activities | `StatusBoard.keeps/effective/lines/activitySuffixes` | stays GIM as `BoardLines`; `board` message |
-| Live board: post/edit, repost daily, delete old, saved ids | `StatusBoard` sending, `discordRepostBoard`, `status-board.txt` | Relay; legacy `statusBoard` |
+| Live board: post/edit, repost daily, delete old, saved ids | `StatusBoard` sending, `discordRepostBoard`, `status-board.txt` | Runner; legacy `statusBoard` |
 | Offline grace | schema `discordOfflineGrace`, `PresenceDebounce` | stays GIM (decides when the logout is an event) |
 | Members without the plugin | `ChannelPosts`, `GroupBroadcasts`, `discordNoPluginEvents` | stays GIM; `event.broadcast` |
-| Daily digest (lines, schedule, one post per category) | `Digest`, `flushDigest`, `DiscordWebhook.digest` | Relay (`event.digest`, `settings.digestCategories/digestHour`; reads `digestLines`/`digestLastAt` once) |
+| Daily digest (lines, schedule, one post per category) | `Digest`, `flushDigest`, `DiscordWebhook.digest` | Runner (`event.digest`, `settings.digestCategories/digestHour`; reads `digestLines`/`digestLastAt` once) |
 | Weekly recap | `Digest.Week`, `WEEKLY_RECAP` | stays GIM (an ordinary event) |
-| Easter eggs on posts (Loot Goblin style lines, Legend, Freeloader...) | `EasterEggs`, `EasterEggLines`, `easter-eggs.txt` | Relay (`settings.easterEggs`, seed from `event.at/member/code`) |
+| Easter eggs on posts (Loot Goblin style lines, Legend, Freeloader...) | `EasterEggs`, `EasterEggLines`, `easter-eggs.txt` | Runner (`settings.easterEggs`, seed from `event.at/member/code`) |
 | Easter egg 67/69 tag on banners and Group box | `EasterEggs.overlayTag` | stays GIM |
-| "Post my events to Discord" button on the sharing card; Quick settings "Post to Discord" | `SharingPrompt`, `QuickSettings` | removed from GIM: it is Relay's own switch |
-| Test post | (no test-post button existed in GIM on `main`) | Relay may add one; nothing to port |
+| "Post my events to Discord" button on the sharing card; Quick settings "Post to Discord" | `SharingPrompt`, `QuickSettings` | removed from GIM: it is Runner's own switch |
+| Test post | (no test-post button existed in GIM on `main`) | Runner may add one; nothing to port |
 | Upgrade: old "Online and offline" switch | `chooseOnlineStatus` | stays GIM (reads stored `discordOnline`, `discordEnabled`) |
-| Upgrade: 'Combine level-ups' 30 to 60 | `keepCombineWindow` | Relay (see migration table) |
+| Upgrade: 'Combine level-ups' 30 to 60 | `keepCombineWindow` | Runner (see migration table) |
 
-## Relay port list
+## Runner port list
 
 Copy from GIM's `origin/main` at the commit before this split (the files are deleted or trimmed on the split
-branch). Package `com.vinnyvangogh.groupironman` becomes Relay's own package.
+branch). Package `com.vinnyvangogh.groupironman` becomes Runner's own package.
 
 Deleted from GIM, port whole:
 `DiscordBatch`, `DiscordMerge`, `DiscordQueue`, `DiscordSender`, `DiscordStyle`, `DiscordWebhook`,
@@ -292,7 +292,7 @@ Trimmed in GIM, port the `origin/main` version:
 `boardTick`/`sendBoard`/`loadBoards`/`saveBoard`, `loadLevels`/`saveLevels`, `loadGrouped`/`saveGrouped`,
 `flushDigest`, `keepCombineWindow`, `warnBadWebhooks`, and the Discord `@ConfigItem`s in the migration table.
 
-Copied, still used by GIM too (Relay keeps its own copy): `GroupEvent` (rebuilt from `event.event`), `EventText`,
+Copied, still used by GIM too (Runner keeps its own copy): `GroupEvent` (rebuilt from `event.event`), `EventText`,
 `Amounts`, `ItemLookup` (answer from `items[].name/price`), `EventSettings` (the fields `settings` carries),
 `Webhook`, `DiscordPosterName`, `OnlineStatus`, `PluginFiles`, resource `easter-eggs.txt`.
 
@@ -304,13 +304,13 @@ Tests to port (deleted or trimmed on the split branch; take the `origin/main` ve
 `LevelEveryTest.combineLevelUpsOnlySeesLevelsThatPass` (the streak half),
 `PresenceDebounceTest.titleIsNeverYouAndNeverSwapped` (the payload half),
 `GroupBroadcastsTest.theFooterSaysWhereThePostCameFrom`, plus every fixture in
-`src/test/resources/contracts/discord-relay-v1/` with a Relay-side contract test.
+`src/test/resources/contracts/discord-runner-v1/` with a Runner-side contract test.
 
 ## Risks
 
-- **No posts until Relay ships.** A group on this GIM build without Relay installed posts nothing to Discord; the
-  Settings tab says so. Relay must reach the Plugin Hub first (Board 2026-11-25).
-- **Version skew.** Relay ignores a `v` it does not know; GIM ignores a `ready` with an unknown `v` only if a
+- **No posts until Runner ships.** A group on this GIM build without Runner installed posts nothing to Discord; the
+  Settings tab says so. Runner must reach the Plugin Hub first (Board 2026-11-25).
+- **Version skew.** Runner ignores a `v` it does not know; GIM ignores a `ready` with an unknown `v` only if a
   later version changes the shape. Bump `v` on any breaking change and keep the old fixtures until both sides
   move.
 - **Webhook URLs on the bus.** `ready.channels` and `settings.shared` carry webhook URLs between two plugins in

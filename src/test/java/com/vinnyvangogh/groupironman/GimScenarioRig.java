@@ -28,8 +28,8 @@ import net.runelite.client.events.PluginMessage;
  * a live {@code Client} (local player, clan channel, party), so a JUnit run cannot start them. This rig subscribes
  * to the same events on a real {@code EventBus} and hands them to the same classes those handlers call
  * ({@link StorageSession}, {@link ProgressTracker}, {@link EventRouter}, {@link ChannelPosts},
- * {@link GovernanceSync}), with a scenario clock. Discord is what GIM hands Discord Relay ({@link DiscordRelay}
- * {@code event} messages); Relay's merging, streak edits and screenshots are its own tests. Only the few lines of
+ * {@link GovernanceSync}), with a scenario clock. Discord is what GIM hands Discord Runner ({@link DiscordRunner}
+ * {@code event} messages); Runner's merging, streak edits and screenshots are its own tests. Only the few lines of
  * glue are this rig's; everything a probe reports is the plugin's code.
  *
  * <p>Not covered here: anything read from the client (worlds, regions, kill counts). Those stay in their own unit
@@ -54,9 +54,9 @@ final class GimScenarioRig
 	private final StorageSession storage = new StorageSession();
 	private final GroupRoster roster = new GroupRoster();
 	private final ProgressTracker progress = new ProgressTracker(Skill.values().length - 1);
-	/** What GIM handed Discord Relay, in order. */
+	/** What GIM handed Discord Runner, in order. */
 	private final List<PluginMessage> sent = new ArrayList<>();
-	private final DiscordRelay relay = new DiscordRelay(m -> sent.add((PluginMessage) m));
+	private final DiscordRunner runner = new DiscordRunner(m -> sent.add((PluginMessage) m));
 	private final List<String> overlay = new ArrayList<>();
 	private final EventRouter router = new EventRouter(this::toDiscord, e -> overlay.add(EventText.sentence(e, items)));
 	private final ChannelPosts channel = new ChannelPosts(ZoneOffset.UTC);
@@ -170,10 +170,10 @@ final class GimScenarioRig
 		}
 	}
 
-	/** As GroupEventEngine.toDiscord: the event, to Discord Relay. */
+	/** As GroupEventEngine.toDiscord: the event, to Discord Runner. */
 	private void toDiscord(GroupEvent e)
 	{
-		relay.send(DiscordRelay.EVENT, DiscordRelay.event(e, items, true, false, false));
+		runner.send(DiscordRunner.EVENT, DiscordRunner.event(e, items, true, false, false));
 	}
 
 	// Members' presence from the game's Group channel, as GroupEventEngine feeds ChannelPosts.
@@ -264,12 +264,12 @@ final class GimScenarioRig
 		settle();
 	}
 
-	/** Nothing is owed: GIM hands each event over at once, and Discord Relay does the sending. */
+	/** Nothing is owed: GIM hands each event over at once, and Discord Runner does the sending. */
 	void settle()
 	{
 	}
 
-	/** "event: Alex: Level up | ...", one line per event handed to Discord Relay, in order. */
+	/** "event: Alex: Level up | ...", one line per event handed to Discord Runner, in order. */
 	private List<String> discordLines()
 	{
 		List<String> out = new ArrayList<>();

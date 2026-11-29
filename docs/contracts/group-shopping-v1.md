@@ -136,7 +136,7 @@ over the file. Fixture `store.json`.
 
 `{v, source, type: "REQUEST", member, kind, list, detail, itemId?}`: one of **this player's** request events,
 which GIM shows and shares like any group event (banner "Shopping requests", Discord "Shopping requests" via
-Discord Relay, the Log, the Group box). Fixtures `event-made.json`, `event-claimed.json`.
+Discord Runner, the Log, the Group box). Fixtures `event-made.json`, `event-claimed.json`.
 
 - `kind`: 1 made, 2 claimed, 3 done (`RequestBoard.KIND_*`).
 - `list`: the request's name. `detail`: for made, the first three items as `"500 Shark, 20 Prayer potion(4)"`

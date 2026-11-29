@@ -101,7 +101,7 @@ public class GimPanelUiTest
 			f.ui.assertShows("Share with your group?");
 			f.ui.click("Turn on sharing");
 			assertTrue(f.actions.calls.contains("turnOnSharing"));
-			// Posting to Discord is Discord Relay's own switch: the card offers no Discord button.
+			// Posting to Discord is Discord Runner's own switch: the card offers no Discord button.
 			f.ui.assertHides("Post my events to Discord");
 			f.ui.click("Not now");
 			f.ui.assertHides("Share with your group?");

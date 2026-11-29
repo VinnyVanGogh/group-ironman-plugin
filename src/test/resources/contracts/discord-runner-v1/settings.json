@@ -1,5 +1,5 @@
 {
-  "namespace": "discord-relay",
+  "namespace": "discord-runner",
   "name": "settings",
   "data": {
     "v": 1,

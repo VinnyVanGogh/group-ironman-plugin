@@ -12,26 +12,26 @@ import java.util.function.Consumer;
 import net.runelite.client.events.PluginMessage;
 
 /**
- * GIM's side of the Discord Relay contract (docs/contracts/discord-relay-v1.md): every Discord post is the
- * separate Discord Relay plugin's. GIM decides what happened and whether this client is the one to post it (own
+ * GIM's side of the Discord Runner contract (docs/contracts/discord-runner-v1.md): every Discord post is the
+ * separate Discord Runner plugin's. GIM decides what happened and whether this client is the one to post it (own
  * events, the leader's board, the one plugin user who posts for members without it), then hands it over as a
  * RuneLite {@link PluginMessage} on the injected event bus. No reflection, no shared classes: the contract is
  * the namespace, the message names and the JSON-shaped maps documented there.
  *
- * <p>The builders are pure and static, so {@code DiscordRelayContractTest} checks each message against the
+ * <p>The builders are pure and static, so {@code DiscordRunnerContractTest} checks each message against the
  * shared fixtures. Any thread: the bus posts synchronously on the caller's thread.
  */
-final class DiscordRelay
+final class DiscordRunner
 {
-	static final String NAMESPACE = "discord-relay";
+	static final String NAMESPACE = "discord-runner";
 	static final int VERSION = 1;
 	static final String SOURCE = "gim-utilities";
-	/** What Discord Relay puts in {@code source} on the messages it sends. */
-	static final String RELAY = "discord-relay";
-	/** The one line GIM shows while Discord Relay has not answered. */
-	static final String INSTALL_HINT = "Install Discord Relay to post to Discord";
+	/** What Discord Runner puts in {@code source} on the messages it sends. */
+	static final String RUNNER = "discord-runner";
+	/** The one line GIM shows while Discord Runner has not answered. */
+	static final String INSTALL_HINT = "Install Discord Runner to post to Discord";
 
-	// GIM to Discord Relay.
+	// GIM to Discord Runner.
 	static final String HELLO = "hello";
 	static final String EVENT = "event";
 	static final String BOARD = "board";
@@ -41,7 +41,7 @@ final class DiscordRelay
 	static final String LEGACY = "legacy";
 	/** Both ways: the sender is stopping. */
 	static final String BYE = "bye";
-	// Discord Relay to GIM.
+	// Discord Runner to GIM.
 	static final String READY = "ready";
 
 	/** {@code screenshot}: none, the next frame, or the frame held under {@link #GRAVE}. */
@@ -53,30 +53,30 @@ final class DiscordRelay
 	private final Consumer<Object> bus;
 	private volatile boolean installed;
 	private volatile boolean enabled;
-	private volatile String relayVersion = "";
+	private volatile String runnerVersion = "";
 	/** Last data sent per message name, for the ones sent only when changed. Guarded by this. */
 	private final Map<String, Map<String, Object>> lastSent = new HashMap<>();
 
-	DiscordRelay(Consumer<Object> bus)
+	DiscordRunner(Consumer<Object> bus)
 	{
 		this.bus = bus;
 	}
 
-	/** Discord Relay answered and has not said bye. */
+	/** Discord Runner answered and has not said bye. */
 	boolean installed()
 	{
 		return installed;
 	}
 
-	/** Discord Relay is installed and its own "Post to Discord" switch is on. */
+	/** Discord Runner is installed and its own "Post to Discord" switch is on. */
 	boolean posting()
 	{
 		return installed && enabled;
 	}
 
-	String relayVersion()
+	String runnerVersion()
 	{
-		return relayVersion;
+		return runnerVersion;
 	}
 
 	void send(String name, Map<String, Object> data)
@@ -99,13 +99,13 @@ final class DiscordRelay
 	}
 
 	/**
-	 * A message from Discord Relay. Returns its webhooks when it is a {@link #READY} (so the caller can share them
+	 * A message from Discord Runner. Returns its webhooks when it is a {@link #READY} (so the caller can share them
 	 * and resend its state); {@link Webhooks#NONE} for a {@link #BYE}; null for anything else, ours included.
 	 */
 	Webhooks receive(PluginMessage m)
 	{
 		Map<String, Object> data = m.getData();
-		if (!NAMESPACE.equals(m.getNamespace()) || data == null || !RELAY.equals(data.get("source")))
+		if (!NAMESPACE.equals(m.getNamespace()) || data == null || !RUNNER.equals(data.get("source")))
 		{
 			return null;
 		}
@@ -122,8 +122,8 @@ final class DiscordRelay
 		}
 		installed = true;
 		enabled = Boolean.TRUE.equals(data.get("enabled"));
-		relayVersion = String.valueOf(data.getOrDefault("version", ""));
-		// A (re)started Discord Relay holds nothing yet: everything is sent again.
+		runnerVersion = String.valueOf(data.getOrDefault("version", ""));
+		// A (re)started Discord Runner holds nothing yet: everything is sent again.
 		forget();
 		return webhooks(data.get("channels"));
 	}
@@ -254,7 +254,7 @@ final class DiscordRelay
 		return best;
 	}
 
-	/** Every {@link GroupEvent} field, with each item's name and price, so Discord Relay renders what GIM did. */
+	/** Every {@link GroupEvent} field, with each item's name and price, so Discord Runner renders what GIM did. */
 	static Map<String, Object> eventData(GroupEvent e, ItemLookup lookup)
 	{
 		Map<String, Object> m = new LinkedHashMap<>();
@@ -307,7 +307,7 @@ final class DiscordRelay
 
 	/**
 	 * The group's settings that shape Discord posts. They are the group's (the leader's, signed and shared over
-	 * the party), so GIM resolves them and Discord Relay only reads them.
+	 * the party), so GIM resolves them and Discord Runner only reads them.
 	 */
 	static Map<String, Object> settings(EventSettings s, int quietStart, int quietEnd, int offlineGraceMinutes,
 		EasterEggs.Settings eggs, OnlineStatus online, GroupWebhooks shared)
@@ -358,7 +358,7 @@ final class DiscordRelay
 		return out;
 	}
 
-	/** The leader's shared webhooks, or null when the leader shares none. A member's own still wins in Relay. */
+	/** The leader's shared webhooks, or null when the leader shares none. A member's own still wins in Runner. */
 	private static Map<String, Object> shared(GroupWebhooks w)
 	{
 		if (w == null || !w.shared)
@@ -400,7 +400,7 @@ final class DiscordRelay
 
 	/**
 	 * Once per run after a {@link #READY}: what GIM kept for its own Discord posts before the split, so Discord
-	 * Relay carries on editing the same messages. Each value is the file's text as GIM wrote it, or null.
+	 * Runner carries on editing the same messages. Each value is the file's text as GIM wrote it, or null.
 	 */
 	static Map<String, Object> legacy(String boards, String levelStreaks, String groupedPosts)
 	{

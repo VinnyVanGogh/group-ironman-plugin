@@ -26,7 +26,7 @@ import net.runelite.client.config.Units;
  * <p>The panel has exactly seven sections, in this order: Group, Discord:
  * what to post, Discord: how to post, Discord: daily digest, In-game,
  * Thresholds, Advanced. {@code ConfigLayoutTest} holds the layout to that.
- * Webhooks and every other posting setting are the Discord Relay plugin's.
+ * Webhooks and every other posting setting are the Discord Runner plugin's.
  */
 @ConfigGroup(GroupIronmanConfig.GROUP)
 public interface GroupIronmanConfig extends Config
@@ -63,7 +63,7 @@ public interface GroupIronmanConfig extends Config
 		position = 0)
 	String groupSection = "sectionGroup";
 
-	@ConfigSection(name = "Discord: what to post", description = "One switch per event. The Discord Relay plugin"
+	@ConfigSection(name = "Discord: what to post", description = "One switch per event. The Discord Runner plugin"
 		+ " posts them, to its own webhooks.", position = 2, closedByDefault = true)
 	String discordEventsSection = "sectionDiscordWhat";
 
@@ -211,8 +211,8 @@ public interface GroupIronmanConfig extends Config
 	}
 
 	// ---- 2. Discord ----
-	// Webhooks, poster names, screenshots, the mention and grouping moved to the Discord Relay plugin, which posts
-	// (docs/contracts/discord-relay-v1.md lists every moved key; it reads their stored values once, and they are
+	// Webhooks, poster names, screenshots, the mention and grouping moved to the Discord Runner plugin, which posts
+	// (docs/contracts/discord-runner-v1.md lists every moved key; it reads their stored values once, and they are
 	// never removed here). What stays is the group's: which events post, the digest, quiet hours, Easter eggs.
 
 	@ConfigItem(keyName = KEY_OPT_OUT_ALL, name = "Don't post my events", description = "None of your events go to"

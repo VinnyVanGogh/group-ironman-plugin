@@ -11,9 +11,9 @@ import java.util.Set;
 
 /**
  * The in-game side of the Easter eggs: the 67 and 69 level tags on banners and the Group box. The Discord lines
- * (every other egg) are Discord Relay's; GIM sends it the group's egg settings ({@code settings} message,
- * docs/contracts/discord-relay-v1.md). The phrasing is read from {@code easter-eggs.txt} and picked by
- * {@link #pick}, a fixed hash of a seed taken from the event, so every client (and Discord Relay, which uses the
+ * (every other egg) are Discord Runner's; GIM sends it the group's egg settings ({@code settings} message,
+ * docs/contracts/discord-runner-v1.md). The phrasing is read from {@code easter-eggs.txt} and picked by
+ * {@link #pick}, a fixed hash of a seed taken from the event, so every client (and Discord Runner, which uses the
  * same seed and file) picks the same line.
  */
 final class EasterEggs

@@ -205,7 +205,7 @@ public class SharedWebhooksTest
 		assertEquals("with the leader's poster name", "Leader's Levels",
 			merged.settings().get(Webhook.PROGRESS).name);
 		assertEquals("an empty category lands on the group's Main", MAIN, merged.url(Webhook.DEATHS));
-		// Which name each choice posts under is Discord Relay's (its WebhooksTest); GIM passes the choice on.
+		// Which name each choice posts under is Discord Runner's (its WebhooksTest); GIM passes the choice on.
 		assertEquals(DiscordPosterName.GIM_UTILITIES, merged.settings().get(Webhook.MAIN).mode);
 		assertNull("not shared: nothing to fill in", none().withGroup(null).url(Webhook.MAIN));
 	}

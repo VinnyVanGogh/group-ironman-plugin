@@ -29,7 +29,7 @@ import static org.junit.Assert.assertTrue;
 public class ConfigKeysTest
 {
 	private static final Path SOURCES = Paths.get("src/main/java/com/vinnyvangogh/groupironman");
-	/** Keys kept only so they are never reused: hidden and unread. None now: the retired webhook keys moved to Discord Relay. */
+	/** Keys kept only so they are never reused: hidden and unread. None now: the retired webhook keys moved to Discord Runner. */
 	private static final Set<String> RETIRED = new HashSet<>();
 
 	@Test

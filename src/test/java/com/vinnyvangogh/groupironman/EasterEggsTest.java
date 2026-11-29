@@ -9,7 +9,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The in-game Easter egg tag (67 and 69 on banners and the Group box). Every Discord egg line, and the egg file's
- * wording rules, moved to Discord Relay with its tests.
+ * wording rules, moved to Discord Runner with its tests.
  */
 public class EasterEggsTest
 {
