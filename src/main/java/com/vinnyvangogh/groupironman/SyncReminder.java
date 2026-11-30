@@ -56,6 +56,15 @@ final class SyncReminder extends OverlayPanel
 		return shown;
 	}
 
+	/**
+	 * Whether a plain right-click at this canvas point should offer "Join group sync". RuneLite lists an overlay's
+	 * own entries only while Shift is held, so the plugin adds the entry itself when the mouse is over the banner.
+	 */
+	boolean offersJoinAt(int x, int y)
+	{
+		return shown && getBounds().contains(x, y);
+	}
+
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
