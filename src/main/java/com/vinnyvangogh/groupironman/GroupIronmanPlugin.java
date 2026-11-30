@@ -154,7 +154,7 @@ public class GroupIronmanPlugin extends Plugin
 		// CHARACTER_NAME only while subscribed). Without the Party plugin, that is us.
 		partyDataService.subscribe(this, PartyDataType.CHARACTER_NAME);
 		eventBus.register(group);
-		syncReminder = new SyncReminder();
+		syncReminder = new SyncReminder(this);
 		syncRemindedThisLogin = false;
 		overlayManager.add(syncReminder);
 		panel =new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, new GroupIronmanPanel.Actions()

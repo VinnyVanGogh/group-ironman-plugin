@@ -30,10 +30,21 @@ public class SyncReminderTest
 	@Test
 	public void bannerIsHiddenUntilShownAndOffersTheJoinClick()
 	{
-		SyncReminder r = new SyncReminder();
+		SyncReminder r = new SyncReminder(null);
 		assertFalse(r.shown());
-		assertTrue(r.getMenuEntries().stream().anyMatch(e -> SyncReminder.JOIN.equals(e.getOption())));
+		assertFalse(hasJoin(r));
 		r.show(true);
 		assertTrue(r.shown());
+		assertTrue(hasJoin(r));
+		r.show(true);
+		assertEquals(1, r.getMenuEntries().size());
+		r.show(false);
+		assertFalse(r.shown());
+		assertFalse(hasJoin(r));
+	}
+
+	private static boolean hasJoin(SyncReminder r)
+	{
+		return r.getMenuEntries().stream().anyMatch(e -> SyncReminder.JOIN.equals(e.getOption()));
 	}
 }
