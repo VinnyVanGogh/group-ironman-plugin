@@ -30,10 +30,35 @@ public class SyncReminderTest
 	@Test
 	public void bannerIsHiddenUntilShownAndOffersTheJoinClick()
 	{
-		SyncReminder r = new SyncReminder();
+		SyncReminder r = new SyncReminder(null);
 		assertFalse(r.shown());
-		assertTrue(r.getMenuEntries().stream().anyMatch(e -> SyncReminder.JOIN.equals(e.getOption())));
+		assertFalse(hasJoin(r));
 		r.show(true);
 		assertTrue(r.shown());
+		assertTrue(hasJoin(r));
+		r.show(true);
+		assertEquals(1, r.getMenuEntries().size());
+		r.show(false);
+		assertFalse(r.shown());
+		assertFalse(hasJoin(r));
+	}
+
+	@Test
+	public void plainRightClickOffersJoinOnlyOverTheShownBanner()
+	{
+		SyncReminder r = new SyncReminder(null);
+		r.getBounds().setBounds(100, 10, 120, 40);
+		assertFalse("hidden banner offers nothing", r.offersJoinAt(110, 20));
+		r.show(true);
+		assertTrue(r.offersJoinAt(110, 20));
+		assertFalse("outside the banner", r.offersJoinAt(10, 20));
+		assertFalse("below the banner", r.offersJoinAt(110, 80));
+		r.show(false);
+		assertFalse("sync on again: banner gone", r.offersJoinAt(110, 20));
+	}
+
+	private static boolean hasJoin(SyncReminder r)
+	{
+		return r.getMenuEntries().stream().anyMatch(e -> SyncReminder.JOIN.equals(e.getOption()));
 	}
 }
