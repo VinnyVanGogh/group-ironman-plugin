@@ -1,7 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
 import com.google.inject.Provides;
-import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -49,6 +48,7 @@ import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
 import net.runelite.client.ui.JagexColors;
 import net.runelite.client.util.ColorUtil;
+import net.runelite.client.util.ImageUtil;
 
 /**
  * GIM Utilities.
@@ -563,19 +563,13 @@ public class GroupIronmanPlugin extends Plugin
 		}
 	}
 
-	/** A plain 16x16 three-figure badge, drawn rather than shipped: icon.png is still the scaffold's placeholder. */
-	private static BufferedImage icon()
+	static final String ICON_RESOURCE = "icon.png";
+	static final int SIDEBAR_ICON_SIZE = 16;
+
+	/** The sidebar icon: the packaged icon.png, scaled down to the 16x16 the sidebar draws. */
+	static BufferedImage icon()
 	{
-		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = image.createGraphics();
-		g.setColor(new Color(0x2E, 0x6B, 0x3A));
-		g.fillRoundRect(1, 1, 14, 14, 5, 5);
-		g.setColor(new Color(0xE8, 0xE0, 0xC8));
-		g.fillOval(2, 5, 4, 4);
-		g.fillOval(6, 3, 4, 4);
-		g.fillOval(10, 5, 4, 4);
-		g.fillRect(2, 10, 12, 3);
-		g.dispose();
-		return image;
+		return ImageUtil.resizeImage(ImageUtil.loadImageResource(GroupIronmanPlugin.class, ICON_RESOURCE),
+			SIDEBAR_ICON_SIZE, SIDEBAR_ICON_SIZE);
 	}
 }
