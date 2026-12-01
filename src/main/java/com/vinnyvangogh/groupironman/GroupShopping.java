@@ -1,20 +1,19 @@
 package com.vinnyvangogh.groupironman;
 
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Deque;
+import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import net.runelite.client.events.PluginMessage;
 
 /**
- * GIM's side of the Group Shopping contract (docs/contracts/group-shopping-v1.md): the Shopping tab (shared shopping
- * lists, requests, quest presets, "Path to" and the shop alert) is the separate Group Shopping plugin's. GIM keeps
- * the group: who is in it, what they hold, and the party. Group Shopping's own party payloads ride inside GIM's
- * {@link VvgGroupIronmanMessage} unchanged, so groups mixing old and new builds still read each other's lists, and
- * its saved state stays in GIM's group cache file under the same {@code shop} entry. No reflection, no shared classes.
+ * GIM's side of the Group Shopping contract, v2: Group Shopping owns the lists, the requests, their storage and their
+ * party sync; GIM only calls it. The Shopping tab opens its panel, the Gear tab adds to its lists and asks it for
+ * requests, and GIM turns this player's own request events into group events. No reflection, no shared classes.
+ *
+ * <p>Version 1 of the namespace was a bridge in which GIM kept the lists. GIM still answers that bridge once, so the
+ * lists it holds reach Group Shopping ({@link #LEGACY_READY}, {@link #restore}); after Group Shopping's v1
+ * {@code bye} the import is done and GIM keeps nothing.
  *
  * <p>The builders are pure and static, so {@code GroupShoppingContractTest} checks each message against the shared
  * fixtures. Any thread: the bus posts synchronously on the caller's thread, and every map sent is a fresh copy.
@@ -22,54 +21,52 @@ import net.runelite.client.events.PluginMessage;
 final class GroupShopping
 {
 	static final String NAMESPACE = "group-shopping";
-	static final int VERSION = 1;
+	static final int VERSION = 2;
 	static final String SOURCE = "gim-utilities";
 	/** What Group Shopping puts in {@code source} on the messages it sends. */
 	static final String COMPANION = "group-shopping";
-	/** The one card the Shopping tab shows while Group Shopping has not answered. */
+	/** The one card the Shopping tab shows while no {@code started} has been heard. */
 	static final String INSTALL_HINT = "Install Group Shopping for shared shopping lists";
-	/** The party payload kinds that are Group Shopping's: lists, quest progress, requests, claims. */
-	static final String[] KINDS = {"shop", "qstate", "req", "rqc"};
-	/** Payloads waiting for the next connected game tick; a full queue drops the oldest. */
-	static final int MAX_QUEUED = 200;
-	/** Largest payload passed on either way: party messages are small, and a stray huge one is not ours. */
-	static final int MAX_PAYLOAD = 16_384;
+	/** The list the Gear tab's "Add to shopping" puts items on. */
+	static final String GEAR_LIST = "Shopping";
+	/** Longest {@code ref} Group Shopping echoes. */
+	static final int MAX_REF = 64;
 
-	// GIM to Group Shopping.
+	// GIM to Group Shopping (v2).
 	static final String HELLO = "hello";
-	static final String SNAPSHOT = "snapshot";
-	static final String PARTY = "party";
-	static final String JOINED = "joined";
-	static final String RESTORE = "restore";
-	static final String ADD = "add";
 	static final String OPEN = "open";
-	/** Both ways: the sender is stopping. */
-	static final String BYE = "bye";
-	// Group Shopping to GIM.
-	static final String READY = "ready";
+	static final String CREATE_LIST = "createList";
+	static final String ADD_ITEMS = "addItems";
 	static final String REQUEST = "request";
-	static final String SEND = "send";
-	static final String STORE = "store";
-	static final String EVENT = "event";
+	// Group Shopping to everyone (v2).
+	static final String STARTED = "started";
+	static final String STOPPING = "stopping";
+	static final String REQUEST_MADE = "requestMade";
+	static final String REQUEST_CLAIMED = "requestClaimed";
+	static final String REQUEST_DONE = "requestDone";
+	// The v1 bridge, spoken only for the one-time import.
+	static final int LEGACY_VERSION = 1;
+	static final String LEGACY_HELLO = "hello";
+	static final String LEGACY_READY = "ready";
+	static final String LEGACY_RESTORE = "restore";
+	static final String LEGACY_BYE = "bye";
 
 	/** What GIM does with one message from Group Shopping. */
 	enum Inbound
 	{
-		IGNORE, SNAPSHOT, SEND, STORE, EVENT, BYE
+		IGNORE, STARTED, STOPPING, IMPORT_DUE, IMPORT_DONE, REQUEST_EVENT
 	}
 
 	private final Consumer<Object> bus;
-	private final Deque<String> outbox = new ArrayDeque<>();
 	private volatile boolean installed;
 	private volatile String version = "";
-	private volatile Map<String, Object> lastSnapshot;
 
 	GroupShopping(Consumer<Object> bus)
 	{
 		this.bus = bus;
 	}
 
-	/** Group Shopping answered and has not said bye. */
+	/** Group Shopping has said {@code started} and has not said {@code stopping}. */
 	boolean installed()
 	{
 		return installed;
@@ -85,17 +82,6 @@ final class GroupShopping
 		bus.accept(new PluginMessage(NAMESPACE, name, data));
 	}
 
-	/** Sends {@code snapshot} unless it equals the last one sent; a ready or request forces it. */
-	void sendSnapshot(Map<String, Object> snapshot, boolean force)
-	{
-		if (!force && snapshot.equals(lastSnapshot))
-		{
-			return;
-		}
-		lastSnapshot = snapshot;
-		send(SNAPSHOT, snapshot);
-	}
-
 	/** Sorts one message from Group Shopping. Anything not its own, ours included, is {@link Inbound#IGNORE}. */
 	Inbound receive(PluginMessage m)
 	{
@@ -104,103 +90,63 @@ final class GroupShopping
 		{
 			return Inbound.IGNORE;
 		}
+		boolean legacy = data.get("v") instanceof Number && ((Number) data.get("v")).intValue() == LEGACY_VERSION;
 		switch (m.getName())
 		{
-			case BYE:
-				installed = false;
-				lastSnapshot = null;
-				return Inbound.BYE;
-			case READY:
+			case STARTED:
 				installed = true;
 				version = String.valueOf(data.getOrDefault("version", ""));
-				return Inbound.SNAPSHOT;
-			case REQUEST:
-				installed = true;
-				return Inbound.SNAPSHOT;
-			case SEND:
-				return payload(data) == null ? Inbound.IGNORE : Inbound.SEND;
-			case STORE:
-				return Inbound.STORE;
-			case EVENT:
-				return Inbound.EVENT;
+				return Inbound.STARTED;
+			case STOPPING:
+				installed = false;
+				return Inbound.STOPPING;
+			case LEGACY_READY:
+				return legacy ? Inbound.IMPORT_DUE : Inbound.IGNORE;
+			case LEGACY_BYE:
+				return legacy ? Inbound.IMPORT_DONE : Inbound.IGNORE;
+			case REQUEST_MADE:
+			case REQUEST_CLAIMED:
+			case REQUEST_DONE:
+				return Inbound.REQUEST_EVENT;
 			default:
 				return Inbound.IGNORE;
 		}
 	}
 
-	/** A {@code send}: queued for the party until the next connected tick. */
-	synchronized void queue(String payload)
-	{
-		if (!isShopping(payload))
-		{
-			return;
-		}
-		while (outbox.size() >= MAX_QUEUED)
-		{
-			outbox.removeFirst();
-		}
-		outbox.addLast(payload);
-	}
-
-	/** Game tick, connected: every queued payload, oldest first. */
-	List<String> drain()
-	{
-		synchronized (this)
-		{
-			List<String> out = new ArrayList<>(outbox);
-			outbox.clear();
-			return out;
-		}
-	}
-
-	/** A cheap look before decoding: every party message passes through here. */
-	static boolean isShopping(String payload)
-	{
-		if (payload == null || payload.length() > MAX_PAYLOAD)
-		{
-			return false;
-		}
-		for (String kind : KINDS)
-		{
-			if (payload.contains("\"k\":\"" + kind + "\""))
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	/** The {@code payload} string of a {@code send}, or null when it is missing or not a shopping kind. */
-	static String payload(Map<String, Object> data)
-	{
-		Object p = data.get("payload");
-		return p instanceof String && isShopping((String) p) ? (String) p : null;
-	}
-
 	/**
-	 * A request event of this player's own, as the Shopping tab used to post it ({@link RequestBoard}); null when it
-	 * is not one or names someone else, so Group Shopping can never speak for another member.
+	 * A request event of this player's own ({@code own} true, from {@code requestMade}, {@code requestClaimed} or
+	 * {@code requestDone}) as the group event {@link RequestBoard} words; null when it is someone else's, so Group
+	 * Shopping can never speak for another member (it writes its own chat line for theirs).
 	 */
-	static GroupEvent event(Map<String, Object> data, String self, long now)
+	static GroupEvent event(String name, Map<String, Object> data, String self, long now)
 	{
-		Object member = data.get("member");
-		Object kind = data.get("kind");
-		if (!"REQUEST".equals(data.get("type")) || !(member instanceof String) || self.isEmpty()
-			|| !GroupMembers.key((String) member).equals(GroupMembers.key(self)) || !(kind instanceof Number))
+		long kind;
+		switch (name)
 		{
-			return null;
+			case REQUEST_MADE:
+				kind = RequestBoard.KIND_MADE;
+				break;
+			case REQUEST_CLAIMED:
+				kind = RequestBoard.KIND_CLAIMED;
+				break;
+			case REQUEST_DONE:
+				kind = RequestBoard.KIND_DONE;
+				break;
+			default:
+				return null;
 		}
-		long k = ((Number) kind).longValue();
-		if (k < RequestBoard.KIND_MADE || k > RequestBoard.KIND_DONE)
+		Object member = data.get("member");
+		if (!Boolean.TRUE.equals(data.get("own")) || !(member instanceof String) || self.isEmpty()
+			|| !GroupMembers.key((String) member).equals(GroupMembers.key(self)))
 		{
 			return null;
 		}
 		GroupEvent.Builder b = GroupEvent.of(GroupEvent.Type.REQUEST, now, self)
-			.text(string(data.get("list"), 80)).detail(string(data.get("detail"), 200)).number(k);
+			.text(string(data.get("name"), 80)).detail(string(data.get("detail"), 200)).number(kind);
 		Object item = data.get("itemId");
 		if (item instanceof Number && ((Number) item).intValue() > 0)
 		{
-			b.items(java.util.Collections.singletonMap(((Number) item).intValue(), 1));
+			b.items(Collections.singletonMap(((Number) item).intValue(), 1));
 		}
 		return b.build();
 	}
@@ -211,89 +157,91 @@ final class GroupShopping
 		return s.length() > max ? s.substring(0, max) : s;
 	}
 
-	private static Map<String, Object> envelope()
+	private static Map<String, Object> envelope(String ref)
 	{
 		Map<String, Object> m = new LinkedHashMap<>();
 		m.put("v", VERSION);
 		m.put("source", SOURCE);
+		if (ref != null && !ref.isEmpty())
+		{
+			m.put("ref", ref.length() > MAX_REF ? ref.substring(0, MAX_REF) : ref);
+		}
 		return m;
 	}
 
-	static Map<String, Object> hello(String version)
+	/** Asks whether Group Shopping is running; it answers {@code started}. */
+	static Map<String, Object> hello()
 	{
-		Map<String, Object> m = envelope();
+		return envelope(null);
+	}
+
+	/** Ask Group Shopping to show its side panel. */
+	static Map<String, Object> open()
+	{
+		return envelope(null);
+	}
+
+	/** A new list: {@code solo} is this player's alone, else shared with {@code members} (null: the whole party). */
+	static Map<String, Object> createList(String ref, String name, boolean solo, java.util.List<String> members,
+		Map<Integer, Integer> items)
+	{
+		Map<String, Object> m = envelope(ref);
+		m.put("name", name);
+		m.put("solo", solo);
+		if (members != null)
+		{
+			m.put("members", new java.util.ArrayList<>(members));
+		}
+		m.put("items", itemsOf(items));
+		return m;
+	}
+
+	/** Items onto the live solo list called {@code name}, made when there is none. */
+	static Map<String, Object> addItems(String ref, String name, Map<Integer, Integer> items)
+	{
+		Map<String, Object> m = envelope(ref);
+		m.put("name", name);
+		m.put("items", itemsOf(items));
+		return m;
+	}
+
+	/** A request of this player's own for the party to fill; a blank {@code name} is left out for Group Shopping's. */
+	static Map<String, Object> request(String ref, String name, Map<Integer, Integer> items)
+	{
+		Map<String, Object> m = envelope(ref);
+		if (name != null && !name.trim().isEmpty())
+		{
+			m.put("name", name);
+		}
+		m.put("items", itemsOf(items));
+		return m;
+	}
+
+	/** {@code {"<itemId>": qty}}, as the contract has it. */
+	private static Map<String, Object> itemsOf(Map<Integer, Integer> items)
+	{
+		Map<String, Object> out = new LinkedHashMap<>();
+		items.forEach((id, qty) -> out.put(String.valueOf(id), qty));
+		return out;
+	}
+
+	/** The v1 hello: asks Group Shopping to run its one-time import of the lists GIM still holds. */
+	static Map<String, Object> legacyHello(String version)
+	{
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("v", LEGACY_VERSION);
+		m.put("source", SOURCE);
 		m.put("version", version);
 		return m;
 	}
 
-	static Map<String, Object> bye()
-	{
-		return envelope();
-	}
-
-	/** Ask Group Shopping to show its panel on the group's lists. */
-	static Map<String, Object> open()
-	{
-		Map<String, Object> m = envelope();
-		m.put("view", "lists");
-		return m;
-	}
-
-	/** Someone joined or the party changed: Group Shopping resends every list, removals included. */
-	static Map<String, Object> joined()
-	{
-		return envelope();
-	}
-
-	/** A Group Shopping payload from {@code member}, a roster member, exactly as the party carried it. */
-	static Map<String, Object> party(String member, String payload)
-	{
-		Map<String, Object> m = envelope();
-		m.put("member", member);
-		m.put("payload", payload);
-		return m;
-	}
-
-	/** The {@code shop} entry of GIM's group cache file as JSON text, or null when there is none. */
+	/** The v1 restore: the {@code shop} entry of GIM's old cache file as JSON text, or null when there was none. */
 	static Map<String, Object> restore(String cache)
 	{
-		Map<String, Object> m = envelope();
+		Map<String, Object> m = new LinkedHashMap<>();
+		m.put("v", LEGACY_VERSION);
+		m.put("source", SOURCE);
 		m.put("cache", cache);
-		return m;
-	}
-
-	/** The Gear tab's "Add to shopping list" ({@code list}) or "Ask the group" ({@code request}) for one item. */
-	static Map<String, Object> add(boolean list, int itemId, String itemName)
-	{
-		Map<String, Object> m = envelope();
-		m.put("kind", list ? "list" : "request");
-		m.put("itemId", itemId);
-		m.put("itemName", itemName);
-		m.put("quantity", 1);
-		return m;
-	}
-
-	/**
-	 * Who is in the group (in its order), this player, whether the party is connected, and everything each member
-	 * has shared that the lists count: banks, carried items and the rest of "Who has it?", and group storage.
-	 */
-	static Map<String, Object> snapshot(String self, List<String> members, boolean syncing,
-		List<GroupSearch.Source> sources)
-	{
-		Map<String, Object> m = envelope();
-		m.put("self", self);
-		m.put("members", new ArrayList<>(members));
-		m.put("syncing", syncing);
-		List<Object> list = new ArrayList<>();
-		for (GroupSearch.Source s : sources)
-		{
-			Map<String, Object> one = new LinkedHashMap<>();
-			one.put("member", s.member);
-			one.put("where", s.where);
-			one.put("items", PlayerCompare.items(s.items));
-			list.add(one);
-		}
-		m.put("sources", list);
 		return m;
 	}
 }
