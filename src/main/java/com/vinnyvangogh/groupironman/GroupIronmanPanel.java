@@ -78,7 +78,7 @@ class GroupIronmanPanel extends PluginPanel
 		{
 		}
 
-		/** Shopping tab: hand the group to Group Shopping and show its lists. */
+		/** Shopping tab: ask Group Shopping to show its panel. */
 		default void openShopping()
 		{
 		}
@@ -153,7 +153,7 @@ class GroupIronmanPanel extends PluginPanel
 		ProgressView progress = ProgressView.EMPTY;
 		/** Player Compare has answered: the Compare tab opens its group view, else it shows the install card. */
 		boolean compareInstalled;
-		/** Group Shopping has answered: the Shopping tab opens its lists, else it shows the install card. */
+		/** Group Shopping has said started: the Shopping tab shows its open button, else the install hint. */
 		boolean shoppingInstalled;
 		/** The Gear tab's view, or null before the plugin has started. */
 		GearTab.View gear;
@@ -572,16 +572,15 @@ class GroupIronmanPanel extends PluginPanel
 
 	private void drawShopping(JPanel tab, View v)
 	{
-		// Lists, presets, requests and "Path to" are drawn by the Group Shopping plugin.
+		// Lists, presets, requests and "Path to" are drawn by the Group Shopping plugin; this is only a door to it.
 		if (!v.shoppingInstalled)
 		{
 			empty(tab, "Shopping", GroupShopping.INSTALL_HINT + " (from the Plugin Hub).");
 			return;
 		}
 		tab.add(heading("Shopping"));
-		tab.add(text("Your group's shopping lists and requests open in Group Shopping.", MUTED));
-		tab.add(Ui.button("Open shopping lists", "Show the group's lists in Group Shopping's panel",
-			actions::openShopping));
+		tab.add(text("Your shopping lists and your group's requests live in Group Shopping.", MUTED));
+		tab.add(Ui.button("Open Group Shopping", "Show Group Shopping's panel", actions::openShopping));
 	}
 
 	private void drawSettings(JPanel tab, View v, long now)

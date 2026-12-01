@@ -120,8 +120,6 @@ class GroupService
 	static final int NOT_MEMBER_WAITS = 5;
 	/** How often this player's quests and diaries are re-read (about half a minute). */
 	static final int QUEST_INTERVAL_TICKS = 50;
-	/** How often Group Shopping is told what the group holds, when it changed (about three seconds). */
-	static final int SHOP_SNAPSHOT_TICKS = 5;
 	/** The chatFilterCheck script callback the base chat filter plugin uses to drop a line. */
 	private static final String CHAT_FILTER_CHECK = "chatFilterCheck";
 
@@ -237,8 +235,8 @@ class GroupService
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
 	/**
-	 * Group Shopping's saved lists, requests, history and quest progress: the cache file's {@code shop} entry as
-	 * JSON text, kept for it unread ({@link GroupShopping#STORE}); null when there is none.
+	 * Lists the v1 bridge kept for Group Shopping: the cache file's {@code shop} entry as JSON text, read-only and
+	 * handed over once ({@link GroupShopping#LEGACY_RESTORE}), then dropped; null when there is none.
 	 */
 	private volatile String shopCache;
 	/** Members' boss bests and quests/diaries; null when not running. */
@@ -251,7 +249,10 @@ class GroupService
 	/** This player's quests, quest points and diaries, read with their quest progress; null until read. */
 	private volatile AchievementState ownAchievements;
 	private int ticksSinceQuests = QUEST_INTERVAL_TICKS;
-	private int ticksSinceShopSnapshot;
+	/** Numbers the {@code ref} of each request GIM makes of Group Shopping. */
+	private final java.util.concurrent.atomic.AtomicInteger gearRef = new java.util.concurrent.atomic.AtomicInteger();
+	/** Group Shopping asked for its one-time import and has not had its answer yet. */
+	private volatile boolean importDue;
 
 	private volatile LowStock lowStock = LowStock.parse("");
 	/** The rules text {@link #lowStock} was parsed from; null before the first config load. */
@@ -453,63 +454,65 @@ class GroupService
 		});
 		// Player Compare answers with ready (heard by onPluginMessage); until then Compare shows the install card.
 		compare.send(PlayerCompare.HELLO, PlayerCompare.hello(UpdateNotes.VERSION));
-		// The same for Group Shopping and the Shopping tab.
-		shop.send(GroupShopping.HELLO, GroupShopping.hello(UpdateNotes.VERSION));
+		// The same for Group Shopping and the Shopping tab: it answers started (heard by onPluginMessage).
+		shop.send(GroupShopping.HELLO, GroupShopping.hello());
 	}
 
-	/** True once Group Shopping has answered: the Shopping tab can open its lists. */
+	/** True once Group Shopping has said started: the Shopping tab can open it. */
 	boolean shoppingInstalled()
 	{
 		return shop.installed();
 	}
 
-	/** Shopping tab's button: hand Group Shopping the group as it is now and ask it to show its lists. */
+	/** Shopping tab's button: ask Group Shopping to show its panel. Its lists are its own; GIM sends nothing else. */
 	void openShopping()
 	{
-		sendShopSnapshot(true);
 		shop.send(GroupShopping.OPEN, GroupShopping.open());
 	}
 
-	private void sendShopSnapshot(boolean force)
-	{
-		shop.sendSnapshot(GroupShopping.snapshot(self, PlayerCompare.names(members.names(), self), syncing(),
-			roster.searchSources()), force);
-	}
-
-	/** Group Shopping's messages: its party payloads, its saved state, and this player's request events. */
+	/** Group Shopping's messages: started and stopping, this player's request events, and the one-time v1 import. */
 	private void receiveShopping(PluginMessage message)
 	{
-		Map<String, Object> data = message.getData();
 		switch (shop.receive(message))
 		{
-			case SNAPSHOT:
-				sendShopSnapshot(true);
-				if (cacheLoaded)
-				{
-					shop.send(GroupShopping.RESTORE, GroupShopping.restore(shopCache));
-				}
+			case STARTED:
+			case STOPPING:
 				onChange.run();
 				break;
-			case SEND:
-				shop.queue(GroupShopping.payload(data));
+			case IMPORT_DUE:
+				// Answered once the cache is read: an empty restore sent early would end the import with nothing in it.
+				importDue = true;
+				answerImport();
 				break;
-			case STORE:
-				Object cache = data.get("cache");
-				shopCache = cache instanceof String ? (String) cache : null;
-				saveCache();
+			case IMPORT_DONE:
+				// Group Shopping holds the lists now; GIM keeps none, so there is one source of truth.
+				importDue = false;
+				if (shopCache != null)
+				{
+					shopCache = null;
+					saveCache();
+				}
 				break;
-			case EVENT:
-				GroupEvent event = GroupShopping.event(data, self, System.currentTimeMillis());
+			case REQUEST_EVENT:
+				GroupEvent event = GroupShopping.event(message.getName(), message.getData(), self,
+					System.currentTimeMillis());
 				if (event != null)
 				{
 					ifSet(events, e -> clientThread.invokeLater(() -> e.request(event)));
 				}
 				break;
-			case BYE:
-				onChange.run();
-				break;
 			default:
 				break;
+		}
+	}
+
+	/** Group Shopping asked for the import (or GIM did): the old lists go once, when the cache has been read. */
+	private void answerImport()
+	{
+		if (importDue && cacheLoaded)
+		{
+			importDue = false;
+			shop.send(GroupShopping.LEGACY_RESTORE, GroupShopping.restore(shopCache));
 		}
 	}
 
@@ -585,7 +588,6 @@ class GroupService
 	void shutDown()
 	{
 		compare.send(PlayerCompare.BYE, PlayerCompare.bye());
-		shop.send(GroupShopping.BYE, GroupShopping.bye());
 		if (session)
 		{
 			roster.markPlayed(System.currentTimeMillis());
@@ -1439,12 +1441,6 @@ class GroupService
 		}
 		recordSeen(now);
 		pollAchievements();
-		if (shop.installed() && ++ticksSinceShopSnapshot >= SHOP_SNAPSHOT_TICKS)
-		{
-			// Unchanged holdings send nothing (GroupShopping#sendSnapshot).
-			ticksSinceShopSnapshot = 0;
-			sendShopSnapshot(false);
-		}
 		carriedDirty |= containers.tick();
 		GroupOutbox.Switches s = switches();
 		updateCarried(s);
@@ -2090,13 +2086,6 @@ class GroupService
 			onChange.run();
 			return;
 		}
-		if (GroupShopping.isShopping(payload))
-		{
-			// Group Shopping's own payload: passed on unread, dropped when it is not installed.
-			shop.send(GroupShopping.PARTY, GroupShopping.party(name, payload));
-			roster.heard(name, System.currentTimeMillis());
-			return;
-		}
 		List<String> posted = GroupCodec.posted(gson, payload);
 		if (posted != null)
 		{
@@ -2107,11 +2096,10 @@ class GroupService
 		log.debug("ignored unreadable group payload from {}", message.getMemberId());
 	}
 
-	/** Game tick, connected: roles, settings and this member's announce, then Group Shopping's queue, whichever changed. */
+	/** Game tick, connected: roles, settings and this member's announce, whichever changed. */
 	private void flushGovernance()
 	{
 		ifSet(governance, g -> g.flush(MemberPrefs.of(config)));
-		shop.drain().forEach(this::send);
 		if (pbDirty && config.groupShareEvents())
 		{
 			pbDirty = false;
@@ -2589,6 +2577,12 @@ class GroupService
 			// Read before any tick marks this session as played.
 			since = roster.lastPlayed();
 			cacheLoaded = true;
+			if (shopCache != null)
+			{
+				// Lists GIM still holds: ask Group Shopping to import them (it answers ready, then bye).
+				shop.send(GroupShopping.LEGACY_HELLO, GroupShopping.legacyHello(UpdateNotes.VERSION));
+			}
+			answerImport();
 		}
 		clientThread.invokeLater(() ->
 		{
@@ -2624,10 +2618,6 @@ class GroupService
 			{
 				// A store that came before the file was read is newer, and kept.
 				shopCache = gson.toJson(saved);
-			}
-			if (shop.installed())
-			{
-				shop.send(GroupShopping.RESTORE, GroupShopping.restore(shopCache));
 			}
 			return true;
 		}
@@ -2767,7 +2757,16 @@ class GroupService
 				return;
 			}
 			// Group Shopping makes the list or the request; it says so in its own panel.
-			shop.send(GroupShopping.ADD, GroupShopping.add(shopping, id, itemName));
+			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
+			String ref = "gear-" + gearRef.incrementAndGet();
+			if (shopping)
+			{
+				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems(ref, GroupShopping.GEAR_LIST, one));
+			}
+			else
+			{
+				shop.send(GroupShopping.REQUEST, GroupShopping.request(ref, itemName, one));
+			}
 			done.accept(shopping ? "Sent " + itemName + " to your shopping lists."
 				: "Asked the group for " + itemName + ".");
 		});
@@ -2777,7 +2776,6 @@ class GroupService
 	private void resendShared()
 	{
 		ifSet(governance, GovernanceSync::resendAll);
-		shop.send(GroupShopping.JOINED, GroupShopping.joined());
 		ifSet(progress, MemberProgressBook::resendAll);
 		pbDirty = true;
 	}

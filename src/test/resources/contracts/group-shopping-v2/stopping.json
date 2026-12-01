@@ -1,8 +1,8 @@
 {
   "namespace": "group-shopping",
-  "name": "request",
+  "name": "stopping",
   "data": {
-    "v": 1,
+    "v": 2,
     "source": "group-shopping"
   }
 }
