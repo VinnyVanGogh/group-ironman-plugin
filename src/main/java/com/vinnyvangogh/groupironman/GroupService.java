@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -214,6 +215,8 @@ class GroupService
 	private final GroupRoster roster = new GroupRoster();
 	private final BankAssembler assembler = new BankAssembler();
 	private final Map<Integer, String> names = new ConcurrentHashMap<>();
+	/** {@link #lookup}'s names: a miss queues a lookup so the next draw has the real name. */
+	private final ItemNameBook nameBook = new ItemNameBook(names, id -> resolve(Collections.singleton(id)));
 	private final Map<Integer, Long> prices = new ConcurrentHashMap<>();
 	/** Equipment slot per item, read on the client thread with the name (ItemManager stats need it). */
 	private final Map<Integer, Integer> slots = new ConcurrentHashMap<>();
@@ -367,8 +370,7 @@ class GroupService
 		@Override
 		public String name(int id)
 		{
-			String name = names.get(id);
-			return name == null ? "item " + id : name;
+			return nameBook.name(id);
 		}
 
 		@Override
@@ -621,6 +623,7 @@ class GroupService
 		roster.clearAll();
 		assembler.clear();
 		names.clear();
+		nameBook.reset();
 		prices.clear();
 		itemsByName.stop();
 		storage.reset();
@@ -2786,9 +2789,22 @@ class GroupService
 	{
 		GroupCodec.Carried mine = roster.allCarried().get(self);
 		WorldPoint at = here;
+		Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		MemberStats stats = roster.allStats().get(self);
+		if (stats != null)
+		{
+			for (Skill skill : Skill.values())
+			{
+				MemberStats.Level l = stats.skills().get(skill.getName());
+				if (l != null)
+				{
+					levels.put(skill, l.real);
+				}
+			}
+		}
 		return new GearTab.View(self, at == null ? 0 : at.getRegionID(),
 			mine == null ? Collections.emptyMap() : mine.inventory, mine == null ? Collections.emptyMap() : mine.worn,
-			roster.searchSources(), lookup);
+			roster.searchSources(), lookup, levels);
 	}
 
 	/**
