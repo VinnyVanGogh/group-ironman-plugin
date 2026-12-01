@@ -11,6 +11,7 @@ Shopping's; `GroupShoppingContractTest` checks every message GIM sends against t
 | Shopping tab "Open Group Shopping" | sends `open` |
 | Gear tab "Add to shopping" | sends `addItems` onto the list `Shopping` |
 | Gear tab "Request from group" | sends `request` |
+| Group page "Shopping lists" | reads `listChanged` (name, item count, `removed`); read-only, forgotten on `stopping` |
 | Request banners | reads `requestMade`, `requestClaimed`, `requestDone` with `own: true` |
 
 `createList` is built and fixture-tested for callers that want a new list; the Gear tab does not use it yet.

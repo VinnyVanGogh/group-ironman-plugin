@@ -526,6 +526,7 @@ public class GroupIronmanPlugin extends Plugin
 		view.progress = group.progressView();
 		view.compareInstalled = group.compareInstalled();
 		view.shoppingInstalled = group.shoppingInstalled();
+		view.shoppingLists = group.shoppingLists();
 		view.gear = group.gearView();
 		SwingUtilities.invokeLater(() -> p.render(view));
 		updateMarkers();

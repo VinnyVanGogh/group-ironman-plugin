@@ -464,6 +464,12 @@ class GroupService
 		return shop.installed();
 	}
 
+	/** The lists Group Shopping has announced, for the Group page's read-only summary. */
+	List<GroupShopping.ListInfo> shoppingLists()
+	{
+		return shop.lists();
+	}
+
 	/** Shopping tab's button: ask Group Shopping to show its panel. Its lists are its own; GIM sends nothing else. */
 	void openShopping()
 	{
@@ -477,6 +483,7 @@ class GroupService
 		{
 			case STARTED:
 			case STOPPING:
+			case LIST_CHANGED:
 				onChange.run();
 				break;
 			case IMPORT_DUE:
