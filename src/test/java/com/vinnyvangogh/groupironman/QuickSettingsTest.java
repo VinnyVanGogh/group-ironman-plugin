@@ -95,7 +95,11 @@ public class QuickSettingsTest
 			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
 			f.ui.click(QuickSettings.ALL);
 			assertEquals("openSettings", f.actions.calls.get(0));
-			f.ui.click(f.ui.button("▾ " + QuickSettings.TITLE));
+			javax.swing.AbstractButton fold = f.ui.button(QuickSettings.TITLE);
+			assertTrue("open card shows a drawn arrow", fold.getIcon() instanceof GroupIronmanPanel.Arrow);
+			assertTrue(((GroupIronmanPanel.Arrow) fold.getIcon()).open);
+			assertEquals("no glyph characters in the text", QuickSettings.TITLE, fold.getText());
+			f.ui.click(fold);
 			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			f.ui.assertHides("Group box");
 		});

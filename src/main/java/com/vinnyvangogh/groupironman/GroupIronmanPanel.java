@@ -701,12 +701,15 @@ class GroupIronmanPanel extends PluginPanel
 	private void drawQuickSettings(boolean[] values)
 	{
 		JPanel box = Ui.card();
-		box.add(Ui.wide(Ui.button((quickOpen ? "▾ " : "▸ ") + QuickSettings.TITLE,
-			"Show or hide the switches", () ->
-			{
-				quickOpen = !quickOpen;
-				redraw();
-			})));
+		// A drawn arrow, not a ▾/▸ character: the RuneScape font has no glyph for them and showed a box.
+		JButton fold = Ui.button(QuickSettings.TITLE, "Show or hide the switches", () ->
+		{
+			quickOpen = !quickOpen;
+			redraw();
+		});
+		fold.setIcon(new Arrow(quickOpen));
+		fold.setIconTextGap(6);
+		box.add(Ui.wide(fold));
 		if (quickOpen)
 		{
 			QuickSettings.draw(box, values, actions::setQuick);
