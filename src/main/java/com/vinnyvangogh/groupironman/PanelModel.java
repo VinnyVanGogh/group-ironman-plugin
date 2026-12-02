@@ -514,7 +514,7 @@ final class PanelModel
 		if (game == GamePresence.State.ONLINE && !heard && heardAt > 0)
 		{
 			// In the game but not sending: their events stay on their client until they sync (Board 2026-11-17).
-			tag = " (not syncing, last synced " + BoostText.ago(now, heardAt) + ")";
+			tag = " (not syncing, last synced " + BoostText.agoWords(now, heardAt) + ")";
 		}
 		if (game == GamePresence.State.ONLINE && !heard)
 		{
