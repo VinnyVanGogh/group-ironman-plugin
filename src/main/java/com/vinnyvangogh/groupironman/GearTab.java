@@ -164,12 +164,7 @@ final class GearTab
 	{
 		GearBook book = v.book;
 		onRegion(v.region, book);
-		GearChecks.Rule selected = book.byId(selectedId);
-		if (selected == null)
-		{
-			selected = book.rules().get(0);
-			selectedId = selected.id;
-		}
+		GearChecks.Rule selected = selected(book);
 		fill(book.rules(), selected);
 
 		tab.add(GroupIronmanPanel.heading("Bring this"));
@@ -215,10 +210,7 @@ final class GearTab
 
 		List<GearChecks.Line> lines = GearChecks.check(selected, skipped, v.inventory, v.worn, v.sources, v.self,
 			v.items);
-		int problems = GearChecks.problems(lines);
-		tab.add(GroupIronmanPanel.text(selected.reqs.isEmpty() ? "Nothing on this list yet: press the pencil to add."
-			: problems == 0 ? "All set for " + selected.title + "."
-			: problems + " to sort out for " + selected.title + ".", problems == 0 ? OK : EQUIP));
+		tab.add(GroupIronmanPanel.text(headline(selected, lines), GearChecks.problems(lines) == 0 ? OK : EQUIP));
 		GearChecks.Plan plan = GearChecks.plan(lines);
 		if (!plan.empty())
 		{
@@ -246,6 +238,39 @@ final class GearTab
 		{
 			tab.add(GroupIronmanPanel.text(status, MUTED));
 		}
+	}
+
+	/** The one line the Group page shows: the same check the tab draws, for the same place. Swing thread. */
+	String summary(View v)
+	{
+		GearBook book = v.book;
+		onRegion(v.region, book);
+		GearChecks.Rule selected = selected(book);
+		return headline(selected, GearChecks.check(selected, book.skipped(selected.id), v.inventory, v.worn,
+			v.sources, v.self, v.items));
+	}
+
+	/** The rule the selector points at, falling back to the book's first when it was removed. */
+	private GearChecks.Rule selected(GearBook book)
+	{
+		GearChecks.Rule selected = book.byId(selectedId);
+		if (selected == null)
+		{
+			selected = book.rules().get(0);
+			selectedId = selected.id;
+		}
+		return selected;
+	}
+
+	private static String headline(GearChecks.Rule rule, List<GearChecks.Line> lines)
+	{
+		if (rule.reqs.isEmpty())
+		{
+			return "Nothing on this list yet: press the pencil to add.";
+		}
+		int problems = GearChecks.problems(lines);
+		return problems == 0 ? "All set for " + rule.title + "."
+			: problems + " to sort out for " + rule.title + ".";
 	}
 
 	/** An edited starting list whose shipped version changed since: reset to it, or keep the edit and stop asking. */

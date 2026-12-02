@@ -87,9 +87,11 @@ public class NeverOpensWorldMapTest
 	}
 
 	@Test
-	public void onlyShortestPathBridgeSendsRoutes() throws IOException
+	public void onlyTheCompanionBridgesSendPluginMessages() throws IOException
 	{
-		// A "path" PluginMessage is the one hand-off to another plugin; it must stay in one place.
-		assertEquals(java.util.Collections.singletonList("ShortestPathBridge.java"), filesContaining("new PluginMessage("));
+		// Routes and every other hand-off to a companion plugin (Discord Runner, Player Compare,
+		// Group Shopping) leave through these three bridge classes only.
+		assertEquals(java.util.Arrays.asList("DiscordRunner.java", "GroupShopping.java", "PlayerCompare.java"),
+			new ArrayList<String>(new java.util.TreeSet<String>(filesContaining("new PluginMessage("))));
 	}
 }

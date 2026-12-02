@@ -374,12 +374,12 @@ public class GearChecksTest
 	}
 
 	/** A stand-in for the tradeable item search: substring hits, in the order given. */
-	private static java.util.function.Function<String, List<ShoppingTab.Hit>> search(ShoppingTab.Hit... all)
+	private static java.util.function.Function<String, List<GearChecks.Hit>> search(GearChecks.Hit... all)
 	{
 		return q ->
 		{
-			List<ShoppingTab.Hit> out = new ArrayList<>();
-			for (ShoppingTab.Hit h : all)
+			List<GearChecks.Hit> out = new ArrayList<>();
+			for (GearChecks.Hit h : all)
 			{
 				if (h.name.toLowerCase().contains(q.toLowerCase()))
 				{
@@ -393,10 +393,10 @@ public class GearChecksTest
 	@Test
 	public void resolveWantsTakesTheFirstExactOrDoseMatchAndMergesQuantities()
 	{
-		java.util.function.Function<String, List<ShoppingTab.Hit>> search = search(
-			new ShoppingTab.Hit(10, "Super restore mix(2)"), new ShoppingTab.Hit(11, "Prayer potion(4)"),
-			new ShoppingTab.Hit(12, "Prayer potion(3)"), new ShoppingTab.Hit(20, "Shark"),
-			new ShoppingTab.Hit(21, "Sharks fin"));
+		java.util.function.Function<String, List<GearChecks.Hit>> search = search(
+			new GearChecks.Hit(10, "Super restore mix(2)"), new GearChecks.Hit(11, "Prayer potion(4)"),
+			new GearChecks.Hit(12, "Prayer potion(3)"), new GearChecks.Hit(20, "Shark"),
+			new GearChecks.Hit(21, "Sharks fin"));
 		List<String> notFound = new ArrayList<>();
 		Map<Integer, Integer> ids = GearChecks.resolveWants(Arrays.asList(new GearChecks.Want("Prayer potion", 2),
 			new GearChecks.Want("Shark", 6), new GearChecks.Want("prayer potion", 4),
@@ -421,7 +421,7 @@ public class GearChecksTest
 		assertEquals(Collections.singletonMap(SALVE_EI, 1), ids);
 		assertEquals(Collections.singletonList("Fire cape"), notFound);
 		// The tradeable search wins when it knows the item.
-		assertEquals(Integer.valueOf(99), GearChecks.resolveId("Shark", search(new ShoppingTab.Hit(99, "Shark")), known));
+		assertEquals(Integer.valueOf(99), GearChecks.resolveId("Shark", search(new GearChecks.Hit(99, "Shark")), known));
 		// Names match whole, or with a variant suffix: "Salve amulet" is the (ei), "Salve" is nothing.
 		assertEquals(Integer.valueOf(SALVE_EI), GearChecks.resolveId("Salve amulet", search(), known));
 		assertNull(GearChecks.resolveId("Salve", search(), known));

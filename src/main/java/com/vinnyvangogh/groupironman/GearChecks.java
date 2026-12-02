@@ -509,14 +509,27 @@ final class GearChecks
 		return n.equals(w) || n.startsWith(w + "(") && !w.endsWith(")");
 	}
 
+	/** One result of the tradeable item search: its id and name. */
+	static final class Hit
+	{
+		final int id;
+		final String name;
+
+		Hit(int id, String name)
+		{
+			this.id = id;
+			this.name = name;
+		}
+	}
+
 	/**
 	 * The item id for {@code name}: the first matching hit of {@code search} (the tradeable item search, best first),
 	 * else the lowest matching id this client has a name for ({@code known}: items the player or a teammate holds),
 	 * so an untradeable a member owns still resolves. Null when neither knows it.
 	 */
-	static Integer resolveId(String name, Function<String, List<ShoppingTab.Hit>> search, Map<Integer, String> known)
+	static Integer resolveId(String name, Function<String, List<Hit>> search, Map<Integer, String> known)
 	{
-		for (ShoppingTab.Hit h : search.apply(name))
+		for (Hit h : search.apply(name))
 		{
 			if (matches(h.name, name))
 			{
@@ -536,7 +549,7 @@ final class GearChecks
 	}
 
 	/** Item ids for {@code wants}, quantities merged by id (larger wins); names nothing resolves go in {@code notFound}. */
-	static Map<Integer, Integer> resolveWants(List<Want> wants, Function<String, List<ShoppingTab.Hit>> search,
+	static Map<Integer, Integer> resolveWants(List<Want> wants, Function<String, List<Hit>> search,
 		Map<Integer, String> known, List<String> notFound)
 	{
 		Map<Integer, Integer> out = new LinkedHashMap<>();
@@ -556,8 +569,8 @@ final class GearChecks
 	}
 
 	/**
-	 * Drops from {@code want} every item already listed in at least the wanted quantity ({@code listed}: this
-	 * player's open requests and shopping lists), so pressing "Make shopping list" twice adds nothing twice.
+	 * Drops from {@code want} every item already listed in at least the wanted quantity ({@code listed}: what this
+	 * client already sent Group Shopping), so pressing "Make shopping list" twice adds nothing twice.
 	 * Returns how many were dropped.
 	 */
 	static int dropListed(Map<Integer, Integer> want, Map<Integer, Integer> listed)
