@@ -119,9 +119,7 @@ final class GearTab
 		tab.add(pick);
 
 		List<GearChecks.Line> lines = GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items);
-		int problems = GearChecks.problems(lines);
-		tab.add(GroupIronmanPanel.text(problems == 0 ? "All set for " + selected.title + "."
-			: problems + " to sort out for " + selected.title + ".", problems == 0 ? OK : EQUIP));
+		tab.add(GroupIronmanPanel.text(headline(lines), GearChecks.problems(lines) == 0 ? OK : EQUIP));
 		for (GearChecks.Line line : lines)
 		{
 			tab.add(row(line));
@@ -130,6 +128,20 @@ final class GearTab
 		{
 			tab.add(GroupIronmanPanel.text(status, ColorScheme.LIGHT_GRAY_COLOR));
 		}
+	}
+
+	/** The one line the Group page shows: the same check the tab draws, for the same place. Swing thread. */
+	String summary(View v)
+	{
+		onRegion(v.region);
+		return headline(GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items));
+	}
+
+	private String headline(List<GearChecks.Line> lines)
+	{
+		int problems = GearChecks.problems(lines);
+		return problems == 0 ? "All set for " + selected.title + "."
+			: problems + " to sort out for " + selected.title + ".";
 	}
 
 	private JPanel row(GearChecks.Line line)
