@@ -44,6 +44,7 @@ final class GroupShopping
 	static final String REQUEST_MADE = "requestMade";
 	static final String REQUEST_CLAIMED = "requestClaimed";
 	static final String REQUEST_DONE = "requestDone";
+	static final String LIST_CHANGED = "listChanged";
 	// The v1 bridge, spoken only for the one-time import.
 	static final int LEGACY_VERSION = 1;
 	static final String LEGACY_HELLO = "hello";
@@ -54,10 +55,24 @@ final class GroupShopping
 	/** What GIM does with one message from Group Shopping. */
 	enum Inbound
 	{
-		IGNORE, STARTED, STOPPING, IMPORT_DUE, IMPORT_DONE, REQUEST_EVENT
+		IGNORE, STARTED, STOPPING, IMPORT_DUE, IMPORT_DONE, REQUEST_EVENT, LIST_CHANGED
+	}
+
+	/** One active list as Group Shopping last announced it; shown read-only on the Group page. */
+	static final class ListInfo
+	{
+		final String name;
+		final int items;
+
+		ListInfo(String name, int items)
+		{
+			this.name = name;
+			this.items = items;
+		}
 	}
 
 	private final Consumer<Object> bus;
+	private final Map<String, ListInfo> lists = new java.util.concurrent.ConcurrentHashMap<>();
 	private volatile boolean installed;
 	private volatile String version = "";
 
@@ -75,6 +90,14 @@ final class GroupShopping
 	String version()
 	{
 		return version;
+	}
+
+	/** The lists Group Shopping has announced and not removed, by name. Empty until it says so. */
+	java.util.List<ListInfo> lists()
+	{
+		java.util.List<ListInfo> out = new java.util.ArrayList<>(lists.values());
+		out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+		return out;
 	}
 
 	void send(String name, Map<String, Object> data)
@@ -99,7 +122,10 @@ final class GroupShopping
 				return Inbound.STARTED;
 			case STOPPING:
 				installed = false;
+				lists.clear();
 				return Inbound.STOPPING;
+			case LIST_CHANGED:
+				return listChanged(data);
 			case LEGACY_READY:
 				return legacy ? Inbound.IMPORT_DUE : Inbound.IGNORE;
 			case LEGACY_BYE:
@@ -111,6 +137,25 @@ final class GroupShopping
 			default:
 				return Inbound.IGNORE;
 		}
+	}
+
+	private Inbound listChanged(Map<String, Object> data)
+	{
+		Object id = data.get("listId");
+		if (!(id instanceof String) || ((String) id).isEmpty())
+		{
+			return Inbound.IGNORE;
+		}
+		if (Boolean.TRUE.equals(data.get("removed")))
+		{
+			lists.remove(id);
+		}
+		else
+		{
+			Object items = data.get("items");
+			lists.put((String) id, new ListInfo(string(data.get("name"), 80), items instanceof Map ? ((Map<?, ?>) items).size() : 0));
+		}
+		return Inbound.LIST_CHANGED;
 	}
 
 	/**

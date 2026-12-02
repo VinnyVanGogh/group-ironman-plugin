@@ -146,6 +146,43 @@ public class GroupShoppingContractTest
 	}
 
 	@Test
+	public void aListChangedKeepsTheListAndARemovedOneDropsIt()
+	{
+		assertEquals(GroupShopping.Inbound.LIST_CHANGED, shop.receive(incoming("list-changed")));
+		assertEquals(1, shop.lists().size());
+		assertEquals("Dragon Slayer I", shop.lists().get(0).name);
+		assertEquals(2, shop.lists().get(0).items);
+		PluginMessage gone = incoming("list-changed");
+		java.util.Map<String, Object> data = new java.util.HashMap<>(gone.getData());
+		data.put("removed", true);
+		assertEquals(GroupShopping.Inbound.LIST_CHANGED,
+			shop.receive(new PluginMessage(gone.getNamespace(), gone.getName(), data)));
+		assertTrue(shop.lists().isEmpty());
+	}
+
+	@Test
+	public void stoppingForgetsTheLists()
+	{
+		shop.receive(incoming("started"));
+		shop.receive(incoming("list-changed"));
+		shop.receive(incoming("stopping"));
+		assertTrue(shop.lists().isEmpty());
+	}
+
+	@Test
+	public void aListChangedWithoutAnIdOrFromAnotherSourceIsIgnored()
+	{
+		PluginMessage m = incoming("list-changed");
+		java.util.Map<String, Object> noId = new java.util.HashMap<>(m.getData());
+		noId.remove("listId");
+		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), noId)));
+		java.util.Map<String, Object> other = new java.util.HashMap<>(m.getData());
+		other.put("source", "someone-else");
+		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), other)));
+		assertTrue(shop.lists().isEmpty());
+	}
+
+	@Test
 	public void gimNeverReadsItsOwnMessagesBackNorTheOldBridgeOnesAsInstalled()
 	{
 		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("hello")));

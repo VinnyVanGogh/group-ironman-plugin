@@ -155,6 +155,8 @@ class GroupIronmanPanel extends PluginPanel
 		boolean compareInstalled;
 		/** Group Shopping has said started: the Shopping tab shows its open button, else the install hint. */
 		boolean shoppingInstalled;
+		/** The lists Group Shopping has announced; the Group page lists them read-only. */
+		List<GroupShopping.ListInfo> shoppingLists = Collections.emptyList();
 		/** The Gear tab's view, or null before the plugin has started. */
 		GearTab.View gear;
 	}
@@ -179,6 +181,9 @@ class GroupIronmanPanel extends PluginPanel
 	/** A row's text width, leaving room for its item or skill icon. */
 	private static final int LOG_TEXT_WIDTH = 140;
 	private static final String ALL_MEMBERS = "All members";
+	/** Lists named on the Group page; the rest are "and N more" (Group Shopping's panel has them all). */
+	private static final int MAX_LISTS = 4;
+	private final Map<String, JToggleButton> tabButtons = new java.util.HashMap<>();
 
 	private final ItemManager itemManager;
 	private final SkillIconManager skillIcons;
@@ -529,6 +534,7 @@ class GroupIronmanPanel extends PluginPanel
 				break;
 			default:
 				drawGroup(tab, v, now);
+				drawCompanions(tab, v);
 				break;
 		}
 	}
@@ -610,8 +616,64 @@ class GroupIronmanPanel extends PluginPanel
 			});
 			group.add(b);
 			bar.add(b);
+			tabButtons.put(name, b);
 		}
 		return bar;
+	}
+
+	/** Group page's "Open" for a tab of our own: presses that tab's button, so the bar and the view follow. */
+	private void showTab(String name)
+	{
+		JToggleButton b = tabButtons.get(name);
+		if (b != null)
+		{
+			b.doClick();
+		}
+	}
+
+	/**
+	 * Group page, under the member cards: a read-only look at what the companions hold, each with an Open button.
+	 * Group Shopping and Player Compare own their data and logic; this only shows what they announced.
+	 */
+	private void drawCompanions(JPanel tab, View v)
+	{
+		tab.add(heading("Shopping lists"));
+		if (!v.shoppingInstalled)
+		{
+			tab.add(text(GroupShopping.INSTALL_HINT + " (from the Plugin Hub).", MUTED));
+		}
+		else
+		{
+			if (v.shoppingLists.isEmpty())
+			{
+				tab.add(text("No active lists.", MUTED));
+			}
+			for (GroupShopping.ListInfo l : v.shoppingLists.subList(0, Math.min(MAX_LISTS, v.shoppingLists.size())))
+			{
+				tab.add(text(l.name + " (" + l.items + (l.items == 1 ? " item)" : " items)"), ACTIVITY));
+			}
+			if (v.shoppingLists.size() > MAX_LISTS)
+			{
+				tab.add(text("and " + (v.shoppingLists.size() - MAX_LISTS) + " more", MUTED));
+			}
+			tab.add(Ui.button("Open Group Shopping", "Show Group Shopping's panel", actions::openShopping));
+		}
+		if (v.gear != null)
+		{
+			tab.add(heading("Bring this"));
+			tab.add(text(gearTab.summary(v.gear), MUTED));
+			tab.add(Ui.button("Open Gear tab", "Show the full Bring this list", () -> showTab("Gear")));
+		}
+		tab.add(heading("Group compare"));
+		if (!v.compareInstalled)
+		{
+			tab.add(text(PlayerCompare.INSTALL_HINT + " (from the Plugin Hub).", MUTED));
+		}
+		else
+		{
+			tab.add(text("Levels, bosses, banked XP and gear open in Player Compare.", MUTED));
+			tab.add(Ui.button("Open group compare", "Show the group in Player Compare's panel", actions::openCompare));
+		}
 	}
 
 	private IconTextField searchBar(String tooltip)
