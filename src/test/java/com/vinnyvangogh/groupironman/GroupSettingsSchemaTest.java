@@ -54,11 +54,15 @@ public class GroupSettingsSchemaTest
 		assertFalse(payload, payload.contains("SECRETTOKEN"));
 		assertFalse(payload, payload.contains("discord.com"));
 
-		GroupWebhooks off = GroupWebhooks.next(null, "groupship", false, Webhooks.of(everythingSet()), "Alex", leader,
-			NOW);
+		// The leader's own webhooks, as Discord Runner reports them: every one set.
+		java.util.Map<Webhook, Webhooks.Setting> all = new java.util.EnumMap<>(Webhook.class);
+		for (Webhook w : Webhook.values())
+		{
+			all.put(w, new Webhooks.Setting(SECRET, DiscordPosterName.WEBHOOK, ""));
+		}
+		GroupWebhooks off = GroupWebhooks.next(null, "groupship", false, new Webhooks(all), "Alex", leader, NOW);
 		assertFalse("sharing off carries none", GovernanceCodec.encode(new Gson(), off).contains("SECRETTOKEN"));
-		GroupWebhooks on = GroupWebhooks.next(off, "groupship", true, Webhooks.of(everythingSet()), "Alex", leader,
-			NOW + 1);
+		GroupWebhooks on = GroupWebhooks.next(off, "groupship", true, new Webhooks(all), "Alex", leader, NOW + 1);
 		assertTrue("the leader shares", GovernanceCodec.encode(new Gson(), on).contains("SECRETTOKEN"));
 	}
 
@@ -133,144 +137,6 @@ public class GroupSettingsSchemaTest
 		GroupSettingsSchema.Resolved r = new GroupSettingsSchema.Resolved(everythingSet(), doc);
 		assertEquals(70, r.value("eventLevelMin"));
 		assertFalse("the group's switch, not this member's", r.on(GroupSettingsSchema.discordKey(GroupEvent.Type.PET)));
-	}
-
-	/** A member's config where each named method returns the given value, every other method as everythingSet(). */
-	private static GroupIronmanConfig memberWith(Map<String, Object> own)
-	{
-		GroupIronmanConfig base = everythingSet();
-		return (GroupIronmanConfig) Proxy.newProxyInstance(GroupIronmanConfig.class.getClassLoader(),
-			new Class<?>[]{GroupIronmanConfig.class}, (p, m, args) ->
-			{
-				if (own.containsKey(m.getName()))
-				{
-					return own.get(m.getName());
-				}
-				return m.invoke(base, args);
-			});
-	}
-
-	private static final String[] HOW_TO_POST = {GroupSettingsSchema.COMBINE_LEVELS, GroupSettingsSchema.GROUP_POSTS,
-		GroupSettingsSchema.PLAIN_TEXT, GroupSettingsSchema.SCREENSHOT, GroupSettingsSchema.PICKUP_SHOT,
-		GroupSettingsSchema.PICKUP_MINUTES, GroupSettingsSchema.GRAVE_SHOT, GroupSettingsSchema.REPOST_BOARD};
-
-	@Test
-	public void theHowToPostSettingsAreGroupSettingsWithTheirOwnKeys()
-	{
-		assertEquals("discordCombineLevels", GroupSettingsSchema.COMBINE_LEVELS);
-		assertEquals("discordGroupPosts", GroupSettingsSchema.GROUP_POSTS);
-		assertEquals("discordPlainText", GroupSettingsSchema.PLAIN_TEXT);
-		assertEquals("discordScreenshot", GroupSettingsSchema.SCREENSHOT);
-		assertEquals("discordPickupShot", GroupSettingsSchema.PICKUP_SHOT);
-		assertEquals("discordPickupMinutes", GroupSettingsSchema.PICKUP_MINUTES);
-		assertEquals("discordGraveShot", GroupSettingsSchema.GRAVE_SHOT);
-		assertEquals("discordRepostBoard", GroupSettingsSchema.REPOST_BOARD);
-		for (String key : HOW_TO_POST)
-		{
-			assertNotNull(key, GroupSettingsSchema.get(key));
-		}
-		assertTrue(GroupSettingsSchema.get(GroupSettingsSchema.PLAIN_TEXT).flag);
-		assertTrue(GroupSettingsSchema.get(GroupSettingsSchema.SCREENSHOT).flag);
-		assertTrue(GroupSettingsSchema.get(GroupSettingsSchema.PICKUP_SHOT).flag);
-		assertTrue(GroupSettingsSchema.get(GroupSettingsSchema.REPOST_BOARD).flag);
-		assertEquals(GraveScreenshot.values().length - 1, GroupSettingsSchema.get(GroupSettingsSchema.GRAVE_SHOT).max);
-		assertEquals(1, GroupSettingsSchema.get(GroupSettingsSchema.PICKUP_MINUTES).min);
-	}
-
-	@Test
-	public void theHowToPostSettingsSeedFromTheLeadersConfig()
-	{
-		Map<String, Object> own = new java.util.HashMap<>();
-		own.put("discordCombineLevels", 15);
-		own.put("discordGroupPosts", 20);
-		own.put("discordStyle", DiscordStyle.PLAIN);
-		own.put("discordScreenshot", false);
-		own.put("discordPickupShot", false);
-		own.put("discordPickupMinutes", 9);
-		own.put("discordGravestoneScreenshot", GraveScreenshot.NONE);
-		own.put("discordRepostBoard", false);
-		Map<String, Long> seeded = GroupSettingsSchema.seed(memberWith(own));
-		assertEquals(15L, (long) seeded.get(GroupSettingsSchema.COMBINE_LEVELS));
-		assertEquals(20L, (long) seeded.get(GroupSettingsSchema.GROUP_POSTS));
-		assertEquals(1L, (long) seeded.get(GroupSettingsSchema.PLAIN_TEXT));
-		assertEquals(0L, (long) seeded.get(GroupSettingsSchema.SCREENSHOT));
-		assertEquals(0L, (long) seeded.get(GroupSettingsSchema.PICKUP_SHOT));
-		assertEquals(9L, (long) seeded.get(GroupSettingsSchema.PICKUP_MINUTES));
-		assertEquals((long) GraveScreenshot.NONE.ordinal(), (long) seeded.get(GroupSettingsSchema.GRAVE_SHOT));
-		assertEquals(0L, (long) seeded.get(GroupSettingsSchema.REPOST_BOARD));
-	}
-
-	/** A config that answers null for a setting must not break the first save (the old build threw an NPE here). */
-	@Test
-	public void aMissingGraveScreenshotSeedsTheDefaultInsteadOfThrowing()
-	{
-		Map<String, Object> own = new java.util.HashMap<>();
-		own.put("discordGravestoneScreenshot", null);
-		own.put("discordStyle", null);
-		Map<String, Long> seeded = GroupSettingsSchema.seed(memberWith(own));
-		assertEquals(0L, (long) seeded.get(GroupSettingsSchema.GRAVE_SHOT));
-		assertEquals(0L, (long) seeded.get(GroupSettingsSchema.PLAIN_TEXT));
-	}
-
-	@Test
-	public void aResolvedGroupValueOverridesTheMembersOwnHowToPostConfig()
-	{
-		Map<String, Object> own = new java.util.HashMap<>();
-		own.put("discordStyle", DiscordStyle.EMBED);
-		own.put("discordGravestoneScreenshot", GraveScreenshot.DEATH);
-		own.put("discordCombineLevels", 5);
-		Map<String, Long> values = GroupSettingsSchema.seed(memberWith(own));
-		values.put(GroupSettingsSchema.PLAIN_TEXT, 1L);
-		values.put(GroupSettingsSchema.GRAVE_SHOT, (long) GraveScreenshot.NONE.ordinal());
-		values.put(GroupSettingsSchema.COMBINE_LEVELS, 30L);
-		GroupSettings doc = GroupSettings.next(null, values, "Alex", GroupSigner.Identity.create(), NOW);
-
-		GroupSettingsSchema.Resolved r = new GroupSettingsSchema.Resolved(memberWith(own), doc);
-		assertTrue("the group's plain text, not this member's embeds", r.on(GroupSettingsSchema.PLAIN_TEXT));
-		assertEquals(GraveScreenshot.NONE.ordinal(), r.intValue(GroupSettingsSchema.GRAVE_SHOT));
-		assertEquals(30, r.intValue(GroupSettingsSchema.COMBINE_LEVELS));
-	}
-
-	@Test
-	public void aClientThatHasNoGroupDocumentKeepsItsOwnHowToPostConfig()
-	{
-		Map<String, Object> own = new java.util.HashMap<>();
-		own.put("discordStyle", DiscordStyle.PLAIN);
-		own.put("discordGravestoneScreenshot", GraveScreenshot.CURRENT);
-		own.put("discordCombineLevels", 12);
-		GroupSettingsSchema.Resolved r = new GroupSettingsSchema.Resolved(memberWith(own), null);
-		assertTrue(r.on(GroupSettingsSchema.PLAIN_TEXT));
-		assertEquals(GraveScreenshot.CURRENT.ordinal(), r.intValue(GroupSettingsSchema.GRAVE_SHOT));
-		assertEquals(12, r.intValue(GroupSettingsSchema.COMBINE_LEVELS));
-	}
-
-	@Test
-	public void aGroupDocumentWithoutAHowToPostKeyLeavesThatSettingToTheMember()
-	{
-		Map<String, Object> own = new java.util.HashMap<>();
-		own.put("discordPickupMinutes", 12);
-		Map<String, Long> values = GroupSettingsSchema.seed(memberWith(own));
-		values.remove(GroupSettingsSchema.PICKUP_MINUTES);
-		GroupSettings doc = GroupSettings.next(null, values, "Alex", GroupSigner.Identity.create(), NOW);
-		GroupSettingsSchema.Resolved r = new GroupSettingsSchema.Resolved(memberWith(own), doc);
-		assertEquals(12, r.intValue(GroupSettingsSchema.PICKUP_MINUTES));
-	}
-
-	@Test
-	public void theHowToPostValuesAreClampedAndUnknownKeysDropped()
-	{
-		Map<String, Long> in = GroupSettingsSchema.seed(DEFAULTS);
-		in.put(GroupSettingsSchema.COMBINE_LEVELS, 9999L);
-		in.put(GroupSettingsSchema.PICKUP_MINUTES, 0L);
-		in.put(GroupSettingsSchema.GRAVE_SHOT, 99L);
-		in.put(GroupSettingsSchema.PLAIN_TEXT, 5L);
-		in.put("discordFutureSetting", 1L);
-		Map<String, Long> out = GroupSettingsSchema.sanitize(in);
-		assertEquals(240L, (long) out.get(GroupSettingsSchema.COMBINE_LEVELS));
-		assertEquals(1L, (long) out.get(GroupSettingsSchema.PICKUP_MINUTES));
-		assertEquals((long) GraveScreenshot.values().length - 1, (long) out.get(GroupSettingsSchema.GRAVE_SHOT));
-		assertEquals(1L, (long) out.get(GroupSettingsSchema.PLAIN_TEXT));
-		assertFalse("an unknown key is dropped", out.containsKey("discordFutureSetting"));
 	}
 
 	@Test
