@@ -372,7 +372,7 @@ class GroupEventEngine
 		runner.sendIfChanged(DiscordRunner.SETTINGS, DiscordRunner.settings(settings, v.intValue("discordQuietStart"),
 			v.intValue("discordQuietEnd"), offlineGrace(), eggSettings(),
 			BoardLines.effective(config.discordOnlineStatus(), v, webhooks()),
-			g == null ? null : g.sharedWebhooks()));
+			g == null ? null : g.sharedWebhooks(), DiscordRunner.howToPost(v)));
 	}
 
 	/** The shared values now; this member's own config until the first {@link #reloadConfig}. */
