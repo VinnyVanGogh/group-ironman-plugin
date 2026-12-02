@@ -233,6 +233,10 @@ final class PanelModel
 		List<String> effectNotes = Collections.emptyList();
 		/** The follower pet the member has out, "" when none or not shared. */
 		String pet = "";
+		/** Combat level from the shared skills, 0 when not known. */
+		int combat;
+		/** The Slayer task line ("Task: 113 Magic axes (Krystilia)", "No task", "Task: —"), "" when no card stats. */
+		String task = "";
 
 		MemberCard(String name, boolean you, boolean online, String status, List<Bar> bars, List<SkillCell> skills,
 			List<ItemGroup> items, String seedVault, String source)
@@ -433,6 +437,11 @@ final class PanelModel
 			MemberCard card = s != null
 				? new MemberCard(name, you, online, st, bars(s), skills(s), held, vault, null, charges)
 				: fromHiscores(name, you, online, st, held, vault, group.hiscores(), now, charges);
+			if (s != null)
+			{
+				card.combat = s.combatLevel();
+				card.task = s.status().task().line();
+			}
 			if (s != null && online)
 			{
 				card.effects = s.status().chips();

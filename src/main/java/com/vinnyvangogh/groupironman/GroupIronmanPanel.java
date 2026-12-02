@@ -894,7 +894,12 @@ class GroupIronmanPanel extends PluginPanel
 				collapsed.add(c.name);
 			}
 		}));
-		card.add(text(c.status, c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		card.add(text((c.combat > 0 ? "Combat " + c.combat + " · " : "") + c.status,
+			c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		if (!c.task.isEmpty())
+		{
+			card.add(text(c.task, MUTED));
+		}
 		addActivity(card, activity);
 
 		addStats(body, c);

@@ -55,6 +55,7 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.DBTableID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
@@ -1824,6 +1825,45 @@ class GroupService
 		return name == null ? "" : name;
 	}
 
+	/** Slayer task id the game files every boss task under; the boss itself is in a varbit. */
+	private static final int SLAYER_BOSS_TASK = 98;
+
+	/**
+	 * Client thread. The local player's Slayer task, read the way the base client's Slayer plugin does: the amount
+	 * left and task id from the varps, boss tasks through their sublist, the name from the game's own table.
+	 */
+	private SlayerTask slayerTask()
+	{
+		int amount = client.getVarpValue(VarPlayerID.SLAYER_COUNT);
+		if (amount <= 0)
+		{
+			return SlayerTask.NONE;
+		}
+		int taskId = client.getVarpValue(VarPlayerID.SLAYER_TARGET);
+		int row;
+		if (taskId == SLAYER_BOSS_TASK)
+		{
+			List<Integer> boss = client.getDBRowsByValue(DBTableID.SlayerTaskSublist.ID,
+				DBTableID.SlayerTaskSublist.COL_TASK_SUBTABLE_ID, 0, client.getVarbitValue(VarbitID.SLAYER_TARGET_BOSSID));
+			if (boss.isEmpty())
+			{
+				return SlayerTask.UNKNOWN;
+			}
+			row = (Integer) client.getDBTableField(boss.get(0), DBTableID.SlayerTaskSublist.COL_TASK, 0)[0];
+		}
+		else
+		{
+			List<Integer> rows = client.getDBRowsByValue(DBTableID.SlayerTask.ID, DBTableID.SlayerTask.COL_ID, 0, taskId);
+			if (rows.isEmpty())
+			{
+				return SlayerTask.UNKNOWN;
+			}
+			row = rows.get(0);
+		}
+		String name = (String) client.getDBTableField(row, DBTableID.SlayerTask.COL_NAME_UPPERCASE, 0)[0];
+		return SlayerTask.of(name, amount, client.getVarbitValue(VarbitID.SLAYER_MASTER));
+	}
+
 	/** Client thread. Run energy, special attack and location fire no StatChanged; poll the cheap ints. */
 	private void pollStats(GroupOutbox.Switches s)
 	{
@@ -1837,7 +1877,7 @@ class GroupService
 		int plane = at == null ? 0 : at.getPlane();
 		MemberStatus status = MemberStatus.fromGame(client.getVarbitValue(VarbitID.PRAYER_ALLACTIVE),
 			client.getVarpValue(VarPlayerID.POISON), client.getVarpValue(VarPlayerID.DISEASE))
-			.withPet(followerName());
+			.withPet(followerName()).withTask(slayerTask());
 		if (run != lastRun || spec != lastSpec || world != lastWorld || region != lastRegion
 			|| plane != lastPlane || Math.abs(x - lastX) + Math.abs(y - lastY) >= MOVE_TILES
 			|| !status.equals(lastStatus))
