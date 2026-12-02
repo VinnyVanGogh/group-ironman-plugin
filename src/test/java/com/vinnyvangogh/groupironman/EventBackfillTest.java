@@ -345,6 +345,6 @@ public class EventBackfillTest
 		List<PanelModel.MemberCard> cards = PanelModel.members(r, GamePresenceTest.ROSTER.names(), RegionNames.parse(""),
 			lookup, "GroupShip", GamePresenceTest.twoOfFive(), NOW);
 		String status = cards.stream().filter(c -> c.name.equals("GroupOtt")).findFirst().get().status;
-		assertEquals("Online - W615 (not syncing, last synced 7h ago)", status);
+		assertEquals("Online - W615 (not syncing, last synced 7 hours ago)", status);
 	}
 }

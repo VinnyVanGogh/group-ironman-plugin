@@ -340,4 +340,45 @@ public class ActivityLogTest
 		roster.clearAll();
 		assertTrue(roster.feed().entries().isEmpty());
 	}
+
+	// ---- Online / offline lines ----
+
+	private GroupEvent presence(long at, String member, String text)
+	{
+		return GroupEvent.of(GroupEvent.Type.ONLINE, at, member).text(text).build();
+	}
+
+	@Test
+	public void presenceLinesAreHiddenUntilAsked()
+	{
+		List<GroupEvent> all = new ArrayList<>(sample());
+		all.add(presence(NOW - 5 * 60_000, "Ott", "online"));
+		all.sort((a, b) -> Long.compare(b.at, a.at));
+		ActivityLog.Filter off = new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "",
+			ActivityLog.Range.ALL);
+		ActivityLog.Filter on = new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "",
+			ActivityLog.Range.ALL, true);
+		assertEquals(sample().size(), ActivityLog.filter(all, off, items, NOW, UTC).size());
+		assertEquals(sample().size() + 1, ActivityLog.filter(all, on, items, NOW, UTC).size());
+	}
+
+	@Test
+	public void repeatedPresenceForOneMemberCollapsesToTheNewest()
+	{
+		List<GroupEvent> all = Arrays.asList(
+			presence(NOW - 1 * 60_000, "Ott", "online"),
+			presence(NOW - 5 * 60_000, "Ott", "online"),
+			presence(NOW - 9 * 60_000, "Ott", "online"),
+			presence(NOW - 12 * 60_000, "Ott", "offline"),
+			presence(NOW - 15 * 60_000, "Ott", "offline"),
+			presence(NOW - 16 * 60_000, "Sam", "online"));
+		ActivityLog.Filter on = new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "",
+			ActivityLog.Range.ALL, true);
+		List<GroupEvent> out = ActivityLog.filter(all, on, items, NOW, UTC);
+		// Ott: newest online, then one offline; Sam's one line stays.
+		assertEquals(3, out.size());
+		assertEquals(NOW - 60_000, out.get(0).at);
+		assertEquals(NOW - 12 * 60_000, out.get(1).at);
+		assertEquals("Sam", out.get(2).member);
+	}
 }
