@@ -2760,16 +2760,15 @@ class GroupService
 		synchronized (gearBookLock)
 		{
 			GearBook book = gearBook;
-			if (book.isEmpty())
+			// Set first: the ConfigChanged this write posts must see its own value, not reload over the book.
+			String json = book.isEmpty() ? "" : book.toJson(gson);
+			gearBookJson = json;
+			if (json.isEmpty())
 			{
-				gearBookJson = "";
 				configManager.unsetConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_GEAR_BOOK);
 			}
 			else
 			{
-				String json = book.toJson(gson);
-				// Set first: the ConfigChanged this write posts must see its own value, not reload over the book.
-				gearBookJson = json;
 				setConfig(GroupIronmanConfig.KEY_GEAR_BOOK, json);
 			}
 		}
@@ -2803,11 +2802,12 @@ class GroupService
 	}
 
 	/**
-	 * Gear tab, "Make shopping list": one request to the group for what teammates hold and one shopping list of this
-	 * player's own for the rest, both named after the place, sent to Group Shopping. Ids come from the item search on
-	 * the client thread; {@code done} gets the line to show, on that thread.
+	 * Gear tab: sends {@code plan} to Group Shopping, what teammates hold as one request named {@code ask}, the rest
+	 * as items on this player's list {@code list}. "Make shopping list" names both after the place; a line's own
+	 * "Request from group" or "Add to shopping" sends a one-item plan. Ids come from the item search on the client
+	 * thread; {@code done} gets the line to show, on that thread.
 	 */
-	void gearShoppingList(String place, GearChecks.Plan plan, Consumer<String> done)
+	void gearShoppingList(String ask, String list, GearChecks.Plan plan, Consumer<String> done)
 	{
 		clientThread.invokeLater(() ->
 		{
@@ -2817,90 +2817,57 @@ class GroupService
 				return;
 			}
 			List<String> notFound = new ArrayList<>();
-			Map<Integer, Integer> ask = GearChecks.resolveWants(plan.request, this::tradeableHits, names, notFound);
+			Map<Integer, Integer> asked = GearChecks.resolveWants(plan.request, this::tradeableHits, names, notFound);
 			Map<Integer, Integer> buy = GearChecks.resolveWants(plan.shop, this::tradeableHits, names, notFound);
-			ask.keySet().forEach(buy::remove);
-			int already = GearChecks.dropListed(ask, gearSent) + GearChecks.dropListed(buy, gearSent);
-			String name = "Bring this: " + place;
+			asked.keySet().forEach(buy::remove);
+			int already = GearChecks.dropListed(asked, gearSent) + GearChecks.dropListed(buy, gearSent);
 			StringBuilder out = new StringBuilder();
 			if (already > 0)
 			{
-				out.append(already).append(already == 1 ? " item was" : " items were")
-					.append(" sent to Group Shopping already. ");
+				out.append(already).append(" already sent to Group Shopping. ");
 			}
 			// Group Shopping makes the request and the list; it says so in its own panel.
-			if (!ask.isEmpty())
+			if (gearSend(GroupShopping.REQUEST, ask, asked))
 			{
-				shop.send(GroupShopping.REQUEST, GroupShopping.request("gear-" + gearRef.incrementAndGet(), name, ask));
-				ask.forEach((id, n) -> gearSent.merge(id, n, Math::max));
-				out.append("Asked the group for ").append(ask.size()).append(" item")
-					.append(ask.size() == 1 ? "" : "s").append(". ");
+				out.append("Asked the group for ").append(asked.size()).append(" item(s). ");
 			}
-			if (!buy.isEmpty())
+			if (gearSend(GroupShopping.ADD_ITEMS, list, buy))
 			{
-				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems("gear-" + gearRef.incrementAndGet(), name, buy));
-				buy.forEach((id, n) -> gearSent.merge(id, n, Math::max));
-				out.append("Added ").append(buy.size()).append(" item").append(buy.size() == 1 ? "" : "s")
-					.append(" to your list ").append(name).append(". ");
+				out.append("Added ").append(buy.size()).append(" item(s) to ").append(list).append(". ");
 			}
 			if (!notFound.isEmpty())
 			{
-				out.append("Could not find: ").append(String.join(", ", notFound)).append(". ")
-					.append(UNTRADEABLE_HINT);
+				out.append("Could not find: ").append(String.join(", ", notFound))
+					.append(". Untradeable items are found once you or a teammate has one.");
 			}
 			done.accept(out.length() == 0 ? "Nothing to add." : out.toString().trim());
 		});
 	}
 
-	/** Why an item name may not resolve: the item search only knows tradeables. */
-	private static final String UNTRADEABLE_HINT =
-		"Untradeable items are found once you or a teammate has one.";
+	/** One {@code request} or {@code addItems} of {@code items}, kept in {@link #gearSent}; false when empty. */
+	private boolean gearSend(String type, String name, Map<Integer, Integer> items)
+	{
+		if (items.isEmpty())
+		{
+			return false;
+		}
+		String ref = "gear-" + gearRef.incrementAndGet();
+		shop.send(type, type.equals(GroupShopping.REQUEST) ? GroupShopping.request(ref, name, items)
+			: GroupShopping.addItems(ref, name, items));
+		items.forEach((id, n) -> gearSent.merge(id, n, Math::max));
+		return true;
+	}
 
 	/** Client thread. The item search's tradeable matches, best first; their names are kept for {@link #lookup}. */
-	private List<GearChecks.Hit> tradeableHits(String query)
+	private Map<Integer, String> tradeableHits(String query)
 	{
-		List<GearChecks.Hit> hits = new ArrayList<>();
+		Map<Integer, String> hits = new LinkedHashMap<>();
 		for (ItemPrice p : itemManager.search(query))
 		{
 			names.putIfAbsent(p.getId(), p.getName());
-			hits.add(new GearChecks.Hit(p.getId(), p.getName()));
+			hits.putIfAbsent(p.getId(), p.getName());
 		}
 		return hits;
-	}
-
-	/**
-	 * Gear tab: ask the group for {@code itemName}, or put it on this player's own shopping list. The id comes from
-	 * the item search on the client thread; {@code done} gets the line to show, on that thread.
-	 */
-	void gearItem(String itemName, boolean shopping, Consumer<String> done)
-	{
-		clientThread.invokeLater(() ->
-		{
-			Integer id = GearChecks.resolveId(itemName, this::tradeableHits, names);
-			if (id == null)
-			{
-				done.accept("Could not find " + itemName + " to add. " + UNTRADEABLE_HINT);
-				return;
-			}
-			if (!shop.installed() || self.isEmpty())
-			{
-				done.accept(GroupShopping.INSTALL_HINT + ", then log in.");
-				return;
-			}
-			// Group Shopping makes the list or the request; it says so in its own panel.
-			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
-			String ref = "gear-" + gearRef.incrementAndGet();
-			if (shopping)
-			{
-				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems(ref, GroupShopping.GEAR_LIST, one));
-			}
-			else
-			{
-				shop.send(GroupShopping.REQUEST, GroupShopping.request(ref, itemName, one));
-			}
-			done.accept(shopping ? "Sent " + itemName + " to your shopping lists."
-				: "Asked the group for " + itemName + ".");
-		});
 	}
 
 	/** Someone joined or the party changed: roles, settings and every list, removals included, go out next tick. */

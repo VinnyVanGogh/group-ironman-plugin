@@ -2,12 +2,13 @@ package com.vinnyvangogh.groupironman;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.vinnyvangogh.groupironman.GearChecks.Req;
+import com.vinnyvangogh.groupironman.GearChecks.Rule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -26,25 +27,17 @@ final class GearBook
 	static final int MAX_TEXT = 60;
 	static final String CUSTOM_PREFIX = "custom-";
 
-	/** One line as saved. Plain fields so Gson needs nothing special. */
-	static final class LineSpec
-	{
-		String label;
-		List<String> names;
-		String need;
-		int count = 1;
-		String kind;
-		boolean optional;
-		String fight;
-	}
-
-	/** One rule as saved. */
+	/**
+	 * One rule as saved. Its lines are {@link Req}s as Gson writes them (label, names, need, count, kind, optional,
+	 * fight; enums by name); read back, each goes through {@link #toReq}, since Gson skips the constructor and
+	 * leaves an unknown enum name null.
+	 */
 	static final class RuleSpec
 	{
 		String id;
 		String title;
 		int[] regions;
-		List<LineSpec> lines;
+		List<Req> lines;
 		/** An edited starting rule: {@link #fingerprint} of the shipped list it was edited from. */
 		String base;
 	}
@@ -58,13 +51,13 @@ final class GearBook
 		Map<String, List<String>> skips = new LinkedHashMap<>();
 	}
 
-	private final Map<String, GearChecks.Rule> edits = new LinkedHashMap<>();
+	private final Map<String, Rule> edits = new LinkedHashMap<>();
 	/**
 	 * Per edited starting rule, the shipped list it was edited from. An edit is a full copy, so a later fix to
 	 * {@link GearChecks#RULES} never reaches it; a differing fingerprint lets the panel say so and offer a reset.
 	 */
 	private final Map<String, String> bases = new LinkedHashMap<>();
-	private final List<GearChecks.Rule> custom = new ArrayList<>();
+	private final List<Rule> custom = new ArrayList<>();
 	private final Map<String, Set<String>> skips = new LinkedHashMap<>();
 
 	/** The starting table, nothing edited. */
@@ -98,11 +91,11 @@ final class GearBook
 		{
 			for (Map.Entry<String, RuleSpec> e : data.edits.entrySet())
 			{
-				GearChecks.Rule base = GearChecks.byId(e.getKey());
-				GearChecks.Rule r = base == null ? null : toRule(e.getValue(), base.id, false);
+				Rule base = GearChecks.byId(e.getKey());
+				Rule r = base == null ? null : toRule(e.getValue(), base.id, false);
 				if (r != null)
 				{
-					book.edits.put(base.id, r.withTitle(base.title).withRegions(base.regions));
+					book.edits.put(base.id, new Rule(base.id, base.title, base.regions, r.reqs, false));
 					String from = e.getValue().base;
 					// No fingerprint: saved before they were kept, so take the shipped list as the one edited.
 					book.bases.put(base.id, from == null || from.isEmpty() ? fingerprint(base) : from);
@@ -114,12 +107,12 @@ final class GearBook
 			for (RuleSpec spec : data.custom)
 			{
 				String id = spec == null ? null : spec.id;
-				if (id == null || !id.startsWith(CUSTOM_PREFIX) || book.find(id) != null
+				if (id == null || !id.startsWith(CUSTOM_PREFIX) || book.byId(id) != null
 					|| book.custom.size() >= MAX_CUSTOM)
 				{
 					continue;
 				}
-				GearChecks.Rule r = toRule(spec, id, true);
+				Rule r = toRule(spec, id, true);
 				if (r != null)
 				{
 					book.custom.add(r);
@@ -128,30 +121,14 @@ final class GearBook
 		}
 		if (data.skips != null)
 		{
-			for (Map.Entry<String, List<String>> e : data.skips.entrySet())
+			// skip() trims each name and drops any no line of the rule names (blank ones included).
+			data.skips.forEach((id, fights) ->
 			{
-				if (e.getKey() == null || e.getValue() == null)
+				if (id != null && fights != null)
 				{
-					continue;
+					fights.forEach(f -> book.skip(id, f, true));
 				}
-				Set<String> fights = new LinkedHashSet<>();
-				for (String f : e.getValue())
-				{
-					String t = clean(f);
-					if (!t.isEmpty())
-					{
-						fights.add(t);
-					}
-				}
-				if (!fights.isEmpty())
-				{
-					book.skips.put(e.getKey(), fights);
-				}
-			}
-			for (String id : new ArrayList<>(book.skips.keySet()))
-			{
-				book.pruneSkips(id);
-			}
+			});
 		}
 		return book;
 	}
@@ -159,13 +136,13 @@ final class GearBook
 	synchronized String toJson(Gson gson)
 	{
 		Data data = new Data();
-		for (GearChecks.Rule r : edits.values())
+		for (Rule r : edits.values())
 		{
 			RuleSpec spec = toSpec(r);
 			spec.base = bases.get(r.id);
 			data.edits.put(r.id, spec);
 		}
-		for (GearChecks.Rule r : custom)
+		for (Rule r : custom)
 		{
 			data.custom.add(toSpec(r));
 		}
@@ -183,10 +160,10 @@ final class GearBook
 	}
 
 	/** Every rule in selector order: the starting table with edits applied, then the player's own places. */
-	synchronized List<GearChecks.Rule> rules()
+	synchronized List<Rule> rules()
 	{
-		List<GearChecks.Rule> out = new ArrayList<>();
-		for (GearChecks.Rule r : GearChecks.RULES)
+		List<Rule> out = new ArrayList<>();
+		for (Rule r : GearChecks.RULES)
 		{
 			out.add(edits.getOrDefault(r.id, r));
 		}
@@ -194,33 +171,28 @@ final class GearBook
 		return out;
 	}
 
-	synchronized GearChecks.Rule byId(String id)
+	synchronized Rule byId(String id)
 	{
-		return find(id);
-	}
-
-	private GearChecks.Rule find(String id)
-	{
-		for (GearChecks.Rule r : custom)
+		for (Rule r : custom)
 		{
 			if (r.id.equals(id))
 			{
 				return r;
 			}
 		}
-		GearChecks.Rule base = GearChecks.byId(id);
+		Rule base = GearChecks.byId(id);
 		return base == null ? null : edits.getOrDefault(id, base);
 	}
 
 	/** The rule for {@code region}: a player's own place first, so they can take over a starting one's region. */
-	synchronized GearChecks.Rule forRegion(int region)
+	synchronized Rule forRegion(int region)
 	{
-		GearChecks.Rule own = GearChecks.forRegion(custom, region);
+		Rule own = GearChecks.forRegion(custom, region);
 		if (own != null)
 		{
 			return own;
 		}
-		GearChecks.Rule base = GearChecks.forRegion(region);
+		Rule base = GearChecks.forRegion(region);
 		return base == null ? null : edits.getOrDefault(base.id, base);
 	}
 
@@ -236,14 +208,14 @@ final class GearBook
 	 */
 	synchronized boolean shippedChanged(String id)
 	{
-		GearChecks.Rule base = GearChecks.byId(id);
+		Rule base = GearChecks.byId(id);
 		return base != null && edits.containsKey(id) && !fingerprint(base).equals(bases.get(id));
 	}
 
 	/** "Keep mine": the player has seen the shipped change and keeps their edit; stops {@link #shippedChanged}. */
 	synchronized void keepMine(String id)
 	{
-		GearChecks.Rule base = GearChecks.byId(id);
+		Rule base = GearChecks.byId(id);
 		if (base != null && edits.containsKey(id))
 		{
 			bases.put(id, fingerprint(base));
@@ -251,24 +223,24 @@ final class GearBook
 	}
 
 	/** Saves {@code r} over the rule with its id; false for an unknown id. */
-	synchronized boolean put(GearChecks.Rule r)
+	synchronized boolean put(Rule r)
 	{
-		List<GearChecks.Req> lines = r.reqs.size() > MAX_LINES ? r.reqs.subList(0, MAX_LINES) : r.reqs;
+		List<Req> lines = r.reqs.size() > MAX_LINES ? r.reqs.subList(0, MAX_LINES) : r.reqs;
 		for (int i = 0; i < custom.size(); i++)
 		{
 			if (custom.get(i).id.equals(r.id))
 			{
-				custom.set(i, new GearChecks.Rule(r.id, cleanTitle(r.title), r.regions, lines, true));
+				custom.set(i, new Rule(r.id, cleanTitle(r.title), r.regions, lines, true));
 				pruneSkips(r.id);
 				return true;
 			}
 		}
-		GearChecks.Rule base = GearChecks.byId(r.id);
+		Rule base = GearChecks.byId(r.id);
 		if (base == null)
 		{
 			return false;
 		}
-		edits.put(base.id, new GearChecks.Rule(base.id, base.title, base.regions, lines, false));
+		edits.put(base.id, new Rule(base.id, base.title, base.regions, lines, false));
 		// Kept from the first edit: a later edit must not hide a shipped change the player has not answered.
 		bases.putIfAbsent(base.id, fingerprint(base));
 		pruneSkips(base.id);
@@ -284,18 +256,18 @@ final class GearBook
 	}
 
 	/** A new place of the player's own, triggered by {@code region} when it is above 0; null when the book is full. */
-	synchronized GearChecks.Rule addCustom(String title, int region)
+	synchronized Rule addCustom(String title, int region)
 	{
 		if (custom.size() >= MAX_CUSTOM)
 		{
 			return null;
 		}
 		int n = 1;
-		while (find(CUSTOM_PREFIX + n) != null)
+		while (byId(CUSTOM_PREFIX + n) != null)
 		{
 			n++;
 		}
-		GearChecks.Rule r = new GearChecks.Rule(CUSTOM_PREFIX + n, cleanTitle(title),
+		Rule r = new Rule(CUSTOM_PREFIX + n, cleanTitle(title),
 			region > 0 ? new int[] {region} : new int[0], Collections.emptyList(), true);
 		custom.add(r);
 		return r;
@@ -347,7 +319,7 @@ final class GearBook
 		{
 			return;
 		}
-		GearChecks.Rule r = find(id);
+		Rule r = byId(id);
 		if (r != null)
 		{
 			List<String> fights = r.fights();
@@ -363,14 +335,13 @@ final class GearBook
 	 * A stable summary of a rule's lines (String#hashCode is fixed by the language spec), so the saved value
 	 * still compares equal after a client restart or update when the shipped list did not change.
 	 */
-	static String fingerprint(GearChecks.Rule r)
+	static String fingerprint(Rule r)
 	{
 		StringBuilder sb = new StringBuilder();
-		for (GearChecks.Req q : r.reqs)
+		for (Req q : r.reqs)
 		{
-			sb.append(q.label).append('\u0001').append(String.join("\u0002", q.names)).append('\u0001')
-				.append(q.need.name()).append('\u0001').append(q.count).append('\u0001').append(q.kind.name())
-				.append('\u0001').append(q.optional).append('\u0001').append(q.fight).append('\u0003');
+			sb.append(String.join("\u0001", q.label, String.join("\u0002", q.names), q.need.name(),
+				String.valueOf(q.count), q.kind.name(), String.valueOf(q.optional), q.fight)).append('\u0003');
 		}
 		return Integer.toHexString(sb.toString().hashCode()) + "-" + r.reqs.size();
 	}
@@ -391,18 +362,18 @@ final class GearBook
 		return t.isEmpty() ? "My list" : t;
 	}
 
-	private static GearChecks.Rule toRule(RuleSpec spec, String id, boolean isCustom)
+	private static Rule toRule(RuleSpec spec, String id, boolean isCustom)
 	{
 		if (spec == null)
 		{
 			return null;
 		}
-		List<GearChecks.Req> reqs = new ArrayList<>();
+		List<Req> reqs = new ArrayList<>();
 		if (spec.lines != null)
 		{
-			for (LineSpec l : spec.lines)
+			for (Req l : spec.lines)
 			{
-				GearChecks.Req r = toReq(l);
+				Req r = toReq(l);
 				if (r != null && reqs.size() < MAX_LINES)
 				{
 					reqs.add(r);
@@ -410,10 +381,14 @@ final class GearBook
 			}
 		}
 		int[] regions = spec.regions == null ? new int[0] : spec.regions;
-		return new GearChecks.Rule(id, cleanTitle(spec.title), regions, reqs, isCustom);
+		return new Rule(id, cleanTitle(spec.title), regions, reqs, isCustom);
 	}
 
-	private static GearChecks.Req toReq(LineSpec l)
+	/**
+	 * A saved line made whole: Gson filled its fields without the constructor, so any may be null (an unknown or
+	 * lower-case enum name too, which falls back to the constructor's default) and the count may be 0.
+	 */
+	private static Req toReq(Req l)
 	{
 		if (l == null)
 		{
@@ -432,50 +407,20 @@ final class GearBook
 				}
 			}
 		}
-		GearChecks.Kind kind = parse(GearChecks.Kind.values(), l.kind, GearChecks.Kind.NONE);
-		if (label.isEmpty() || names.isEmpty() && kind == GearChecks.Kind.NONE)
+		if (label.isEmpty() || names.isEmpty() && (l.kind == null || l.kind == GearChecks.Kind.NONE))
 		{
 			return null;
 		}
-		return new GearChecks.Req(label, names, parse(GearChecks.Need.values(), l.need, GearChecks.Need.CARRIED),
-			l.count, kind, l.optional, clean(l.fight));
+		return new Req(label, names, l.need, l.count, l.kind, l.optional, clean(l.fight));
 	}
 
-	private static <E extends Enum<E>> E parse(E[] values, String name, E fallback)
-	{
-		if (name == null)
-		{
-			return fallback;
-		}
-		for (E e : values)
-		{
-			if (e.name().equals(name.toUpperCase(Locale.ROOT)))
-			{
-				return e;
-			}
-		}
-		return fallback;
-	}
-
-	private static RuleSpec toSpec(GearChecks.Rule r)
+	private static RuleSpec toSpec(Rule r)
 	{
 		RuleSpec s = new RuleSpec();
 		s.id = r.id;
 		s.title = r.title;
-		s.regions = r.regions.clone();
-		s.lines = new ArrayList<>();
-		for (GearChecks.Req q : r.reqs)
-		{
-			LineSpec l = new LineSpec();
-			l.label = q.label;
-			l.names = new ArrayList<>(q.names);
-			l.need = q.need.name();
-			l.count = q.count;
-			l.kind = q.kind.name();
-			l.optional = q.optional;
-			l.fight = q.fight;
-			s.lines.add(l);
-		}
+		s.regions = r.regions;
+		s.lines = r.reqs;
 		return s;
 	}
 }

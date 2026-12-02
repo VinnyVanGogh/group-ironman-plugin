@@ -286,15 +286,9 @@ public class GroupIronmanPlugin extends Plugin
 			}
 
 			@Override
-			public void gearItem(String itemName, boolean shopping, Consumer<String> done)
+			public void gearShoppingList(String ask, String list, GearChecks.Plan plan, Consumer<String> done)
 			{
-				group.gearItem(itemName, shopping, done);
-			}
-
-			@Override
-			public void gearShoppingList(String place, GearChecks.Plan plan, Consumer<String> done)
-			{
-				group.gearShoppingList(place, plan, done);
+				group.gearShoppingList(ask, list, plan, done);
 			}
 
 			@Override

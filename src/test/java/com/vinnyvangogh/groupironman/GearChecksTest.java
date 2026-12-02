@@ -73,7 +73,7 @@ public class GearChecksTest
 	private static List<GearChecks.Line> revs(Map<Integer, Integer> inv, Map<Integer, Integer> worn,
 		List<GroupSearch.Source> sources)
 	{
-		return GearChecks.check(GearChecks.byId("revs"), inv, worn, sources, "Me", ITEMS);
+		return GearChecks.check(GearChecks.byId("revs"), Collections.emptySet(), inv, worn, sources, "Me", ITEMS);
 	}
 
 	@Test
@@ -283,11 +283,12 @@ public class GearChecksTest
 		GearChecks.Rule rule = new GearChecks.Rule("custom-1", "Mine", new int[0], Collections.singletonList(
 			new GearChecks.Req("Any melee weapon", Collections.emptyList(), GearChecks.Need.CARRIED, 1,
 				GearChecks.Kind.MELEE_WEAPON, false, "")), true);
-		GearChecks.Line nobody = GearChecks.check(rule, items(), items(), Collections.emptyList(), "Me", GEAR).get(0);
+		GearChecks.Line nobody = GearChecks.check(rule, Collections.emptySet(), items(), items(), Collections.emptyList(), "Me", GEAR)
+			.get(0);
 		assertEquals("", nobody.itemName);
-		assertEquals(Collections.singletonList("Any melee weapon"),
-			GearChecks.plan(Collections.singletonList(nobody)).unnamed);
-		GearChecks.Line held = GearChecks.check(rule, items(), items(), Collections.singletonList(
+		assertTrue(nobody.nobody());
+		assertTrue(GearChecks.plan(Collections.singletonList(nobody)).empty());
+		GearChecks.Line held = GearChecks.check(rule, Collections.emptySet(), items(), items(), Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", items(WHIP), 5)), "Me", GEAR).get(0);
 		assertTrue(held.requestable());
 		assertEquals("Abyssal whip", held.itemName);
@@ -307,7 +308,7 @@ public class GearChecksTest
 			new GearChecks.Req("Spade again", GearChecks.Need.CARRIED, "Spade")), true);
 		Map<Integer, Integer> inv = new HashMap<>();
 		inv.put(SHARK, 2);
-		List<GearChecks.Line> lines = GearChecks.check(rule, inv, items(), Collections.singletonList(
+		List<GearChecks.Line> lines = GearChecks.check(rule, Collections.emptySet(), inv, items(), Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", items(SPADE), 5)), "Me", GEAR);
 		GearChecks.Plan plan = GearChecks.plan(lines);
 		assertEquals(1, plan.request.size());
@@ -316,7 +317,6 @@ public class GearChecksTest
 		assertEquals(1, plan.shop.size());
 		assertEquals("Shark", plan.shop.get(0).name);
 		assertEquals(8, plan.shop.get(0).quantity);
-		assertTrue(plan.unnamed.isEmpty());
 	}
 
 	@Test
@@ -340,7 +340,8 @@ public class GearChecksTest
 	{
 		GearChecks.Rule rule = new GearChecks.Rule("custom-1", "Mine", new int[0], Collections.singletonList(
 			new GearChecks.Req("Teleport", GearChecks.Need.CARRIED, "Barrows teleport").optional(true)), true);
-		List<GearChecks.Line> lines = GearChecks.check(rule, items(), items(), Collections.emptyList(), "Me", GEAR);
+		List<GearChecks.Line> lines = GearChecks.check(rule, Collections.emptySet(), items(), items(),
+			Collections.emptyList(), "Me", GEAR);
 		assertEquals(GearChecks.State.MISSING, lines.get(0).state);
 		assertEquals(0, GearChecks.problems(lines));
 		assertTrue(GearChecks.plan(lines).empty());
@@ -373,17 +374,18 @@ public class GearChecksTest
 		}
 	}
 
-	/** A stand-in for the tradeable item search: substring hits, in the order given. */
-	private static java.util.function.Function<String, List<GearChecks.Hit>> search(GearChecks.Hit... all)
+	/** A stand-in for the tradeable item search over id, name pairs: substring hits, in the order given. */
+	private static java.util.function.Function<String, Map<Integer, String>> search(Object... idsAndNames)
 	{
 		return q ->
 		{
-			List<GearChecks.Hit> out = new ArrayList<>();
-			for (GearChecks.Hit h : all)
+			Map<Integer, String> out = new java.util.LinkedHashMap<>();
+			for (int i = 0; i < idsAndNames.length; i += 2)
 			{
-				if (h.name.toLowerCase().contains(q.toLowerCase()))
+				String name = (String) idsAndNames[i + 1];
+				if (name.toLowerCase().contains(q.toLowerCase()))
 				{
-					out.add(h);
+					out.put((Integer) idsAndNames[i], name);
 				}
 			}
 			return out;
@@ -393,10 +395,8 @@ public class GearChecksTest
 	@Test
 	public void resolveWantsTakesTheFirstExactOrDoseMatchAndMergesQuantities()
 	{
-		java.util.function.Function<String, List<GearChecks.Hit>> search = search(
-			new GearChecks.Hit(10, "Super restore mix(2)"), new GearChecks.Hit(11, "Prayer potion(4)"),
-			new GearChecks.Hit(12, "Prayer potion(3)"), new GearChecks.Hit(20, "Shark"),
-			new GearChecks.Hit(21, "Sharks fin"));
+		java.util.function.Function<String, Map<Integer, String>> search = search(
+			10, "Super restore mix(2)", 11, "Prayer potion(4)", 12, "Prayer potion(3)", 20, "Shark", 21, "Sharks fin");
 		List<String> notFound = new ArrayList<>();
 		Map<Integer, Integer> ids = GearChecks.resolveWants(Arrays.asList(new GearChecks.Want("Prayer potion", 2),
 			new GearChecks.Want("Shark", 6), new GearChecks.Want("prayer potion", 4),
@@ -421,7 +421,7 @@ public class GearChecksTest
 		assertEquals(Collections.singletonMap(SALVE_EI, 1), ids);
 		assertEquals(Collections.singletonList("Fire cape"), notFound);
 		// The tradeable search wins when it knows the item.
-		assertEquals(Integer.valueOf(99), GearChecks.resolveId("Shark", search(new GearChecks.Hit(99, "Shark")), known));
+		assertEquals(Integer.valueOf(99), GearChecks.resolveId("Shark", search(99, "Shark"), known));
 		// Names match whole, or with a variant suffix: "Salve amulet" is the (ei), "Salve" is nothing.
 		assertEquals(Integer.valueOf(SALVE_EI), GearChecks.resolveId("Salve amulet", search(), known));
 		assertNull(GearChecks.resolveId("Salve", search(), known));

@@ -47,7 +47,9 @@ public class GearBookTest
 		GearChecks.Rule vork = book.byId("vorkath");
 		List<GearChecks.Req> next = new ArrayList<>(vork.reqs);
 		next.add(new GearChecks.Req("Rune pouch", GearChecks.Need.CARRIED, "Rune pouch").count(2).optional(true));
-		next.set(0, next.get(0).need(GearChecks.Need.WORN));
+		GearChecks.Req first = next.get(0);
+		next.set(0, new GearChecks.Req(first.label, first.names, GearChecks.Need.WORN, first.count, first.kind,
+			first.optional, first.fight));
 		assertTrue(book.put(vork.withReqs(next)));
 
 		GearBook again = restart(book);
@@ -208,7 +210,8 @@ public class GearBookTest
 		GearBook book = GearBook.empty();
 		GearChecks.Rule mine = book.addCustom("Mine", 0);
 		assertTrue(book.put(mine.withReqs(Collections.singletonList(
-			new GearChecks.Req("Staff", GearChecks.Need.WORN, "Staff").fight("Boss")))));
+			new GearChecks.Req("Staff", Collections.singletonList("Staff"), GearChecks.Need.WORN, 1,
+				GearChecks.Kind.NONE, false, "Boss")))));
 		book.skip(mine.id, "Boss", true);
 		assertEquals(Collections.singleton("Boss"), restart(book).skipped(mine.id));
 		assertTrue(book.remove(mine.id));
