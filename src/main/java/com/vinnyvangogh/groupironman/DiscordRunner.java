@@ -347,7 +347,6 @@ final class DiscordRunner
 		return m;
 	}
 
-	private static final String[] STYLES = {"EMBED"};
 	private static final String[] GRAVE_SHOTS = {"DEATH", "CURRENT", "NONE"};
 
 	/**
@@ -360,7 +359,6 @@ final class DiscordRunner
 		Map<String, Object> m = new LinkedHashMap<>();
 		minutes(m, "combineLevelsMinutes", v.value(GroupSettingsSchema.COMBINE_LEVELS), 0);
 		minutes(m, "groupPostsMinutes", v.value(GroupSettingsSchema.GROUP_POSTS), 0);
-		pick(m, "style", v.value(GroupSettingsSchema.STYLE), STYLES);
 		flag(m, "screenshot", v.value(GroupSettingsSchema.SCREENSHOT));
 		flag(m, "pickupShot", v.value(GroupSettingsSchema.PICKUP_SHOT));
 		minutes(m, "pickupMinutes", v.value(GroupSettingsSchema.PICKUP_MINUTES), 1);

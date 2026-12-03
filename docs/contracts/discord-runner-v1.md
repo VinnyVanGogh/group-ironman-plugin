@@ -131,11 +131,13 @@ starting at "Each member's own" (`-1`). GIM sends a field only when the leader c
 missing `howToPost`) means Runner uses that member's own setting. Additive: `v` stays `1`, the v1 fixture
 `settings.json` is unchanged, and an older Runner ignores the field. Fixture: `settings-how-to-post.json`.
 
+There is no `style` field: Runner posts embeds only (the old `PLAIN` "Plain text" is gone), so GIM neither offers
+a group Post style nor sends one. Runner ignores a `style` it still receives from an older GIM.
+
 | Field | Type | Runner setting it overrides | GIM group key |
 |---|---|---|---|
 | `combineLevelsMinutes` | number, 0-240 | 'Combine level-ups' (was `discordCombineLevels`) | `post.combineLevels` |
 | `groupPostsMinutes` | number, 0-240 | 'Group posts' (was `discordGroupPosts`) | `post.groupPosts` |
-| `style` | string, `EMBED` (Runner posts embeds only; GIM never sends `PLAIN`) | 'Post style' (was `discordStyle`) | `post.style` (0) |
 | `screenshot` | boolean | 'Attach a screenshot' (was `discordScreenshot`) | `post.screenshot` |
 | `pickupShot` | boolean | 'Add picked-up screenshot' (was `discordPickupShot`) | `post.pickupShot` |
 | `pickupMinutes` | number, 1-30 | 'Pickup wait' (was `discordPickupMinutes`) | `post.pickupMinutes` |

@@ -8,11 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
-- The group *Post style* setting no longer offers *Plain text*: Discord Runner posts embeds only, so the choices are *Each member's own* and *Rich embed*. A stored *Plain text* choice now reads as *Rich embed* and GIM never sends `PLAIN` to Runner.
+- The group *Post style* setting is gone from *Discord: how to post*: Discord Runner posts embeds only, so there is nothing left to choose. GIM never sends `style` (or `PLAIN`) to Runner, and a *Post style* saved by an older build is ignored without error.
 
 ### Added
 
-- *Discord: how to post* group settings: the leader can set combine level-ups, group posts, post style, screenshots, picked-up screenshot and its wait, grave picture and repost board for the whole group. Each starts at *Each member's own*; a choice reaches each member's Discord Runner in the `settings` message's new optional `howToPost` (Discord Runner contract v1.1, `v` stays 1). Needs a Discord Runner that reads `howToPost`; an older Runner keeps each member's own values (RUNELITE-210).
+- *Discord: how to post* group settings: the leader can set combine level-ups, group posts, screenshots, picked-up screenshot and its wait, grave picture and repost board for the whole group. Each starts at *Each member's own*; a choice reaches each member's Discord Runner in the `settings` message's new optional `howToPost` (Discord Runner contract v1.1, `v` stays 1). Needs a Discord Runner that reads `howToPost`; an older Runner keeps each member's own values (RUNELITE-210).
 - First "what's new" notes, a `::whatsnew` chat command to replay them, and dev builds that show them again whenever the build commit changes (`generateBuildInfo` in `build.gradle`; stored in `lastSeenVersion` as `version+commit`).
 - Member cards and the Group box show which pet a member has out, read from the client's follower and shared under the existing stats switch; older senders show nothing.
 - Log backfill (`EventBackfill`): events a member recorded while not synced (Fight Caves runs, slayer, levels, logins and the rest) are uploaded when they join the group's sync and appear in every member's Log and Activities with their original times, once each, in order. Backfilled events never toast or post to Discord. Members in the game but not syncing show "not syncing, last synced ... ago" on their card.

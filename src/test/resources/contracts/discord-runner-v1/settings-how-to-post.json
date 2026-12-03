@@ -19,7 +19,6 @@
     "howToPost": {
       "combineLevelsMinutes": 90,
       "groupPostsMinutes": 0,
-      "style": "EMBED",
       "screenshot": true,
       "pickupShot": false,
       "pickupMinutes": 10,
