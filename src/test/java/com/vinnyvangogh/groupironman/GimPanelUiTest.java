@@ -52,7 +52,7 @@ public class GimPanelUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = panel(GimPanelFixture.groupScene());
-			f.ui.assertShows("Connected, 2 online");
+			f.ui.assertShows("Connected, 2 syncing");
 			f.ui.assertShows("Synced with " + GimPanelFixture.GROUP);
 			f.ui.click("Leave");
 			assertEquals("leave", f.actions.calls.get(0));

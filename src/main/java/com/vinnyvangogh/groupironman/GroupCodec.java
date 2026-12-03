@@ -469,6 +469,17 @@ final class GroupCodec
 				// pt: the follower pet's name; absent when none is out or from an older sender.
 				o.addProperty("pt", status.pet());
 			}
+			SlayerTask task = status.task();
+			if (task.known())
+			{
+				// sa: Slayer kills left (0 = no task, which an older sender leaves out); sn: creature; sm: master id.
+				o.addProperty("sa", task.amount());
+				if (task.active())
+				{
+					o.addProperty("sn", task.creature());
+					o.addProperty("sm", task.master());
+				}
+			}
 		}
 		if (stats.hasPosition())
 		{
@@ -895,7 +906,19 @@ final class GroupCodec
 		}
 		return MemberStatus.of(longOr(in.get("pr"), 0) != 0,
 			clamp(longOr(in.get("ps"), 0), 0, MemberStatus.MAX_POISON_HITS),
-			longOr(in.get("vn"), 0) != 0, longOr(in.get("dz"), 0) != 0).withPet(string(in, "pt"));
+			longOr(in.get("vn"), 0) != 0, longOr(in.get("dz"), 0) != 0).withPet(string(in, "pt"))
+			.withTask(decodeTask(in));
+	}
+
+	/** {@link SlayerTask#UNKNOWN} unless the sender sent the task's amount. */
+	private static SlayerTask decodeTask(JsonObject in)
+	{
+		if (in.get("sa") == null)
+		{
+			return SlayerTask.UNKNOWN;
+		}
+		return SlayerTask.of(string(in, "sn"), (int) clamp(longOr(in.get("sa"), 0), 0, SlayerTask.MAX_AMOUNT),
+			(int) clamp(longOr(in.get("sm"), 0), 0, 1000));
 	}
 
 	private static JsonObject header(Kind kind)

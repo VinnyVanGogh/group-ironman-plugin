@@ -65,8 +65,7 @@ final class EventText
 		line(GroupEvent.Type.XP_MILESTONE, "XP milestone", (e, l) -> l.amount(e.number) + " " + e.text + " XP");
 		line(GroupEvent.Type.COMBAT_LEVEL, "Combat level", (e, l) -> "combat level " + e.number);
 		line(GroupEvent.Type.TOTAL_LEVEL, "Total level", (e, l) -> "total level " + e.number);
-		line(GroupEvent.Type.QUEST, "Quest complete", (e, l) -> "completed " + e.text
-			+ (e.number > 0 ? " (" + e.number + " QP)" : ""));
+		line(GroupEvent.Type.QUEST, "Quest complete", (e, l) -> "completed " + e.text + questPoints(e));
 		line(GroupEvent.Type.QUEST_POINTS, "Quest points", (e, l) -> e.text.isEmpty()
 			? e.number + " quest points" : e.text + ", " + e.number + " quest points");
 		line(GroupEvent.Type.ONLINE, "Online", (e, l) -> isOffline(e) ? offline(e) : "is " + e.text
@@ -118,6 +117,25 @@ final class EventText
 	private static String activityDone(GroupEvent e, ItemLookup lookup)
 	{
 		return (e.number > 0 ? "completed " + e.text + ", kill count " + e.number : "left " + e.text) + extra(e);
+	}
+
+	/** " (+1 QP, 100 total)": what the quest gave and the total; just the total when the gain is not known. */
+	static String questPoints(GroupEvent e)
+	{
+		if (e.number <= 0)
+		{
+			return "";
+		}
+		int gain = 0;
+		try
+		{
+			gain = Integer.parseInt(e.detail.trim());
+		}
+		catch (NumberFormatException ignored)
+		{
+			// No gain recorded: older events and broadcasts.
+		}
+		return gain > 0 ? " (+" + gain + " QP, " + e.number + " total)" : " (" + e.number + " QP total)";
 	}
 
 	private static boolean isOffline(GroupEvent e)
