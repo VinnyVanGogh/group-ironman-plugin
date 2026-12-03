@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import net.runelite.api.Skill;
 
 /**
  * "Bring this": a small table of gear worth carrying to a boss, a raid lobby or the Revenant Caves, checked against
@@ -87,13 +88,25 @@ final class GearChecks
 		final List<String> holders;
 		/** The name from {@link Req#names} a teammate holds, to request or list; the first name when nobody does. */
 		final String itemName;
+		/** The names of {@link Req#names} this player's levels can wear; all of them when levels are unknown. */
+		final List<String> options;
+		/** When no option can be worn: the cheapest way in, "10 Defence"; null otherwise. */
+		final String lockedBy;
 
-		Line(Req req, State state, List<String> holders, String itemName)
+		Line(Req req, State state, List<String> holders, String itemName, List<String> options, String lockedBy)
 		{
 			this.req = req;
 			this.state = state;
 			this.holders = holders;
 			this.itemName = itemName;
+			this.options = options;
+			this.lockedBy = lockedBy;
+		}
+
+		/** Missing, and nothing on the line can be worn yet at this player's levels. */
+		boolean locked()
+		{
+			return state == State.MISSING && lockedBy != null;
 		}
 
 		/** A teammate has it and this player does not: the panel offers "Request from group". */
@@ -105,7 +118,7 @@ final class GearChecks
 		/** Nobody has it: the panel offers to put it on a shopping list. */
 		boolean nobody()
 		{
-			return state == State.MISSING && holders.isEmpty();
+			return state == State.MISSING && holders.isEmpty() && lockedBy == null;
 		}
 	}
 
@@ -163,7 +176,7 @@ final class GearChecks
 		new Rule("slayer-fire", "Slayer: dragons and fire-breathers", NONE,
 			new Req("Antifire", Need.CARRIED, "Extended super antifire", "Super antifire potion", "Extended antifire",
 				"Antifire potion", "Anti-dragon shield", "Dragonfire shield"),
-			new Req("Slayer helmet or switch", Need.WORN, "Slayer helmet (i)", "Slayer helmet", "Black mask (i)",
+			new Req("Slayer helmet or Black mask", Need.WORN, "Slayer helmet (i)", "Slayer helmet", "Black mask (i)",
 				"Black mask")),
 		new Rule("slayer-gargoyle", "Slayer: gargoyles", NONE,
 			new Req("Rock hammer", Need.CARRIED, "Rock hammer", "Granite hammer")),
@@ -239,11 +252,110 @@ final class GearChecks
 	static List<Line> check(Rule rule, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
 		List<GroupSearch.Source> sources, String self, ItemLookup lookup)
 	{
-		List<Line> out = new ArrayList<>();
-		for (Req req : rule.reqs)
+		return check(rule, inventory, worn, sources, self, lookup, Collections.<Skill, Integer>emptyMap());
+	}
+
+	/** One skill level an item asks for before it can be worn; from the OSRS Wiki page of each item. */
+	private static final class Wear
+	{
+		final Skill skill;
+		final int level;
+
+		Wear(Skill skill, int level)
 		{
-			boolean wearing = any(worn, req, lookup);
-			boolean carrying = any(inventory, req, lookup);
+			this.skill = skill;
+			this.level = level;
+		}
+	}
+
+	private static final Map<String, List<Wear>> WEAR = new LinkedHashMap<>();
+
+	private static void wear(String item, Object... pairs)
+	{
+		List<Wear> needs = new ArrayList<>();
+		for (int i = 0; i < pairs.length; i += 2)
+		{
+			needs.add(new Wear((Skill) pairs[i], (Integer) pairs[i + 1]));
+		}
+		WEAR.put(item.toLowerCase(Locale.ROOT), needs);
+	}
+
+	static
+	{
+		// Wiki: Slayer helmet "requires 10 Defence to equip"; Black mask 20 Strength, 10 Defence (and 40 Combat,
+		// which is not a skill); Earmuffs 15 Slayer; Witchwood icon 35 Slayer; Dragonfire shield 75 Defence.
+		for (String n : new String[] {"Slayer helmet (i)", "Slayer helmet"})
+		{
+			wear(n, Skill.DEFENCE, 10);
+		}
+		for (String n : new String[] {"Black mask (i)", "Black mask"})
+		{
+			wear(n, Skill.STRENGTH, 20, Skill.DEFENCE, 10);
+		}
+		wear("Earmuffs", Skill.SLAYER, 15);
+		wear("Witchwood icon", Skill.SLAYER, 35);
+		wear("Dragonfire shield", Skill.DEFENCE, 75);
+		wear("Craw's bow", Skill.RANGED, 60);
+		wear("Toxic blowpipe", Skill.RANGED, 75);
+		wear("Twisted bow", Skill.RANGED, 85);
+		wear("Dragon crossbow", Skill.RANGED, 64);
+		wear("Armadyl crossbow", Skill.RANGED, 70);
+		wear("Zaryte crossbow", Skill.RANGED, 80);
+		wear("Thammaron's sceptre", Skill.MAGIC, 60);
+		wear("Accursed sceptre", Skill.MAGIC, 70);
+		wear("Sanguinesti staff", Skill.MAGIC, 82);
+		wear("Tumeken's shadow", Skill.MAGIC, 85);
+		wear("Abyssal whip", Skill.ATTACK, 70);
+		wear("Abyssal tentacle", Skill.ATTACK, 75);
+		wear("Dragon scimitar", Skill.ATTACK, 60);
+		wear("Ghrazi rapier", Skill.ATTACK, 80);
+	}
+
+	/** What {@code levels} still lack to wear {@code item}: empty when it can be worn or a level is unknown. */
+	private static List<String> unmet(String item, Map<Skill, Integer> levels)
+	{
+		List<String> out = new ArrayList<>();
+		List<Wear> needs = WEAR.get(item.toLowerCase(Locale.ROOT));
+		if (needs == null)
+		{
+			return out;
+		}
+		for (Wear w : needs)
+		{
+			Integer have = levels.get(w.skill);
+			if (have != null && have < w.level)
+			{
+				out.add(w.level + " " + w.skill.getName());
+			}
+		}
+		return out;
+	}
+
+	static List<Line> check(Rule rule, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
+		List<GroupSearch.Source> sources, String self, ItemLookup lookup, Map<Skill, Integer> levels)
+	{
+		List<Line> out = new ArrayList<>();
+		for (Req full : rule.reqs)
+		{
+			List<String> usable = new ArrayList<>();
+			String cheapest = null;
+			for (String name : full.names)
+			{
+				List<String> lacking = unmet(name, levels);
+				if (lacking.isEmpty())
+				{
+					usable.add(name);
+				}
+				else if (cheapest == null || lacking.size() < cheapest.split(" and ").length)
+				{
+					cheapest = String.join(" and ", lacking);
+				}
+			}
+			// What is already carried counts whatever the levels say; only what to look for is narrowed.
+			Req req = usable.size() == full.names.size() ? full
+				: new Req(full.label, full.need, usable.toArray(new String[0]));
+			boolean wearing = any(worn, full, lookup);
+			boolean carrying = any(inventory, full, lookup);
 			State state;
 			if (wearing || carrying && req.need == Need.CARRIED)
 			{
@@ -257,10 +369,12 @@ final class GearChecks
 			{
 				state = State.MISSING;
 			}
-			List<String> holders = state == State.MISSING ? holders(req, sources, self, lookup)
+			boolean locked = state == State.MISSING && usable.isEmpty();
+			List<String> holders = state == State.MISSING && !locked ? holders(req, sources, self, lookup)
 				: Collections.<String>emptyList();
-			out.add(new Line(req, state, holders, holders.isEmpty() ? req.names.get(0)
-				: heldName(req, sources, self, lookup)));
+			out.add(new Line(full, state, holders, holders.isEmpty() ? full.names.get(0)
+				: heldName(req, sources, self, lookup), Collections.unmodifiableList(usable),
+				locked ? cheapest : null));
 		}
 		return out;
 	}

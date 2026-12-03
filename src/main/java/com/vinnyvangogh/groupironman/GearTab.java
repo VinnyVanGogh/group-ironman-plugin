@@ -11,6 +11,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import net.runelite.api.Skill;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 
@@ -47,10 +48,19 @@ final class GearTab
 		final Map<Integer, Integer> worn;
 		final List<GroupSearch.Source> sources;
 		final ItemLookup items;
+		/** This player's real skill levels; empty before they are known, which hides nothing. */
+		final Map<Skill, Integer> levels;
 
 		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
 			List<GroupSearch.Source> sources, ItemLookup items)
 		{
+			this(self, region, inventory, worn, sources, items, Collections.emptyMap());
+		}
+
+		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
+			List<GroupSearch.Source> sources, ItemLookup items, Map<Skill, Integer> levels)
+		{
+			this.levels = levels;
 			this.self = self;
 			this.region = region;
 			this.inventory = inventory;
@@ -118,7 +128,8 @@ final class GearTab
 		pick.add(picker, BorderLayout.CENTER);
 		tab.add(pick);
 
-		List<GearChecks.Line> lines = GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items);
+		List<GearChecks.Line> lines = GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items,
+			v.levels);
 		tab.add(GroupIronmanPanel.text(headline(lines), GearChecks.problems(lines) == 0 ? OK : EQUIP));
 		for (GearChecks.Line line : lines)
 		{
@@ -134,7 +145,7 @@ final class GearTab
 	String summary(View v)
 	{
 		onRegion(v.region);
-		return headline(GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items));
+		return headline(GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items, v.levels));
 	}
 
 	private String headline(List<GearChecks.Line> lines)
@@ -166,12 +177,17 @@ final class GearTab
 				break;
 		}
 		JLabel head = Ui.label(tag + "  " + line.req.label, FontManager.getRunescapeSmallFont(), color);
-		head.setToolTipText("<html>" + GroupIronmanPanel.escape("Any of: " + String.join(", ", line.req.names)
+		head.setToolTipText("<html>" + GroupIronmanPanel.escape("Any of: " + String.join(", ",
+			line.locked() ? line.req.names : line.options)
 			+ (line.req.need == GearChecks.Need.WORN ? " (worn)" : "")) + "</html>");
 		row.add(head);
 		if (line.state == GearChecks.State.EQUIP)
 		{
 			row.add(GroupIronmanPanel.text("In your inventory: wear it.", ColorScheme.LIGHT_GRAY_COLOR));
+		}
+		else if (line.locked())
+		{
+			row.add(GroupIronmanPanel.text("You need " + line.lockedBy + " to wear this.", ColorScheme.LIGHT_GRAY_COLOR));
 		}
 		else if (line.requestable())
 		{

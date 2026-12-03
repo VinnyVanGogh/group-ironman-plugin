@@ -45,4 +45,16 @@ public class BoostTextTest
 	{
 		assertEquals("just now", BoostText.ago(1000, 50_000));
 	}
+
+	@Test
+	public void agoWordsSpellsTheUnitOut()
+	{
+		long now = 10_000_000_000L;
+		assertEquals("just now", BoostText.agoWords(now, now - 59_000));
+		assertEquals("1 minute ago", BoostText.agoWords(now, now - TimeUnit.MINUTES.toMillis(1)));
+		assertEquals("2 minutes ago", BoostText.agoWords(now, now - TimeUnit.MINUTES.toMillis(2)));
+		assertEquals("3 hours ago", BoostText.agoWords(now, now - TimeUnit.MINUTES.toMillis(200)));
+		assertEquals("2 days ago", BoostText.agoWords(now, now - TimeUnit.DAYS.toMillis(2)));
+		assertEquals("just now", BoostText.agoWords(1000, 50_000));
+	}
 }
