@@ -346,10 +346,10 @@ public class PanelModelTest
 			SyncHeader.of(GroupSync.State.OTHER_PARTY, 0, group).buttons);
 		SyncHeader connected = SyncHeader.of(GroupSync.State.CONNECTED, 2, group);
 		// The count includes you: two others plus you.
-		assertEquals("Connected, 3 online", connected.title);
-		assertEquals("Connected, 1 online (you)", SyncHeader.of(GroupSync.State.CONNECTED, 0, group).title);
+		assertEquals("Connected, 3 syncing", connected.title);
+		assertEquals("Connected, 1 syncing (you)", SyncHeader.of(GroupSync.State.CONNECTED, 0, group).title);
 		assertTrue(connected.ok);
-		assertEquals("Connected, 2 online", SyncHeader.of(GroupSync.State.CONNECTED, 1, group).title);
+		assertEquals("Connected, 2 syncing", SyncHeader.of(GroupSync.State.CONNECTED, 1, group).title);
 		for (GroupSync.State s : GroupSync.State.values())
 		{
 			assertTrue(s.name(), SyncHeader.of(s, 0, GroupMembers.UNKNOWN).title.length() > 0);

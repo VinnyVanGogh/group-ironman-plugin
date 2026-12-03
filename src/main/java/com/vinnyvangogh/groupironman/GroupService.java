@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -55,6 +56,7 @@ import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.events.WidgetClosed;
 import net.runelite.api.events.WidgetLoaded;
+import net.runelite.api.gameval.DBTableID;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
@@ -213,6 +215,8 @@ class GroupService
 	private final GroupRoster roster = new GroupRoster();
 	private final BankAssembler assembler = new BankAssembler();
 	private final Map<Integer, String> names = new ConcurrentHashMap<>();
+	/** {@link #lookup}'s names: a miss queues a lookup so the next draw has the real name. */
+	private final ItemNameBook nameBook = new ItemNameBook(names, id -> resolve(Collections.singleton(id)));
 	private final Map<Integer, Long> prices = new ConcurrentHashMap<>();
 	/** Equipment slot per item, read on the client thread with the name (ItemManager stats need it). */
 	private final Map<Integer, Integer> slots = new ConcurrentHashMap<>();
@@ -366,8 +370,7 @@ class GroupService
 		@Override
 		public String name(int id)
 		{
-			String name = names.get(id);
-			return name == null ? "item " + id : name;
+			return nameBook.name(id);
 		}
 
 		@Override
@@ -620,6 +623,7 @@ class GroupService
 		roster.clearAll();
 		assembler.clear();
 		names.clear();
+		nameBook.reset();
 		prices.clear();
 		itemsByName.stop();
 		storage.reset();
@@ -716,6 +720,15 @@ class GroupService
 		if (syncing())
 		{
 			send(GroupCodec.encodePosted(gson, Collections.singletonList(key)));
+		}
+	}
+
+	/** Client thread. Tells the party what this client can post to Discord ({@link StandInPoster}). */
+	void shareCanPost(StandInPoster.Capability capability)
+	{
+		if (syncing())
+		{
+			send(StandInPoster.encode(gson, capability));
 		}
 	}
 
@@ -1822,6 +1835,45 @@ class GroupService
 		return name == null ? "" : name;
 	}
 
+	/** Slayer task id the game files every boss task under; the boss itself is in a varbit. */
+	private static final int SLAYER_BOSS_TASK = 98;
+
+	/**
+	 * Client thread. The local player's Slayer task, read the way the base client's Slayer plugin does: the amount
+	 * left and task id from the varps, boss tasks through their sublist, the name from the game's own table.
+	 */
+	private SlayerTask slayerTask()
+	{
+		int amount = client.getVarpValue(VarPlayerID.SLAYER_COUNT);
+		if (amount <= 0)
+		{
+			return SlayerTask.NONE;
+		}
+		int taskId = client.getVarpValue(VarPlayerID.SLAYER_TARGET);
+		int row;
+		if (taskId == SLAYER_BOSS_TASK)
+		{
+			List<Integer> boss = client.getDBRowsByValue(DBTableID.SlayerTaskSublist.ID,
+				DBTableID.SlayerTaskSublist.COL_TASK_SUBTABLE_ID, 0, client.getVarbitValue(VarbitID.SLAYER_TARGET_BOSSID));
+			if (boss.isEmpty())
+			{
+				return SlayerTask.UNKNOWN;
+			}
+			row = (Integer) client.getDBTableField(boss.get(0), DBTableID.SlayerTaskSublist.COL_TASK, 0)[0];
+		}
+		else
+		{
+			List<Integer> rows = client.getDBRowsByValue(DBTableID.SlayerTask.ID, DBTableID.SlayerTask.COL_ID, 0, taskId);
+			if (rows.isEmpty())
+			{
+				return SlayerTask.UNKNOWN;
+			}
+			row = rows.get(0);
+		}
+		String name = (String) client.getDBTableField(row, DBTableID.SlayerTask.COL_NAME_UPPERCASE, 0)[0];
+		return SlayerTask.of(name, amount, client.getVarbitValue(VarbitID.SLAYER_MASTER));
+	}
+
 	/** Client thread. Run energy, special attack and location fire no StatChanged; poll the cheap ints. */
 	private void pollStats(GroupOutbox.Switches s)
 	{
@@ -1835,7 +1887,7 @@ class GroupService
 		int plane = at == null ? 0 : at.getPlane();
 		MemberStatus status = MemberStatus.fromGame(client.getVarbitValue(VarbitID.PRAYER_ALLACTIVE),
 			client.getVarpValue(VarPlayerID.POISON), client.getVarpValue(VarPlayerID.DISEASE))
-			.withPet(followerName());
+			.withPet(followerName()).withTask(slayerTask());
 		if (run != lastRun || spec != lastSpec || world != lastWorld || region != lastRegion
 			|| plane != lastPlane || Math.abs(x - lastX) + Math.abs(y - lastY) >= MOVE_TILES
 			|| !status.equals(lastStatus))
@@ -2091,6 +2143,13 @@ class GroupService
 		{
 			roster.heard(name, System.currentTimeMillis());
 			onChange.run();
+			return;
+		}
+		StandInPoster.Capability canPost = StandInPoster.decode(gson, payload);
+		if (canPost != null)
+		{
+			ifSet(events, e -> e.capability(name, canPost));
+			roster.heard(name, System.currentTimeMillis());
 			return;
 		}
 		List<String> posted = GroupCodec.posted(gson, payload);
@@ -2730,9 +2789,22 @@ class GroupService
 	{
 		GroupCodec.Carried mine = roster.allCarried().get(self);
 		WorldPoint at = here;
+		Map<Skill, Integer> levels = new EnumMap<>(Skill.class);
+		MemberStats stats = roster.allStats().get(self);
+		if (stats != null)
+		{
+			for (Skill skill : Skill.values())
+			{
+				MemberStats.Level l = stats.skills().get(skill.getName());
+				if (l != null)
+				{
+					levels.put(skill, l.real);
+				}
+			}
+		}
 		return new GearTab.View(self, at == null ? 0 : at.getRegionID(),
 			mine == null ? Collections.emptyMap() : mine.inventory, mine == null ? Collections.emptyMap() : mine.worn,
-			roster.searchSources(), lookup);
+			roster.searchSources(), lookup, levels);
 	}
 
 	/**
