@@ -723,15 +723,6 @@ class GroupService
 		}
 	}
 
-	/** Client thread. Tells the party what this client can post to Discord ({@link StandInPoster}). */
-	void shareCanPost(StandInPoster.Capability capability)
-	{
-		if (syncing())
-		{
-			send(StandInPoster.encode(gson, capability));
-		}
-	}
-
 	/** The group's signed leader, empty when this client has no roles yet. */
 	String leaderName()
 	{
@@ -2143,13 +2134,6 @@ class GroupService
 		{
 			roster.heard(name, System.currentTimeMillis());
 			onChange.run();
-			return;
-		}
-		StandInPoster.Capability canPost = StandInPoster.decode(gson, payload);
-		if (canPost != null)
-		{
-			ifSet(events, e -> e.capability(name, canPost));
-			roster.heard(name, System.currentTimeMillis());
 			return;
 		}
 		List<String> posted = GroupCodec.posted(gson, payload);
