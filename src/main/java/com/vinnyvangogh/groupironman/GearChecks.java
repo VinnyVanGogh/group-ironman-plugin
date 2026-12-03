@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 import net.runelite.api.EquipmentInventorySlot;
+import net.runelite.api.Skill;
 
 /**
  * "Bring this": a small table of gear worth carrying to a boss, a raid lobby or the Revenant Caves, checked against
@@ -132,9 +133,15 @@ final class GearChecks
 		/** What the tooltip lists: the names, or the kind when there are none. */
 		String describe()
 		{
+			return describe(names);
+		}
+
+		/** The tooltip for {@code shown} of its names: those the player can wear. */
+		String describe(List<String> shown)
+		{
 			// Count, optional and the fight show on the row itself.
-			return (kind == Kind.NONE ? "Any of: " : kind.label + (names.isEmpty() ? "" : ", e.g. "))
-				+ String.join(", ", names) + (need == Need.WORN ? " (worn)" : "");
+			return (kind == Kind.NONE ? "Any of: " : kind.label + (shown.isEmpty() ? "" : ", e.g. "))
+				+ String.join(", ", shown) + (need == Need.WORN ? " (worn)" : "");
 		}
 	}
 
@@ -205,8 +212,13 @@ final class GearChecks
 		final String itemName;
 		/** An item id to draw for the line (the player's own match, else a teammate's), or -1. */
 		final int itemId;
+		/** The names of {@link Req#names} this player's levels can wear; all of them when levels are unknown. */
+		final List<String> options;
+		/** When no option can be worn: the cheapest way in, "10 Defence"; null otherwise. */
+		final String lockedBy;
 
-		Line(Req req, State state, int have, List<String> holders, String itemName, int itemId)
+		Line(Req req, State state, int have, List<String> holders, String itemName, int itemId, List<String> options,
+			String lockedBy)
 		{
 			this.req = req;
 			this.state = state;
@@ -214,6 +226,14 @@ final class GearChecks
 			this.holders = holders;
 			this.itemName = itemName;
 			this.itemId = itemId;
+			this.options = options;
+			this.lockedBy = lockedBy;
+		}
+
+		/** Missing, and nothing on the line can be worn yet at this player's levels. */
+		boolean locked()
+		{
+			return state == State.MISSING && lockedBy != null;
 		}
 
 		boolean lacking()
@@ -236,7 +256,7 @@ final class GearChecks
 		/** Nobody has it: the panel offers to put it on a shopping list. */
 		boolean nobody()
 		{
-			return lacking() && holders.isEmpty();
+			return lacking() && holders.isEmpty() && lockedBy == null;
 		}
 	}
 
@@ -384,7 +404,7 @@ final class GearChecks
 			new Req("Stamina", Need.CARRIED, "Stamina potion", "Energy potion").optional(true)),
 		new Rule("slayer-fire", "Slayer: dragons and fire-breathers", NONE,
 			req("Antifire", 1, ANTIFIRE),
-			new Req("Slayer helmet or switch", Need.WORN, "Slayer helmet (i)", "Slayer helmet", "Black mask (i)",
+			new Req("Slayer helmet or Black mask", Need.WORN, "Slayer helmet (i)", "Slayer helmet", "Black mask (i)",
 				"Black mask")),
 		new Rule("slayer-gargoyle", "Slayer: gargoyles", NONE,
 			new Req("Rock hammer", Need.CARRIED, "Rock hammer", "Granite hammer", "Rock thrownhammer")),
@@ -536,16 +556,102 @@ final class GearChecks
 	static List<Line> check(Rule rule, Set<String> skipped, Map<Integer, Integer> inventory,
 		Map<Integer, Integer> worn, List<GroupSearch.Source> sources, String self, ItemLookup lookup)
 	{
-		List<Line> out = new ArrayList<>();
-		for (Req req : rule.reqs)
+		return check(rule, skipped, inventory, worn, sources, self, lookup, Collections.emptyMap());
+	}
+
+	/** Skill levels an item asks for before it can be worn, from each item's OSRS Wiki page; by lower-case name. */
+	private static final Map<String, Map<Skill, Integer>> WEAR = new LinkedHashMap<>();
+
+	private static void wear(Object... namesThenPairs)
+	{
+		int i = 0;
+		List<String> names = new ArrayList<>();
+		while (namesThenPairs[i] instanceof String)
 		{
-			if (skipped.stream().anyMatch(req.fight::equalsIgnoreCase))
+			names.add(((String) namesThenPairs[i++]).toLowerCase(Locale.ROOT));
+		}
+		Map<Skill, Integer> needs = new LinkedHashMap<>();
+		for (; i < namesThenPairs.length; i += 2)
+		{
+			needs.put((Skill) namesThenPairs[i], (Integer) namesThenPairs[i + 1]);
+		}
+		names.forEach(n -> WEAR.put(n, needs));
+	}
+
+	static
+	{
+		// Wiki: Slayer helmet "requires 10 Defence to equip"; Black mask 20 Strength, 10 Defence (and 40 Combat,
+		// which is not a skill); Earmuffs 15 Slayer; Witchwood icon 35 Slayer; Dragonfire shield 75 Defence.
+		wear("Slayer helmet (i)", "Slayer helmet", Skill.DEFENCE, 10);
+		wear("Black mask (i)", "Black mask", Skill.STRENGTH, 20, Skill.DEFENCE, 10);
+		wear("Earmuffs", Skill.SLAYER, 15);
+		wear("Witchwood icon", Skill.SLAYER, 35);
+		wear("Dragonfire shield", Skill.DEFENCE, 75);
+		wear("Craw's bow", Skill.RANGED, 60);
+		wear("Toxic blowpipe", Skill.RANGED, 75);
+		wear("Twisted bow", Skill.RANGED, 85);
+		wear("Dragon crossbow", Skill.RANGED, 64);
+		wear("Armadyl crossbow", Skill.RANGED, 70);
+		wear("Zaryte crossbow", Skill.RANGED, 80);
+		wear("Thammaron's sceptre", Skill.MAGIC, 60);
+		wear("Accursed sceptre", Skill.MAGIC, 70);
+		wear("Sanguinesti staff", Skill.MAGIC, 82);
+		wear("Tumeken's shadow", Skill.MAGIC, 85);
+		wear("Abyssal whip", Skill.ATTACK, 70);
+		wear("Abyssal tentacle", Skill.ATTACK, 75);
+		wear("Dragon scimitar", Skill.ATTACK, 60);
+		wear("Ghrazi rapier", Skill.ATTACK, 80);
+	}
+
+	/** What {@code levels} still lack to wear {@code item}: empty when it can be worn or a level is unknown. */
+	private static List<String> unmet(String item, Map<Skill, Integer> levels)
+	{
+		List<String> out = new ArrayList<>();
+		WEAR.getOrDefault(item.toLowerCase(Locale.ROOT), Collections.emptyMap()).forEach((skill, level) ->
+		{
+			Integer have = levels.get(skill);
+			if (have != null && have < level)
+			{
+				out.add(level + " " + skill.getName());
+			}
+		});
+		return out;
+	}
+
+	/**
+	 * As above, with this player's real {@code levels} (empty when unknown): a line looks for, requests and lists
+	 * only the names they can wear, and one with none wearable is locked; what they already carry still counts.
+	 */
+	static List<Line> check(Rule rule, Set<String> skipped, Map<Integer, Integer> inventory,
+		Map<Integer, Integer> worn, List<GroupSearch.Source> sources, String self, ItemLookup lookup,
+		Map<Skill, Integer> levels)
+	{
+		List<Line> out = new ArrayList<>();
+		for (Req full : rule.reqs)
+		{
+			if (skipped.stream().anyMatch(full.fight::equalsIgnoreCase))
 			{
 				continue;
 			}
+			List<String> usable = new ArrayList<>();
+			String cheapest = null;
+			for (String name : full.names)
+			{
+				List<String> lacking = unmet(name, levels);
+				if (lacking.isEmpty())
+				{
+					usable.add(name);
+				}
+				else if (cheapest == null || lacking.size() < cheapest.split(" and ").length)
+				{
+					cheapest = String.join(" and ", lacking);
+				}
+			}
+			Req req = usable.size() == full.names.size() ? full
+				: new Req(full.label, usable, full.need, full.count, full.kind, full.optional, full.fight);
 			int[] mine = {-1};
-			int wearing = count(worn, req, lookup, mine);
-			int carrying = count(inventory, req, lookup, mine);
+			int wearing = count(worn, full, lookup, mine);
+			int carrying = count(inventory, full, lookup, mine);
 			State state;
 			int have;
 			if (req.need == Need.WORN)
@@ -558,9 +664,12 @@ final class GearChecks
 				have = Math.min(MAX_COUNT, wearing + carrying);
 				state = have >= req.count ? State.OK : have > 0 ? State.SHORT : State.MISSING;
 			}
-			List<String> holders = state == State.MISSING || state == State.SHORT ? holders(req, sources, self, lookup)
-				: Collections.<String>emptyList();
-			String itemName = req.names.isEmpty() ? "" : req.names.get(0);
+			// A kind line still accepts any item of its kind, so only a named line can be locked.
+			boolean locked = state == State.MISSING && usable.isEmpty() && cheapest != null && full.kind == Kind.NONE;
+			List<String> holders = (state == State.MISSING || state == State.SHORT) && !locked
+				? holders(req, sources, self, lookup) : Collections.<String>emptyList();
+			List<String> named = req.names.isEmpty() ? full.names : req.names;
+			String itemName = named.isEmpty() ? "" : named.get(0);
 			int itemId = mine[0];
 			if (!holders.isEmpty())
 			{
@@ -571,7 +680,8 @@ final class GearChecks
 					itemId = held[0];
 				}
 			}
-			out.add(new Line(req, state, have, holders, itemName, itemId));
+			out.add(new Line(full, state, have, holders, itemName, itemId, Collections.unmodifiableList(usable),
+				locked ? cheapest : null));
 		}
 		return out;
 	}
@@ -635,8 +745,8 @@ final class GearChecks
 	}
 
 	/**
-	 * "Make shopping list": every missing or short line that is not optional, those a teammate holds as a request
-	 * to the group, the rest for this player's own list. An item named by two lines appears once, as a request if
+	 * "Make shopping list": every missing or short line that is neither optional nor locked, those a teammate holds
+	 * as a request to the group, the rest for this player's own list. An item named by two lines appears once, as a request if
 	 * either line is requestable, at the larger of the two quantities. A kind-only line nobody holds names nothing
 	 * to list and is left out; its row says nobody has one.
 	 */
@@ -646,7 +756,7 @@ final class GearChecks
 		Map<String, Want> shop = new LinkedHashMap<>();
 		for (Line l : lines)
 		{
-			if (!l.lacking() || l.req.optional || l.itemName.isEmpty())
+			if (!l.lacking() || l.req.optional || l.locked() || l.itemName.isEmpty())
 			{
 				continue;
 			}

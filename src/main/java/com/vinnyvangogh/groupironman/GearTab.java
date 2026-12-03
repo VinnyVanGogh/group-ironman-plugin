@@ -22,6 +22,7 @@ import javax.swing.JTextField;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import net.runelite.api.Skill;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -69,10 +70,19 @@ final class GearTab
 		final List<GroupSearch.Source> sources;
 		final ItemLookup items;
 		final GearBook book;
+		/** This player's real skill levels; empty before they are known, which hides nothing. */
+		final Map<Skill, Integer> levels;
 
 		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
 			List<GroupSearch.Source> sources, ItemLookup items, GearBook book)
 		{
+			this(self, region, inventory, worn, sources, items, book, Collections.emptyMap());
+		}
+
+		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
+			List<GroupSearch.Source> sources, ItemLookup items, GearBook book, Map<Skill, Integer> levels)
+		{
+			this.levels = levels;
 			this.self = self;
 			this.region = region;
 			this.inventory = inventory;
@@ -196,7 +206,7 @@ final class GearTab
 		}
 
 		List<Line> lines = GearChecks.check(selected, skipped, v.inventory, v.worn, v.sources, v.self,
-			v.items);
+			v.items, v.levels);
 		tab.add(GroupIronmanPanel.text(headline(selected, lines), GearChecks.problems(lines) == 0 ? OK : EQUIP));
 		GearChecks.Plan plan = GearChecks.plan(lines);
 		if (!plan.empty())
@@ -229,7 +239,7 @@ final class GearTab
 		onRegion(v.region, book);
 		Rule selected = selected(book);
 		return headline(selected, GearChecks.check(selected, book.skipped(selected.id), v.inventory, v.worn,
-			v.sources, v.self, v.items));
+			v.sources, v.self, v.items, v.levels));
 	}
 
 	/** The rule the selector points at, falling back to the book's first when it was removed. */
@@ -336,11 +346,15 @@ final class GearTab
 		String count = line.req.count > 1 && !short_ ? " x" + line.req.count : "";
 		JLabel head = Ui.label(tag + "  " + line.req.label + count + (line.req.optional ? " (optional)" : ""),
 			FontManager.getRunescapeSmallFont(), color);
-		head.setToolTipText(line.req.describe());
+		head.setToolTipText(line.locked() ? line.req.describe() : line.req.describe(line.options));
 		body.add(head);
 		if (line.state == State.EQUIP)
 		{
 			body.add(GroupIronmanPanel.text("In your inventory: wear it.", MUTED));
+		}
+		else if (line.locked())
+		{
+			body.add(GroupIronmanPanel.text("You need " + line.lockedBy + " to wear this.", MUTED));
 		}
 		else if (line.requestable())
 		{

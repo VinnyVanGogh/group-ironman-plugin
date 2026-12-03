@@ -680,7 +680,7 @@ public interface GroupIronmanConfig extends Config
 	@Range(min = 1, max = 20)
 	default int overlayGroupBoxEvents()
 	{
-		return 5;
+		return 3;
 	}
 
 	@ConfigItem(keyName = "overlayGroupBoxSize", name = "Group box size",

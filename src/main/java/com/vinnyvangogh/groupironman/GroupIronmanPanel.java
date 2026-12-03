@@ -180,6 +180,7 @@ class GroupIronmanPanel extends PluginPanel
 	private static final int MAX_LOG_ROWS = 200;
 	/** A row's text width, leaving room for its item or skill icon. */
 	private static final int LOG_TEXT_WIDTH = 140;
+	static final int TEXT_WRAP_WIDTH = 150;
 	private static final String ALL_MEMBERS = "All members";
 	/** Lists named on the Group page; the rest are "and N more" (Group Shopping's panel has them all). */
 	private static final int MAX_LISTS = 4;
@@ -208,6 +209,8 @@ class GroupIronmanPanel extends PluginPanel
 	private final JComboBox<String> logMember = new JComboBox<>();
 	private final JComboBox<ActivityLog.Range> logRange = new JComboBox<>(ActivityLog.Range.values());
 	private List<String> logMembers = Collections.emptyList();
+	/** Whether the Log shows members' online/offline lines. */
+	private boolean logPresence;
 	/** Set while the member picker is rebuilt, so its own events do not redraw mid-draw. */
 	private boolean updatingMembers;
 	/** Whether the header's quick-settings card is unfolded. */
@@ -221,6 +224,8 @@ class GroupIronmanPanel extends PluginPanel
 	private String current = "Group";
 	/** The Activities tab's All / Bossing / Minigames pill. */
 	private ActivityRows.Filter activityFilter = ActivityRows.Filter.ALL;
+	private static final String[] ACTIVITY_SECTIONS = {"Live", "Personal bests", "Recent runs"};
+	private String activitySection = ACTIVITY_SECTIONS[0];
 	/** A live activity's line on its member's card, in the soft gold the plugin uses for live status. */
 	private static final Color ACTIVITY = new Color(0xE0, 0xB0, 0x40);
 	/** What the last Copy/Paste key press did, shown under the buttons for a while. */
@@ -720,7 +725,7 @@ class GroupIronmanPanel extends PluginPanel
 		String signature = String.join("|", String.valueOf(SidebarButton.offNotice(v.anyOn)), h.title,
 			String.valueOf(h.detail), String.valueOf(h.ok), String.valueOf(h.buttons), String.valueOf(note),
 			card == null ? "-" : card.sharing + "," + v.sharing.key,
-			String.valueOf(v.group.strangers()), quickOpen + Arrays.toString(quick));
+			String.valueOf(v.group.strangers()), showsQuick() + "," + quickOpen + Arrays.toString(quick));
 		if (signature.equals(headerDrawn) && header.getComponentCount() > 0)
 		{
 			return;
@@ -737,12 +742,24 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			header.add(text(h.detail, MUTED));
 		}
-		// Two per row: a single FlowLayout row never wraps inside the BoxLayout header, so a
-		// third button (Leave) was cut off past the panel's edge.
-		JPanel buttons = new JPanel(new GridLayout(0, 2, 2, 2));
-		for (SyncHeader.Button b : h.buttons)
+		// Two per row; a last odd button gets a full-width row of its own (Leave sat half-width, alone).
+		JPanel buttons = new Column();
+		List<SyncHeader.Button> all = h.buttons;
+		for (int i = 0; i < all.size(); i += 2)
 		{
-			buttons.add(Ui.button(b.label, b.tooltip, () -> press(b)));
+			if (i + 1 < all.size())
+			{
+				JPanel row = new JPanel(new GridLayout(1, 2, 2, 2));
+				row.add(Ui.button(all.get(i).label, all.get(i).tooltip, pressing(all.get(i))));
+				row.add(Ui.button(all.get(i + 1).label, all.get(i + 1).tooltip, pressing(all.get(i + 1))));
+				row.setBorder(new EmptyBorder(0, 0, 2, 0));
+				buttons.add(row);
+			}
+			else
+			{
+				SyncHeader.Button b = all.get(i);
+				buttons.add(Ui.wide(Ui.button(b.label, b.tooltip, pressing(b))));
+			}
 		}
 		header.add(buttons);
 		if (note != null)
@@ -750,13 +767,22 @@ class GroupIronmanPanel extends PluginPanel
 			header.add(text(note, Color.WHITE));
 		}
 		drawSharingCard(v.sharing);
-		drawQuickSettings(quick);
+		if (showsQuick())
+		{
+			drawQuickSettings(quick);
+		}
 		for (String stranger : v.group.strangers())
 		{
 			header.add(text("Not in your group: " + stranger + " (ignored)", ColorScheme.PROGRESS_ERROR_COLOR));
 		}
 		header.revalidate();
 		header.repaint();
+	}
+
+	/** Quick settings take half the panel, so only the Group tab shows them. */
+	private boolean showsQuick()
+	{
+		return "Group".equals(current);
 	}
 
 	/** A foldable card of the most-used switches and "All settings"; each click writes the real config key. */
@@ -823,6 +849,11 @@ class GroupIronmanPanel extends PluginPanel
 			action.run();
 			redraw();
 		});
+	}
+
+	private Runnable pressing(SyncHeader.Button b)
+	{
+		return () -> press(b);
 	}
 
 	private void press(SyncHeader.Button b)
@@ -930,7 +961,12 @@ class GroupIronmanPanel extends PluginPanel
 				collapsed.add(c.name);
 			}
 		}));
-		card.add(text(c.status, c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		card.add(text((c.combat > 0 ? "Combat " + c.combat + " · " : "") + c.status,
+			c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		if (!c.task.isEmpty())
+		{
+			card.add(text(c.task, MUTED));
+		}
 		addActivity(card, activity);
 
 		addStats(body, c);
@@ -1351,7 +1387,8 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel controls = new Column();
 		controls.add(search);
-		JPanel pills = new JPanel(new GridLayout(0, 4, 2, 2));
+		// Three a row: four cut "Resources" to "Resourc…".
+		JPanel pills = new JPanel(new GridLayout(0, 3, 2, 2));
 		pills.setBorder(new EmptyBorder(4, 0, 2, 0));
 		ButtonGroup group = new ButtonGroup();
 		for (ItemCategory c : ItemCategory.values())
@@ -1393,11 +1430,15 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel controls = new Column();
 		controls.add(findQuery);
-		JPanel presets = new JPanel(new GridLayout(1, 3, 2, 0));
+		// Runes anywhere gets a row of its own: three across cut it to "Runes anyw…".
+		JPanel presets = new Column();
 		presets.setBorder(new EmptyBorder(4, 0, 2, 0));
-		presets.add(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE));
-		presets.add(presetButton("Food", FindQuick.FOOD));
-		presets.add(presetButton("Teleports", FindQuick.TELEPORTS));
+		presets.add(Ui.wide(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE)));
+		JPanel pair = new JPanel(new GridLayout(1, 2, 2, 0));
+		pair.setBorder(new EmptyBorder(2, 0, 0, 0));
+		pair.add(presetButton("Food", FindQuick.FOOD));
+		pair.add(presetButton("Teleports", FindQuick.TELEPORTS));
+		presets.add(pair);
 		controls.add(presets);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
 		for (JComboBox<?> box : new JComboBox<?>[]{findKind, findSub, findHolder})
@@ -1517,6 +1558,14 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			chips.add(chip(c));
 		}
+		JToggleButton presence = Ui.toggle("On/offline", false, 1);
+		presence.setToolTipText("Also show each member's \"is online\" and \"is offline\" lines (hidden by default).");
+		presence.addActionListener(e ->
+		{
+			logPresence = presence.isSelected();
+			redraw();
+		});
+		chips.add(presence);
 		controls.add(chips);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
 		logMember.addItem(ALL_MEMBERS);
@@ -1585,7 +1634,7 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		Object member = logMember.getSelectedIndex() > 0 ? logMember.getSelectedItem() : null;
 		return new ActivityLog.Filter(logQuery.getText(), logCategories, member == null ? "" : member.toString(),
-			(ActivityLog.Range) logRange.getSelectedItem());
+			(ActivityLog.Range) logRange.getSelectedItem(), logPresence);
 	}
 
 	// Activities tab: who is in a boss or minigame now, then recent completions and deaths.
@@ -1607,10 +1656,49 @@ class GroupIronmanPanel extends PluginPanel
 			group.add(b);
 			pills.add(b);
 		}
-		return pills;
+		JPanel sections = new JPanel(new GridLayout(1, ACTIVITY_SECTIONS.length, 2, 0));
+		sections.setBorder(new EmptyBorder(0, 0, 4, 0));
+		ButtonGroup sectionGroup = new ButtonGroup();
+		for (String s : ACTIVITY_SECTIONS)
+		{
+			JToggleButton b = Ui.toggle(s, s.equals(activitySection), 2);
+			b.addActionListener(e ->
+			{
+				activitySection = s;
+				redraw();
+			});
+			sectionGroup.add(b);
+			sections.add(b);
+		}
+		JPanel both = new JPanel(new GridLayout(2, 1, 0, 2));
+		both.add(sections);
+		both.add(pills);
+		return both;
 	}
 
 	private void drawActivities(JPanel tab, View v, long now)
+	{
+		if ("Personal bests".equals(activitySection))
+		{
+			drawPersonalBests(tab, v);
+			return;
+		}
+		if ("Live".equals(activitySection))
+		{
+			drawLive(tab, v, now);
+			return;
+		}
+		tab.add(heading("Recent runs"));
+		List<String> recent = ActivityRows.recent(v.group.feed().entries(), activityFilter, v.items, now);
+		if (recent.isEmpty())
+		{
+			tab.add(text("Completions and deaths in the Fight Caves, the Inferno and the Colosseum appear here.",
+				MUTED));
+		}
+		recent.forEach(line -> tab.add(text(line, Color.WHITE)));
+	}
+
+	private void drawLive(JPanel tab, View v, long now)
 	{
 		tab.add(heading("Live now"));
 		List<ActivityRows.Card> live = ActivityRows.live(v.group.activities(now), activityFilter, v.self, now);
@@ -1645,19 +1733,10 @@ class GroupIronmanPanel extends PluginPanel
 			tab.add(text("Your own activity shows here either way; members see it only with 'Share group events'"
 				+ " on.", MUTED));
 		}
-		drawPersonalBests(tab, v);
-		tab.add(heading("Recent runs"));
-		List<String> recent = ActivityRows.recent(v.group.feed().entries(), activityFilter, v.items, now);
-		if (recent.isEmpty())
-		{
-			tab.add(text("Completions and deaths in the Fight Caves, the Inferno and the Colosseum appear here.",
-				MUTED));
-		}
-		recent.forEach(line -> tab.add(text(line, Color.WHITE)));
 	}
 
 	/**
-	 * Its own section, above Recent runs: the newest bests first, in gold, then each boss any member has shared a
+	 * Its own sub-tab: the newest bests first, in gold, then each boss any member has shared a
 	 * best for with every member's time and the group best marked. A boss with a new best is in gold too.
 	 */
 	private void drawPersonalBests(JPanel tab, View v)
@@ -1775,7 +1854,9 @@ class GroupIronmanPanel extends PluginPanel
 	/** {@link #text}'s label text: escaped, wrapping at the panel width. */
 	static String html(String text)
 	{
-		return "<html><body style='width:175px'>" + escape(text) + "</body></html>";
+		// 150, not the 175 the panel has room for: Swing measures the wrap with a narrower font than the
+		// RuneScape one it paints with, so lines wrapped at 175 ran past the right edge ("597 more: searc").
+		return "<html><body style='width:" + TEXT_WRAP_WIDTH + "px'>" + escape(text) + "</body></html>";
 	}
 
 	/** {@code label} with the exact amounts in its tooltip; the label shows the game's short ones. */

@@ -124,6 +124,7 @@ final class BoxText
 		FORMS.put(GroupEvent.Type.SLAYER, (e, l, t) -> slayer(e));
 		FORMS.put(GroupEvent.Type.DROP, BoxText::drop);
 		FORMS.put(GroupEvent.Type.UNIQUE, BoxText::drop);
+		FORMS.put(GroupEvent.Type.STORAGE_SUMMARY, BoxText::storage);
 	}
 
 	private BoxText()
@@ -211,12 +212,123 @@ final class BoxText
 			{
 				out.set(out.size() - 1, last.toBuilder().previous(Math.min(from(e), from(last))).build());
 			}
+			else if (e.type.category == GroupEvent.Category.STORAGE && e.type != GroupEvent.Type.STORAGE_MINIMUM)
+			{
+				mergeVisit(out, visit(e));
+			}
 			else
 			{
 				out.add(e);
 			}
 		}
 		return out;
+	}
+
+	/** Storage events of one member this close in time are one visit (the detector stamps them all alike). */
+	static final long VISIT_WINDOW_MS = 5_000;
+
+	/** The newest {@code max} events: the box has room for few, and a merged visit counts once. */
+	static java.util.List<GroupEvent> newest(java.util.List<GroupEvent> newestFirst, int max)
+	{
+		java.util.List<GroupEvent> all = stack(newestFirst);
+		return all.size() <= max ? all : new java.util.ArrayList<>(all.subList(0, Math.max(0, max)));
+	}
+
+	/**
+	 * Any storage event as a summary: withdrawals in {@link GroupEvent#taken}, a deposit in
+	 * {@link GroupEvent#items}, and in {@link GroupEvent#number} how many items the visit emptied.
+	 */
+	private static GroupEvent visit(GroupEvent e)
+	{
+		GroupEvent.Builder b = GroupEvent.of(GroupEvent.Type.STORAGE_SUMMARY, e.at, e.member).world(e.world)
+			.broadcast(e.broadcast);
+		switch (e.type)
+		{
+			case STORAGE_DEPOSIT:
+				return b.items(e.items).build();
+			case STORAGE_WITHDRAWAL:
+				return b.taken(e.items).build();
+			case STORAGE_LAST:
+				return b.number(e.items.size()).build();
+			default:
+				return b.items(e.items).taken(e.taken).build();
+		}
+	}
+
+	private static void mergeVisit(java.util.List<GroupEvent> out, GroupEvent v)
+	{
+		for (int i = 0; i < out.size(); i++)
+		{
+			GroupEvent o = out.get(i);
+			if (o.type == GroupEvent.Type.STORAGE_SUMMARY && o.member.equals(v.member)
+				&& Math.abs(o.at - v.at) <= VISIT_WINDOW_MS)
+			{
+				// The same counts arrive as a withdrawal and again in the summary: take the larger, never the sum.
+				out.set(i, GroupEvent.of(GroupEvent.Type.STORAGE_SUMMARY, Math.max(o.at, v.at), o.member)
+					.items(larger(o.items, v.items)).taken(larger(o.taken, v.taken))
+					.number(Math.max(o.number, v.number)).world(Math.max(o.world, v.world)).build());
+				return;
+			}
+		}
+		out.add(v);
+	}
+
+	private static java.util.Map<Integer, Integer> larger(java.util.Map<Integer, Integer> a,
+		java.util.Map<Integer, Integer> b)
+	{
+		java.util.Map<Integer, Integer> m = new java.util.TreeMap<>(a);
+		for (Entry<Integer, Integer> e : b.entrySet())
+		{
+			m.merge(e.getKey(), e.getValue(), Math::max);
+		}
+		return m;
+	}
+
+	/** "took 107 Diamond +9 more (389K gp), emptied 2, put in 1 Red bead": a visit on one line. */
+	private static Part storage(GroupEvent e, ItemLookup lookup, int tier)
+	{
+		StringBuilder out = new StringBuilder();
+		if (!e.taken.isEmpty())
+		{
+			out.append("took ").append(lead(e.taken, lookup));
+			long value = EventText.value(e.taken, lookup);
+			if (value > 0)
+			{
+				out.append(" (").append(lookup.amount(value)).append(" gp)");
+			}
+			if (e.number > 0)
+			{
+				out.append(", emptied ").append(e.number);
+			}
+		}
+		if (!e.items.isEmpty() && tier > 0)
+		{
+			out.append(out.length() == 0 ? "put in " : ", put in ").append(lead(e.items, lookup));
+		}
+		if (out.length() == 0)
+		{
+			out.append(e.number > 0 ? "emptied " + e.number : "storage visit");
+		}
+		String text = out.toString();
+		return new Part(null, text, text);
+	}
+
+	/** The most valuable item with its count, and how many others there are: "107 Diamond +9 more". */
+	private static String lead(java.util.Map<Integer, Integer> counts, ItemLookup lookup)
+	{
+		int best = -1;
+		long bestValue = -1;
+		for (Entry<Integer, Integer> i : counts.entrySet())
+		{
+			long value = lookup.price(i.getKey()) * i.getValue();
+			if (value > bestValue)
+			{
+				best = i.getKey();
+				bestValue = value;
+			}
+		}
+		String head = lookup.amount(counts.get(best)) + " " + lookup.name(best);
+		return counts.size() > 1 ? head + " +" + (counts.size() - 1) + " more" : head;
 	}
 
 	/** "Thieving 44": one level; "44 to 46" (compact: "+2") for a stack. */

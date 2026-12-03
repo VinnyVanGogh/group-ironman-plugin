@@ -82,9 +82,17 @@ final class ActivityLog
 		final Set<GroupEvent.Category> categories;
 		final String member;
 		final Range range;
+		/** Whether "is online / offline" lines are shown; off by default, they flood the Log for one member. */
+		final boolean presence;
 
 		Filter(String query, Set<GroupEvent.Category> categories, String member, Range range)
 		{
+			this(query, categories, member, range, false);
+		}
+
+		Filter(String query, Set<GroupEvent.Category> categories, String member, Range range, boolean presence)
+		{
+			this.presence = presence;
 			this.query = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
 			this.categories = categories.isEmpty() ? EnumSet.noneOf(GroupEvent.Category.class)
 				: EnumSet.copyOf(categories);
@@ -95,6 +103,7 @@ final class ActivityLog
 		boolean keeps(GroupEvent e, ItemLookup items, long from)
 		{
 			return e.at >= from
+				&& (presence || e.type != GroupEvent.Type.ONLINE)
 				&& (categories.isEmpty() || categories.contains(e.type.category))
 				&& (member.isEmpty() || member.equalsIgnoreCase(e.member))
 				&& (query.isEmpty() || haystack(e, items).contains(query));
@@ -106,12 +115,24 @@ final class ActivityLog
 	{
 		long from = filter.range.from(now, zone);
 		List<GroupEvent> out = new ArrayList<>();
+		// Newest first: a member's "online" or "offline" line that repeats the newer one's state adds nothing.
+		java.util.Map<String, Boolean> lastPresence = new java.util.HashMap<>();
 		for (GroupEvent e : events)
 		{
-			if (filter.keeps(e, items, from))
+			if (!filter.keeps(e, items, from))
 			{
-				out.add(e);
+				continue;
 			}
+			if (e.type == GroupEvent.Type.ONLINE)
+			{
+				boolean offline = "offline".equals(e.text);
+				Boolean prev = lastPresence.put(e.member.toLowerCase(Locale.ROOT), offline);
+				if (prev != null && prev == offline)
+				{
+					continue;
+				}
+			}
+			out.add(e);
 		}
 		return out;
 	}

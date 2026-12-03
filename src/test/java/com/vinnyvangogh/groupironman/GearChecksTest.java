@@ -323,9 +323,10 @@ public class GearChecksTest
 	public void anItemBothRequestableAndNotIsOnlyRequested()
 	{
 		GearChecks.Line shop = new GearChecks.Line(new GearChecks.Req("A", GearChecks.Need.CARRIED, "Shark").count(5),
-			GearChecks.State.MISSING, 0, Collections.emptyList(), "Shark", -1);
+			GearChecks.State.MISSING, 0, Collections.emptyList(), "Shark", -1, Collections.emptyList(), null);
 		GearChecks.Line ask = new GearChecks.Line(new GearChecks.Req("B", GearChecks.Need.CARRIED, "Shark").count(3),
-			GearChecks.State.MISSING, 0, Collections.singletonList("Alex (bank)"), "Shark", -1);
+			GearChecks.State.MISSING, 0, Collections.singletonList("Alex (bank)"), "Shark", -1, Collections.emptyList(),
+			null);
 		for (List<GearChecks.Line> order : Arrays.asList(Arrays.asList(shop, ask), Arrays.asList(ask, shop)))
 		{
 			GearChecks.Plan plan = GearChecks.plan(order);
