@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,7 +17,9 @@ import java.util.function.ToLongFunction;
  * offline grace. Each is one number (switches are 0 or 1) under a key, and
  * each knows how to read its value from a member's own config, which is how
  * a group's first settings are seeded from the leader's (and what a member
- * uses while their group has none).
+ * uses while their group has none). The how-to-post settings are Discord
+ * Runner's: they start at {@link #OWN} ("each member's own") and reach Runner
+ * only once the leader picks a value.
  *
  * <p><b>What is not here, on purpose.</b> Webhook URLs, the mention, "Post to
  * Discord" itself and every "Share ..." switch stay each member's own: they
@@ -33,6 +36,14 @@ final class GroupSettingsSchema
 	static final String OVERLAY = "Overlays: which events";
 	static final String DIGEST = "Daily digest";
 	static final String TIMING = "Discord timing and extras";
+	static final String HOW_TO_POST = "Discord: how to post";
+
+	/**
+	 * A how-to-post value meaning "each member's own": the leader has not chosen, so it is not sent and each
+	 * member's Discord Runner keeps its own setting. Every how-to-post setting starts here.
+	 */
+	static final long OWN = -1;
+	static final String OWN_LABEL = "Each member's own";
 
 	/** One shared setting. */
 	static final class Setting
@@ -45,9 +56,11 @@ final class GroupSettingsSchema
 		final long min;
 		final long max;
 		final ToLongFunction<GroupIronmanConfig> seed;
+		/** A pick from a list: the label of each value from {@link #min} up, else null. */
+		final List<String> choices;
 
 		private Setting(String key, String label, String section, boolean flag, long min, long max,
-			ToLongFunction<GroupIronmanConfig> seed)
+			ToLongFunction<GroupIronmanConfig> seed, List<String> choices)
 		{
 			this.key = key;
 			this.label = label;
@@ -56,11 +69,23 @@ final class GroupSettingsSchema
 			this.min = min;
 			this.max = max;
 			this.seed = seed;
+			this.choices = choices;
 		}
 
 		long clamp(long value)
 		{
 			return Math.max(min, Math.min(max, value));
+		}
+
+		/** {@code value} as the panel and the history name it. */
+		String display(long value)
+		{
+			long v = clamp(value);
+			if (choices != null)
+			{
+				return choices.get((int) (v - min));
+			}
+			return v == OWN && min == OWN ? OWN_LABEL : String.valueOf(v);
 		}
 	}
 
@@ -78,6 +103,20 @@ final class GroupSettingsSchema
 	/** The group's "Online status" as {@link OnlineStatus#ordinal()}: 0 posts, 1 live board, 2 off. */
 	static final String ONLINE_STATUS = "discordOnlineStatus";
 
+	// How to post: Discord Runner's settings, which the leader may choose for the whole group (contract v1.1,
+	// settings.howToPost). Each starts at OWN. Keys are new, so no stored value or older client reads them.
+	static final String COMBINE_LEVELS = "post.combineLevels";
+	static final String GROUP_POSTS = "post.groupPosts";
+	/** 0 rich embed, 1 plain text. */
+	static final String STYLE = "post.style";
+	static final String SCREENSHOT = "post.screenshot";
+	static final String PICKUP_SHOT = "post.pickupShot";
+	static final String PICKUP_MINUTES = "post.pickupMinutes";
+	/** 0 where I died, 1 current view, 2 none. */
+	static final String GRAVE_SHOT = "post.graveShot";
+	static final String REPOST_BOARD = "post.repostBoard";
+
+	private static final List<String> ON_OFF = Arrays.asList(OWN_LABEL, "Off", "On");
 	private static final long GP_MAX = Integer.MAX_VALUE;
 	private static final Map<String, Setting> BY_KEY = new LinkedHashMap<>();
 	/** In the order the panel lists them. */
@@ -125,7 +164,16 @@ final class GroupSettingsSchema
 		flag(NO_PLUGIN_EVENTS, "Post events for members without the plugin", TIMING,
 			GroupIronmanConfig::discordNoPluginEvents);
 
-		ALL = Collections.unmodifiableList(new ArrayList<>(BY_KEY.values()));
+		howToPost(COMBINE_LEVELS, "Combine level-ups (minutes)", 240, null);
+		howToPost(GROUP_POSTS, "Group posts (minutes)", 240, null);
+		howToPost(STYLE, "Post style", 1, Arrays.asList(OWN_LABEL, "Rich embed", "Plain text"));
+		howToPost(SCREENSHOT, "Attach a screenshot", 1, ON_OFF);
+		howToPost(PICKUP_SHOT, "Add picked-up screenshot", 1, ON_OFF);
+		howToPost(PICKUP_MINUTES, "Pickup wait (minutes)", 30, null);
+		howToPost(GRAVE_SHOT, "Grave picture", 2, Arrays.asList(OWN_LABEL, "Where I died", "Current view", "None"));
+		howToPost(REPOST_BOARD, "Repost board daily", 1, ON_OFF);
+
+		ALL =Collections.unmodifiableList(new ArrayList<>(BY_KEY.values()));
 	}
 
 	private GroupSettingsSchema()
@@ -134,17 +182,27 @@ final class GroupSettingsSchema
 
 	private static void number(String key, String label, long min, long max, ToLongFunction<GroupIronmanConfig> seed)
 	{
-		add(new Setting(key, label, THRESHOLDS, false, min, max, seed));
+		add(new Setting(key, label, THRESHOLDS, false, min, max, seed, null));
 	}
 
 	private static void timing(String key, String label, long min, long max, ToLongFunction<GroupIronmanConfig> seed)
 	{
-		add(new Setting(key, label, TIMING, false, min, max, seed));
+		add(new Setting(key, label, TIMING, false, min, max, seed, null));
 	}
 
 	private static void flag(String key, String label, String section, Predicate<GroupIronmanConfig> seed)
 	{
-		add(new Setting(key, label, section, true, 0, 1, c -> seed.test(c) ? 1 : 0));
+		add(new Setting(key, label, section, true, 0, 1, c -> seed.test(c) ? 1 : 0, null));
+	}
+
+	/**
+	 * A how-to-post setting: {@link #OWN} up to {@code max}, starting at {@link #OWN} (this build's config holds
+	 * no value for it: the member's own is in Discord Runner).
+	 */
+	private static void howToPost(String key, String label, long max, List<String> choices)
+	{
+		add(new Setting(key, label, HOW_TO_POST, false, OWN, max, c -> OWN,
+			choices == null ? null : Collections.unmodifiableList(choices)));
 	}
 
 	private static void add(Setting s)

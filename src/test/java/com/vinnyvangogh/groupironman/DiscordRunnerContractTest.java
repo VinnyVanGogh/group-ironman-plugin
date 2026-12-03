@@ -191,6 +191,47 @@ public class DiscordRunnerContractTest
 			new EasterEggs.Settings(true, 1_000_000, 1_000_000), OnlineStatus.LIVE_BOARD, shared));
 	}
 
+	/**
+	 * Contract v1.1: the group's how-to-post choices ride in {@code howToPost}, one field per choice the leader
+	 * made; a choice left to each member is not sent, so Discord Runner keeps that member's own setting.
+	 */
+	@Test
+	public void settingsWithTheGroupsHowToPost()
+	{
+		EventSettings s = new EventSettings(EnumSet.of(GroupEvent.Type.DROP), EnumSet.noneOf(GroupEvent.Type.class),
+			100_000, 50_000, 1, 7, true, 0, 100, 5, EnumSet.noneOf(GroupEvent.Category.class), 20);
+		Map<String, Long> values = new TreeMap<>();
+		values.put(GroupSettingsSchema.COMBINE_LEVELS, 90L);
+		values.put(GroupSettingsSchema.GROUP_POSTS, 0L);
+		values.put(GroupSettingsSchema.STYLE, 1L);
+		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
+		values.put(GroupSettingsSchema.PICKUP_SHOT, 0L);
+		values.put(GroupSettingsSchema.PICKUP_MINUTES, 10L);
+		values.put(GroupSettingsSchema.GRAVE_SHOT, 1L);
+		values.put(GroupSettingsSchema.REPOST_BOARD, 0L);
+		GroupSettings doc = GroupSettings.next(null, values, "Alice", GroupSigner.Identity.create(), AT);
+		GroupSettingsSchema.Resolved v = new GroupSettingsSchema.Resolved(new GroupIronmanConfig()
+		{
+		}, doc);
+		matches("settings-how-to-post", DiscordRunner.SETTINGS, DiscordRunner.settings(s, 0, 0, 2,
+			new EasterEggs.Settings(false, 1_000_000, 1_000_000), OnlineStatus.POSTS, null,
+			DiscordRunner.howToPost(v)));
+	}
+
+	@Test
+	public void howToPostLeftToEachMemberSendsNothing()
+	{
+		GroupSettingsSchema.Resolved v = new GroupSettingsSchema.Resolved(new GroupIronmanConfig()
+		{
+		}, null);
+		assertTrue(DiscordRunner.howToPost(v).isEmpty());
+		EventSettings s = EventSettings.OFF;
+		Map<String, Object> m = DiscordRunner.settings(s, 0, 0, 2, new EasterEggs.Settings(false, 0, 0),
+			OnlineStatus.POSTS, null, DiscordRunner.howToPost(v));
+		assertFalse("no howToPost at all: the v1 message, unchanged", m.containsKey("howToPost"));
+		assertEquals("still contract v1: an older Discord Runner reads it", 1, m.get("v"));
+	}
+
 	@Test
 	public void sendIfChangedSendsOnceUntilReady()
 	{
