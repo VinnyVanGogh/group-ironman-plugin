@@ -203,7 +203,7 @@ public class DiscordRunnerContractTest
 		Map<String, Long> values = new TreeMap<>();
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 90L);
 		values.put(GroupSettingsSchema.GROUP_POSTS, 0L);
-		values.put(GroupSettingsSchema.STYLE, 1L);
+		values.put(GroupSettingsSchema.STYLE, 0L);
 		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		values.put(GroupSettingsSchema.PICKUP_SHOT, 0L);
 		values.put(GroupSettingsSchema.PICKUP_MINUTES, 10L);

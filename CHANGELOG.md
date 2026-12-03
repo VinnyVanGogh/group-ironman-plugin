@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- The group *Post style* setting no longer offers *Plain text*: Discord Runner posts embeds only, so the choices are *Each member's own* and *Rich embed*. A stored *Plain text* choice now reads as *Rich embed* and GIM never sends `PLAIN` to Runner.
+
 ### Added
 
 - *Discord: how to post* group settings: the leader can set combine level-ups, group posts, post style, screenshots, picked-up screenshot and its wait, grave picture and repost board for the whole group. Each starts at *Each member's own*; a choice reaches each member's Discord Runner in the `settings` message's new optional `howToPost` (Discord Runner contract v1.1, `v` stays 1). Needs a Discord Runner that reads `howToPost`; an older Runner keeps each member's own values (RUNELITE-210).

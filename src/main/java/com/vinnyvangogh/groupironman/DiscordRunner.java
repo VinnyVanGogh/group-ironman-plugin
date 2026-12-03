@@ -347,7 +347,7 @@ final class DiscordRunner
 		return m;
 	}
 
-	private static final String[] STYLES = {"EMBED", "PLAIN"};
+	private static final String[] STYLES = {"EMBED"};
 	private static final String[] GRAVE_SHOTS = {"DEATH", "CURRENT", "NONE"};
 
 	/**

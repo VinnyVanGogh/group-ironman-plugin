@@ -164,7 +164,7 @@ settings**. Below it sit ten tabs:
     switches, thresholds, opt-outs, the *Live board* lines, daily digest
     categories, quiet hours, Easter egg settings, and single-poster relay of
     in-game Group broadcasts for *Members without the plugin*). Discord Runner
-    holds the webhooks and does the posting: embeds or plain text, combined
+    holds the webhooks and does the posting: embeds, combined
     level-ups and grouped posts, screenshots, role mentions and the daily
     digest. Your existing webhook settings carry over to Discord Runner on its
     first run.

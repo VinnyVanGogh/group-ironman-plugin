@@ -64,11 +64,11 @@ public class HowToPostGroupSettingsTest
 	public void leaderChangesADiscordSettingAndTheMemberFollowsAfterSync()
 	{
 		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
-		values.put(GroupSettingsSchema.STYLE, 1L);
+		values.put(GroupSettingsSchema.STYLE, 0L);
 		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 120L);
 		Map<String, Object> how = DiscordRunner.howToPost(afterSync(values));
-		assertEquals("PLAIN", how.get("style"));
+		assertEquals("EMBED", how.get("style"));
 		assertEquals(Boolean.TRUE, how.get("screenshot"));
 		assertEquals(120L, how.get("combineLevelsMinutes"));
 		assertEquals("only what the leader set", 3, how.size());
@@ -151,8 +151,8 @@ public class HowToPostGroupSettingsTest
 	public void historyNamesTheChoiceNotItsNumber()
 	{
 		GroupSettings.Change c = new GroupSettings.Change(NOW, "Alex", GroupSettingsSchema.STYLE,
-			GroupSettingsSchema.OWN, 1);
-		assertEquals("changed Post style from Each member's own to Plain text", SettingsModel.change(c));
+			GroupSettingsSchema.OWN, 0);
+		assertEquals("changed Post style from Each member's own to Rich embed", SettingsModel.change(c));
 		GroupSettings.Change m = new GroupSettings.Change(NOW, "Alex", GroupSettingsSchema.COMBINE_LEVELS, 60, -1);
 		assertEquals("changed Combine level-ups (minutes) from 60 to Each member's own", SettingsModel.change(m));
 	}

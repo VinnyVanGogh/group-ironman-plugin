@@ -107,7 +107,7 @@ final class GroupSettingsSchema
 	// settings.howToPost). Each starts at OWN. Keys are new, so no stored value or older client reads them.
 	static final String COMBINE_LEVELS = "post.combineLevels";
 	static final String GROUP_POSTS = "post.groupPosts";
-	/** 0 rich embed, 1 plain text. */
+	/** 0 rich embed: Discord Runner posts embeds only, so the leader's one choice is embed. */
 	static final String STYLE = "post.style";
 	static final String SCREENSHOT = "post.screenshot";
 	static final String PICKUP_SHOT = "post.pickupShot";
@@ -166,7 +166,7 @@ final class GroupSettingsSchema
 
 		howToPost(COMBINE_LEVELS, "Combine level-ups (minutes)", 240, null);
 		howToPost(GROUP_POSTS, "Group posts (minutes)", 240, null);
-		howToPost(STYLE, "Post style", 1, Arrays.asList(OWN_LABEL, "Rich embed", "Plain text"));
+		howToPost(STYLE, "Post style", 0, Arrays.asList(OWN_LABEL, "Rich embed"));
 		howToPost(SCREENSHOT, "Attach a screenshot", 1, ON_OFF);
 		howToPost(PICKUP_SHOT, "Add picked-up screenshot", 1, ON_OFF);
 		howToPost(PICKUP_MINUTES, "Pickup wait (minutes)", 30, null);
