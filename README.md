@@ -11,7 +11,7 @@ them your group's data so they feel built in:
 
 - **Discord Runner** posts your group's events to Discord.
 - **Player Compare** draws the **Compare** tab (leaderboard, banked XP, gear).
-- **Group Shopping** draws the **Shopping** tab (shared lists, requests,
+- **Shopping Run** draws the **Shopping** tab (shared lists, requests,
   *Path to*).
 
 Without a companion, its tab or setting shows one line telling you which plugin
@@ -110,7 +110,7 @@ settings**. Below it sit ten tabs:
   leaderboard, two members side by side, your group against typed players,
   *Who benefits most?* for an item, and banked XP.
 
-- **Shopping** (needs **Group Shopping**): **Open shopping lists** shows your
+- **Shopping** (needs **Shopping Run**): **Open shopping lists** shows your
   group's shared lists, item requests, quest presets and *Path to* in Group
   Shopping's panel, using the banks, storage and inventories your group shares
   here.
@@ -120,7 +120,7 @@ settings**. Below it sit ten tabs:
   selected automatically when you enter the region or picked from the list.
   Marks each requirement *OK*, *Equip* (in your inventory when it must be worn)
   or *Missing*, showing which teammates hold a missing item with one-click
-  **Request from group** or **Add to shopping** (Group Shopping).
+  **Request from group** or **Add to shopping** (Shopping Run).
 
 - **Settings** (panel tab): ECDSA-signed group leader and editor roles, one
   group-wide set of thresholds and event switches (saved by the leader or an

@@ -115,7 +115,7 @@ public class PluginIdentityTest
 		// (Board 2026-11-18); they post nothing until Discord or banners are turned on.
 		// Five switches moved to Discord Runner: Post to Discord, screenshots, picked-up screenshot, repost board and
 		// the retired "Online and offline".
-		// Two switches moved to Group Shopping: "Path stop card" and "Shopping: shop alert".
+		// Two switches moved to Shopping Run: "Path stop card" and "Shopping: shop alert".
 		// Group members in their Compare colours (Board 2026-11-19) add three: minimap dots and overhead names are on
 		// (they only mark roster members the game already lists on your world, never in PvP or the Wilderness), the
 		// tile outline is off.

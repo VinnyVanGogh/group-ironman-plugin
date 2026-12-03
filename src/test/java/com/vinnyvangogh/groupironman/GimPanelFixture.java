@@ -202,11 +202,11 @@ final class GimPanelFixture
 		GroupSettingsTab.View settings;
 		boolean anyOn = true;
 		SharingPrompt.Settings sharing = new SharingPrompt.Settings(KEY, true, true, true);
-		/** Group Shopping has answered: the Shopping tab shows its open button. */
+		/** Shopping Run has answered: the Shopping tab shows its open button. */
 		boolean shoppingInstalled;
 		/** Player Compare has answered: the Group page shows its open button. */
 		boolean compareInstalled;
-		List<GroupShopping.ListInfo> shoppingLists = Collections.emptyList();
+		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
 		GearTab.View gear;
 
 		GroupIronmanPanel.View view()

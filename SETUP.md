@@ -69,7 +69,7 @@ setting shows a single line naming the plugin to install.
 | --- | --- | --- |
 | Discord Runner | Every Discord post: webhooks, poster names, embeds or plain text, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
 | Player Compare | The **Compare** tab's leaderboard, side-by-side members, group against typed players, *Who benefits most?* and banked XP, using your group's shared stats. | **Compare** shows *Install Player Compare to compare your group*. |
-| Group Shopping | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Group Shopping for shared shopping lists*. |
+| Shopping Run | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Shopping Run for shared shopping lists*. |
 
 ### 1. Group
 
@@ -170,7 +170,7 @@ posts).
 ### 5. In-game
 
 Controls in-game banners, the on-screen Group box, world map markers and
-`::find`. The path stop card and shop alert are Group Shopping's settings.
+`::find`. The path stop card and shop alert are Shopping Run's settings.
 
 <details><summary>Screenshot: In-game</summary>
 
@@ -382,9 +382,9 @@ Core tabs and sharing (two or more members in group sync with matching switches 
 8. **Compare tab.** Without Player Compare it shows *Install Player Compare to
    compare your group*; with it, **Open group compare** shows your group in
    Player Compare's panel.
-9. **Shopping tab.** Without Group Shopping it shows *Install Group Shopping for
+9. **Shopping tab.** Without Shopping Run it shows *Install Shopping Run for
    shared shopping lists*; with it, **Open shopping lists** shows the group's
-   lists in Group Shopping's panel.
+   lists in Shopping Run's panel.
 10. **Discord.** Without Discord Runner the panel's **Settings** tab shows
     *Install Discord Runner to post to Discord* and nothing posts. With it, your
     old webhooks appear in Discord Runner's settings and a ticked event posts

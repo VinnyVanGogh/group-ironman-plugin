@@ -70,7 +70,7 @@ final class GroupCache
 	}
 
 	/**
-	 * With {@code shop}, Group Shopping's saved state, kept unread ({@link GroupShopping}); null for none. A build
+	 * With {@code shop}, Shopping Run's saved state, kept unread ({@link ShoppingRun}); null for none. A build
 	 * from before the Shopping tab ignores the key.
 	 */
 	static String write(Gson gson, GroupRoster roster, String webhooks, JsonObject shop)
