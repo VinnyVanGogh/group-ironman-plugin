@@ -2784,6 +2784,15 @@ class GroupService
 			config.groupShareEvents() ? ownAchievements : null);
 	}
 
+	/**
+	 * The roster in the order Player Compare gets it ({@link #compareSnapshot}), this player last if not listed: a
+	 * member's place here picks their colour there and on the map, minimap and overhead.
+	 */
+	List<String> colourOrder()
+	{
+		return PlayerCompare.names(members.names(), self);
+	}
+
 	/** What the Gear tab shows: this player's last shared inventory and worn items, the region, and the group's items. */
 	GearTab.View gearView()
 	{
