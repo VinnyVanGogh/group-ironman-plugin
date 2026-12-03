@@ -260,11 +260,13 @@ final class GroupSettingsTab
 			boolean editor = v.roles.editorKey(member) != null;
 			boolean known = containsName(v.heard, member);
 			JPanel row = new JPanel(new BorderLayout());
-			row.add(text(member + (known ? "" : " (not heard from yet)"), Color.WHITE), BorderLayout.CENTER);
+			// The name wraps above a full-width button: beside it, "(not heard from yet)" was cut off.
+			row.add(text(member + (known ? "" : " (not heard from yet)"), Color.WHITE), BorderLayout.NORTH);
 			JButton b = button(editor ? "Remove editor" : "Make editor", null,
 				() -> note = actions.setEditor(member, !editor) ? null : "Could not change " + member + "'s role.");
 			b.setEnabled(editor || known);
-			row.add(b, BorderLayout.EAST);
+			row.add(b, BorderLayout.CENTER);
+			row.setBorder(new javax.swing.border.EmptyBorder(0, 0, 4, 0));
 			tab.add(row);
 		}
 	}
@@ -416,19 +418,20 @@ final class GroupSettingsTab
 			return box;
 		}
 		JPanel row = new JPanel(new BorderLayout());
+		// The label wraps above the field: beside it, "Big storage move at least (gp)" was cut to "Big storage m".
 		if (s.choices != null)
 		{
-			row.add(text(s.label, Color.WHITE), BorderLayout.CENTER);
+			row.add(text(s.label, Color.WHITE), BorderLayout.NORTH);
 			JComboBox<String> pick = new JComboBox<>(s.choices.toArray(new String[0]));
 			pick.setSelectedIndex((int) (s.clamp(value) - s.min));
 			pick.setEnabled(editable);
 			pick.addActionListener(e -> draft.put(s.key, s.min + pick.getSelectedIndex()));
-			row.add(pick, BorderLayout.EAST);
+			row.add(pick, BorderLayout.CENTER);
 			return row;
 		}
 		// A how-to-post number reads -1 as "each member's own".
 		row.add(text(s.min == GroupSettingsSchema.OWN ? s.label + " (-1: each member's own)" : s.label, Color.WHITE),
-			BorderLayout.CENTER);
+			BorderLayout.NORTH);
 		JSpinner spinner = new JSpinner(new SpinnerNumberModel(Long.valueOf(value), Long.valueOf(s.min),
 			Long.valueOf(s.max), Long.valueOf(1)));
 		spinner.setEnabled(editable);
@@ -437,7 +440,7 @@ final class GroupSettingsTab
 		{
 			spinners.add(spinner);
 		}
-		row.add(spinner, BorderLayout.EAST);
+		row.add(spinner, BorderLayout.CENTER);
 		return row;
 	}
 
