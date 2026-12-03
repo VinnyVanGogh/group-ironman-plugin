@@ -312,6 +312,17 @@ final class DiscordRunner
 	static Map<String, Object> settings(EventSettings s, int quietStart, int quietEnd, int offlineGraceMinutes,
 		EasterEggs.Settings eggs, OnlineStatus online, GroupWebhooks shared)
 	{
+		return settings(s, quietStart, quietEnd, offlineGraceMinutes, eggs, online, shared, Collections.emptyMap());
+	}
+
+	/**
+	 * As above, plus (contract v1.1) {@code howToPost}: the how-to-post choices the leader made for the group
+	 * ({@link #howToPost}). Left out when the leader made none, so the message is v1's exactly; an older Discord
+	 * Runner ignores the field and keeps its own values.
+	 */
+	static Map<String, Object> settings(EventSettings s, int quietStart, int quietEnd, int offlineGraceMinutes,
+		EasterEggs.Settings eggs, OnlineStatus online, GroupWebhooks shared, Map<String, Object> howToPost)
+	{
 		Map<String, Object> m = envelope();
 		m.put("discordTypes", names(s.discord));
 		m.put("digestCategories", categories(s.digest));
@@ -329,7 +340,57 @@ final class DiscordRunner
 		egg.put("freeloaderAt", eggs.freeloaderAt);
 		m.put("easterEggs", egg);
 		m.put("shared", shared(shared));
+		if (!howToPost.isEmpty())
+		{
+			m.put("howToPost", howToPost);
+		}
 		return m;
+	}
+
+	private static final String[] STYLES = {"EMBED", "PLAIN"};
+	private static final String[] GRAVE_SHOTS = {"DEATH", "CURRENT", "NONE"};
+
+	/**
+	 * The group's how-to-post choices as Discord Runner reads them: one field per setting the leader chose, none
+	 * for one left to each member ({@link GroupSettingsSchema#OWN}). Names and values follow Runner's own settings
+	 * (docs/contracts/discord-runner-v1.md, "settings").
+	 */
+	static Map<String, Object> howToPost(GroupSettingsSchema.Resolved v)
+	{
+		Map<String, Object> m = new LinkedHashMap<>();
+		minutes(m, "combineLevelsMinutes", v.value(GroupSettingsSchema.COMBINE_LEVELS), 0);
+		minutes(m, "groupPostsMinutes", v.value(GroupSettingsSchema.GROUP_POSTS), 0);
+		pick(m, "style", v.value(GroupSettingsSchema.STYLE), STYLES);
+		flag(m, "screenshot", v.value(GroupSettingsSchema.SCREENSHOT));
+		flag(m, "pickupShot", v.value(GroupSettingsSchema.PICKUP_SHOT));
+		minutes(m, "pickupMinutes", v.value(GroupSettingsSchema.PICKUP_MINUTES), 1);
+		pick(m, "graveScreenshot", v.value(GroupSettingsSchema.GRAVE_SHOT), GRAVE_SHOTS);
+		flag(m, "repostBoard", v.value(GroupSettingsSchema.REPOST_BOARD));
+		return m;
+	}
+
+	private static void minutes(Map<String, Object> m, String field, long value, long min)
+	{
+		if (value != GroupSettingsSchema.OWN)
+		{
+			m.put(field, Math.max(min, value));
+		}
+	}
+
+	private static void flag(Map<String, Object> m, String field, long value)
+	{
+		if (value != GroupSettingsSchema.OWN)
+		{
+			m.put(field, value != 0);
+		}
+	}
+
+	private static void pick(Map<String, Object> m, String field, long value, String[] names)
+	{
+		if (value != GroupSettingsSchema.OWN)
+		{
+			m.put(field, names[(int) Math.max(0, Math.min(names.length - 1, value))]);
+		}
 	}
 
 	private static List<Object> names(Set<GroupEvent.Type> types)

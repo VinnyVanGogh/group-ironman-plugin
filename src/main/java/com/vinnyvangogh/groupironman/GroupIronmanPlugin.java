@@ -1,9 +1,12 @@
 package com.vinnyvangogh.groupironman;
 
 import com.google.inject.Provides;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -94,6 +97,10 @@ public class GroupIronmanPlugin extends Plugin
 	/** The sync-off chat line goes out once per login, the banner stays until synced. */
 	private boolean syncRemindedThisLogin;
 
+	/** The scene and minimap overlays for group members, and the Compare colours they read (refreshed each redraw). */
+	private final List<MemberPlayerOverlay> memberOverlays = new ArrayList<>();
+	private volatile Map<String, Color> memberColours = Collections.emptyMap();
+
 	@Inject
 	private WSClient wsClient;
 
@@ -161,7 +168,13 @@ public class GroupIronmanPlugin extends Plugin
 		syncReminder = new SyncReminder(this);
 		syncRemindedThisLogin = false;
 		overlayManager.add(syncReminder);
-		panel =new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, new GroupIronmanPanel.Actions()
+		for (MemberPlayerOverlay.Layer l : MemberPlayerOverlay.Layer.values())
+		{
+			MemberPlayerOverlay o = new MemberPlayerOverlay(client, config, () -> memberColours, l);
+			memberOverlays.add(o);
+			overlayManager.add(o);
+		}
+		panel = new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, new GroupIronmanPanel.Actions()
 		{
 			@Override
 			public void join()
@@ -436,6 +449,9 @@ public class GroupIronmanPlugin extends Plugin
 			overlayManager.remove(syncReminder);
 			syncReminder = null;
 		}
+		memberOverlays.forEach(overlayManager::remove);
+		memberOverlays.clear();
+		memberColours = Collections.emptyMap();
 		wsClient.unregisterMessage(VvgGroupIronmanMessage.class);
 		eventBus.unregister(events);
 		events.shutDown();
@@ -567,9 +583,10 @@ public class GroupIronmanPlugin extends Plugin
 	/** Markers only add points to the world map; they never open it (that stays the player's click). */
 	private void updateMarkers()
 	{
+		memberColours = MemberColors.byKey(group.colourOrder());
 		if (config.groupWorldMap() && config.groupShareStats() && group.syncing())
 		{
-			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self());
+			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self(), memberColours);
 		}
 		else
 		{
