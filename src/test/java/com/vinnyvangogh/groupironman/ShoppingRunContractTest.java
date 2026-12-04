@@ -26,11 +26,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The Group Shopping contract, v2 (docs/contracts/group-shopping-v2.md in Group Shopping): every message GIM sends
- * matches its shared fixture in src/test/resources/contracts/group-shopping-v2, and GIM reads Group Shopping's
+ * The Shopping Run contract, v2 (docs/contracts/shopping-run-v2.md in Shopping Run): every message GIM sends
+ * matches its shared fixture in src/test/resources/contracts/shopping-run-v2, and GIM reads Shopping Run's
  * {@code started}, {@code stopping}, request events and the v1 {@code ready} and {@code bye} of the one-time import.
  */
-public class GroupShoppingContractTest
+public class ShoppingRunContractTest
 {
 	private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 	private static final String CACHE = "{\"lists\":[\"{\\\"v\\\":1,\\\"k\\\":\\\"shop\\\",\\\"id\\\":\\\"cox1\\\","
@@ -40,12 +40,12 @@ public class GroupShoppingContractTest
 		+ " Moss\"]],\"qp\":{}}";
 
 	private final List<PluginMessage> sent = new ArrayList<>();
-	private final GroupShopping shop = new GroupShopping(o -> sent.add((PluginMessage) o));
+	private final ShoppingRun shop = new ShoppingRun(o -> sent.add((PluginMessage) o));
 
 	private static JsonObject fixture(String name)
 	{
-		String path = "/contracts/group-shopping-v2/" + name + ".json";
-		try (InputStream in = GroupShoppingContractTest.class.getResourceAsStream(path))
+		String path = "/contracts/shopping-run-v2/" + name + ".json";
+		try (InputStream in = ShoppingRunContractTest.class.getResourceAsStream(path))
 		{
 			assertNotNull("missing fixture " + path, in);
 			try (Reader r = new InputStreamReader(in, StandardCharsets.UTF_8))
@@ -93,7 +93,7 @@ public class GroupShoppingContractTest
 		assertEquals("fixture " + fixture + " differs; GIM sends:\n" + GSON.toJson(got), wantData, got);
 	}
 
-	/** Group Shopping's message as it would arrive on the bus. */
+	/** Shopping Run's message as it would arrive on the bus. */
 	private static PluginMessage incoming(String fixture)
 	{
 		JsonObject f = fixture(fixture);
@@ -116,16 +116,16 @@ public class GroupShoppingContractTest
 	// ---- Detection ----
 
 	@Test
-	public void helloAsksWhetherGroupShoppingIsRunning()
+	public void helloAsksWhetherShoppingRunIsRunning()
 	{
-		matches("hello", GroupShopping.HELLO, GroupShopping.hello(), "source", "gim-utilities");
+		matches("hello", ShoppingRun.HELLO, ShoppingRun.hello(), "source", "gim-utilities");
 	}
 
 	@Test
 	public void aStartedReplyFlipsTheInstalledFlag()
 	{
 		assertFalse(shop.installed());
-		assertEquals(GroupShopping.Inbound.STARTED, shop.receive(incoming("started")));
+		assertEquals(ShoppingRun.Inbound.STARTED, shop.receive(incoming("started")));
 		assertTrue(shop.installed());
 		assertEquals("2.0.0", shop.version());
 	}
@@ -134,28 +134,28 @@ public class GroupShoppingContractTest
 	public void noReplyLeavesItNotInstalledSoTheTabShowsTheHint()
 	{
 		assertFalse(shop.installed());
-		assertTrue(GroupShopping.INSTALL_HINT.startsWith("Install Group Shopping"));
+		assertTrue(ShoppingRun.INSTALL_HINT.startsWith("Install Shopping Run"));
 	}
 
 	@Test
 	public void stoppingMeansGone()
 	{
 		shop.receive(incoming("started"));
-		assertEquals(GroupShopping.Inbound.STOPPING, shop.receive(incoming("stopping")));
+		assertEquals(ShoppingRun.Inbound.STOPPING, shop.receive(incoming("stopping")));
 		assertFalse(shop.installed());
 	}
 
 	@Test
 	public void aListChangedKeepsTheListAndARemovedOneDropsIt()
 	{
-		assertEquals(GroupShopping.Inbound.LIST_CHANGED, shop.receive(incoming("list-changed")));
+		assertEquals(ShoppingRun.Inbound.LIST_CHANGED, shop.receive(incoming("list-changed")));
 		assertEquals(1, shop.lists().size());
 		assertEquals("Dragon Slayer I", shop.lists().get(0).name);
 		assertEquals(2, shop.lists().get(0).items);
 		PluginMessage gone = incoming("list-changed");
 		java.util.Map<String, Object> data = new java.util.HashMap<>(gone.getData());
 		data.put("removed", true);
-		assertEquals(GroupShopping.Inbound.LIST_CHANGED,
+		assertEquals(ShoppingRun.Inbound.LIST_CHANGED,
 			shop.receive(new PluginMessage(gone.getNamespace(), gone.getName(), data)));
 		assertTrue(shop.lists().isEmpty());
 	}
@@ -175,23 +175,23 @@ public class GroupShoppingContractTest
 		PluginMessage m = incoming("list-changed");
 		java.util.Map<String, Object> noId = new java.util.HashMap<>(m.getData());
 		noId.remove("listId");
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), noId)));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), noId)));
 		java.util.Map<String, Object> other = new java.util.HashMap<>(m.getData());
 		other.put("source", "someone-else");
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), other)));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(new PluginMessage(m.getNamespace(), m.getName(), other)));
 		assertTrue(shop.lists().isEmpty());
 	}
 
 	@Test
 	public void gimNeverReadsItsOwnMessagesBackNorTheOldBridgeOnesAsInstalled()
 	{
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("hello")));
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("open")));
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("request")));
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("legacy-hello")));
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(incoming("legacy-restore")));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(incoming("hello")));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(incoming("open")));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(incoming("request")));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(incoming("legacy-hello")));
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(incoming("legacy-restore")));
 		// A v1 ready is the import asking for the lists, never proof that v2 is running.
-		assertEquals(GroupShopping.Inbound.IMPORT_DUE, shop.receive(incoming("legacy-ready")));
+		assertEquals(ShoppingRun.Inbound.IMPORT_DUE, shop.receive(incoming("legacy-ready")));
 		assertFalse(shop.installed());
 	}
 
@@ -200,43 +200,43 @@ public class GroupShoppingContractTest
 	@Test
 	public void openMatchesItsFixture()
 	{
-		matches("open", GroupShopping.OPEN, GroupShopping.open());
+		matches("open", ShoppingRun.OPEN, ShoppingRun.open());
 	}
 
 	@Test
 	public void addToShoppingListIsAddItems()
 	{
-		matches("add-items", GroupShopping.ADD_ITEMS, GroupShopping.addItems("gear-8", GroupShopping.GEAR_LIST,
+		matches("add-items", ShoppingRun.ADD_ITEMS, ShoppingRun.addItems("gear-8", ShoppingRun.GEAR_LIST,
 			items(385, 5)));
 	}
 
 	@Test
 	public void askTheGroupIsARequest()
 	{
-		matches("request", GroupShopping.REQUEST, GroupShopping.request("ask-1", "Fire cape", items(385, 50)));
+		matches("request", ShoppingRun.REQUEST, ShoppingRun.request("ask-1", "Fire cape", items(385, 50)));
 	}
 
 	@Test
-	public void aBlankRequestNameIsLeftOutForGroupShoppingsOwn()
+	public void aBlankRequestNameIsLeftOutForShoppingRunsOwn()
 	{
-		assertFalse(GroupShopping.request("ask-2", "  ", items(385, 1)).containsKey("name"));
-		assertFalse(GroupShopping.request("ask-2", null, items(385, 1)).containsKey("name"));
+		assertFalse(ShoppingRun.request("ask-2", "  ", items(385, 1)).containsKey("name"));
+		assertFalse(ShoppingRun.request("ask-2", null, items(385, 1)).containsKey("name"));
 	}
 
 	@Test
 	public void createListBuildsASoloAndAGroupList()
 	{
-		matches("create-list-group", GroupShopping.CREATE_LIST, GroupShopping.createList("gear-7", "Raid supplies",
+		matches("create-list-group", ShoppingRun.CREATE_LIST, ShoppingRun.createList("gear-7", "Raid supplies",
 			false, Arrays.asList("Ember", "Moss"), items(385, 20, 3024, 8)));
-		matches("create-list-solo", GroupShopping.CREATE_LIST, GroupShopping.createList("qr-1", "Dragon Slayer I",
+		matches("create-list-solo", ShoppingRun.CREATE_LIST, ShoppingRun.createList("qr-1", "Dragon Slayer I",
 			true, null, items(1540, 1, 1791, 1, 2347, 1)), "source", "gim-utilities");
 	}
 
 	@Test
-	public void aLongRefIsCutToWhatGroupShoppingEchoes()
+	public void aLongRefIsCutToWhatShoppingRunEchoes()
 	{
 		String ref = String.join("", Collections.nCopies(100, "x"));
-		assertEquals(GroupShopping.MAX_REF, ((String) GroupShopping.request(ref, "n", items(1, 1)).get("ref")).length());
+		assertEquals(ShoppingRun.MAX_REF, ((String) ShoppingRun.request(ref, "n", items(1, 1)).get("ref")).length());
 	}
 
 	// ---- Request events in ----
@@ -244,16 +244,16 @@ public class GroupShoppingContractTest
 	@Test
 	public void ownRequestEventsBecomeGroupEvents()
 	{
-		assertEquals(GroupShopping.Inbound.REQUEST_EVENT, shop.receive(incoming("request-made")));
+		assertEquals(ShoppingRun.Inbound.REQUEST_EVENT, shop.receive(incoming("request-made")));
 		PluginMessage made = incoming("request-made");
-		GroupEvent e = GroupShopping.event(made.getName(), made.getData(), "Ember", 5L);
+		GroupEvent e = ShoppingRun.event(made.getName(), made.getData(), "Ember", 5L);
 		assertNotNull(e);
 		assertEquals(GroupEvent.Type.REQUEST, e.type);
 		assertEquals("Ember", e.member);
 		assertEquals("made a request, 'Fire cape': 50 Shark", RequestBoard.describe(e));
 
 		PluginMessage done = incoming("request-done");
-		GroupEvent d = GroupShopping.event(done.getName(), done.getData(), "ember", 5L);
+		GroupEvent d = ShoppingRun.event(done.getName(), done.getData(), "ember", 5L);
 		assertNotNull(d);
 		assertEquals("'Fire cape' is done: the group has it all", RequestBoard.describe(d));
 	}
@@ -262,10 +262,10 @@ public class GroupShoppingContractTest
 	public void aClaimIsOwnWhenThisPlayerMadeIt()
 	{
 		PluginMessage m = incoming("request-claimed");
-		assertNull("Moss's claim is not Ember's event", GroupShopping.event(m.getName(), m.getData(), "Ember", 5L));
+		assertNull("Moss's claim is not Ember's event", ShoppingRun.event(m.getName(), m.getData(), "Ember", 5L));
 		Map<String, Object> mine = new LinkedHashMap<>(m.getData());
 		mine.put("own", true);
-		GroupEvent e = GroupShopping.event(m.getName(), mine, "Moss", 5L);
+		GroupEvent e = ShoppingRun.event(m.getName(), mine, "Moss", 5L);
 		assertNotNull(e);
 		assertEquals("will get Shark for Ember's 'Fire cape'", RequestBoard.describe(e));
 		assertEquals(Collections.singletonMap(385, 1), e.items);
@@ -276,12 +276,12 @@ public class GroupShoppingContractTest
 	{
 		Map<String, Object> theirs = new LinkedHashMap<>(incoming("request-made").getData());
 		theirs.put("own", false);
-		assertNull(GroupShopping.event(GroupShopping.REQUEST_MADE, theirs, "Ember", 5L));
+		assertNull(ShoppingRun.event(ShoppingRun.REQUEST_MADE, theirs, "Ember", 5L));
 		// Claimed own:true but naming another member is still not ours to speak for.
 		Map<String, Object> odd = new LinkedHashMap<>(incoming("request-made").getData());
-		assertNull(GroupShopping.event(GroupShopping.REQUEST_MADE, odd, "Moss", 5L));
-		assertNull(GroupShopping.event(GroupShopping.REQUEST_MADE, odd, "", 5L));
-		assertNull(GroupShopping.event("listChanged", odd, "Ember", 5L));
+		assertNull(ShoppingRun.event(ShoppingRun.REQUEST_MADE, odd, "Moss", 5L));
+		assertNull(ShoppingRun.event(ShoppingRun.REQUEST_MADE, odd, "", 5L));
+		assertNull(ShoppingRun.event("listChanged", odd, "Ember", 5L));
 	}
 
 	// ---- The one-time import ----
@@ -289,15 +289,15 @@ public class GroupShoppingContractTest
 	@Test
 	public void theImportAnswersWithTheOldCacheOrNothing()
 	{
-		matches("legacy-hello", GroupShopping.LEGACY_HELLO, GroupShopping.legacyHello("1.4.0"));
-		matches("legacy-restore", GroupShopping.LEGACY_RESTORE, GroupShopping.restore(CACHE));
-		matches("legacy-restore-empty", GroupShopping.LEGACY_RESTORE, GroupShopping.restore(null));
+		matches("legacy-hello", ShoppingRun.LEGACY_HELLO, ShoppingRun.legacyHello("1.4.0"));
+		matches("legacy-restore", ShoppingRun.LEGACY_RESTORE, ShoppingRun.restore(CACHE));
+		matches("legacy-restore-empty", ShoppingRun.LEGACY_RESTORE, ShoppingRun.restore(null));
 	}
 
 	@Test
 	public void theV1ByeEndsTheImport()
 	{
-		assertEquals(GroupShopping.Inbound.IMPORT_DONE, shop.receive(incoming("legacy-bye")));
+		assertEquals(ShoppingRun.Inbound.IMPORT_DONE, shop.receive(incoming("legacy-bye")));
 		assertFalse(shop.installed());
 	}
 
@@ -305,9 +305,9 @@ public class GroupShoppingContractTest
 	public void aV2NamedReadyOrByeIsNotTheImport()
 	{
 		Map<String, Object> data = new LinkedHashMap<>(incoming("started").getData());
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(GroupShopping.NAMESPACE, "ready",
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(new PluginMessage(ShoppingRun.NAMESPACE, "ready",
 			data)));
-		assertEquals(GroupShopping.Inbound.IGNORE, shop.receive(new PluginMessage(GroupShopping.NAMESPACE, "bye",
+		assertEquals(ShoppingRun.Inbound.IGNORE, shop.receive(new PluginMessage(ShoppingRun.NAMESPACE, "bye",
 			data)));
 	}
 }

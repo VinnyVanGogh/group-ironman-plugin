@@ -9,7 +9,7 @@ import org.junit.Test;
 import org.mockito.Mockito;
 import static org.junit.Assert.assertEquals;
 
-/** The Shopping tab is a door to Group Shopping: the install hint until it has started, then one open button. */
+/** The Shopping tab is a door to Shopping Run: the install hint until it has started, then one open button. */
 public class ShoppingTabUiTest
 {
 	@Before
@@ -36,8 +36,8 @@ public class ShoppingTabUiTest
 			GimPanelFixture.Scene scene = GimPanelFixture.groupScene();
 			scene.shoppingInstalled = false;
 			f.show(scene).tab("Shopping");
-			f.ui.assertShows(GroupShopping.INSTALL_HINT);
-			f.ui.assertHides("Open Group Shopping");
+			f.ui.assertShows(ShoppingRun.INSTALL_HINT);
+			f.ui.assertHides("Open Shopping Run");
 		});
 	}
 
@@ -51,13 +51,13 @@ public class ShoppingTabUiTest
 			GimPanelFixture.Scene scene = GimPanelFixture.groupScene();
 			scene.shoppingInstalled = true;
 			f.show(scene).tab("Shopping");
-			f.ui.assertHides(GroupShopping.INSTALL_HINT);
-			f.ui.assertShows("Open Group Shopping");
+			f.ui.assertHides(ShoppingRun.INSTALL_HINT);
+			f.ui.assertShows("Open Shopping Run");
 		});
 	}
 
 	@Test
-	public void theOpenButtonAsksGroupShoppingToOpen()
+	public void theOpenButtonAsksShoppingRunToOpen()
 	{
 		SwingDriver.onEdt(RuneLiteLook::install);
 		SwingDriver.onEdt(() ->
@@ -66,7 +66,7 @@ public class ShoppingTabUiTest
 			GimPanelFixture.Scene scene = GimPanelFixture.groupScene();
 			scene.shoppingInstalled = true;
 			f.show(scene).tab("Shopping");
-			f.ui.click(f.ui.button("Open Group Shopping"));
+			f.ui.click(f.ui.button("Open Shopping Run"));
 			assertEquals("openShopping", f.actions.calls.get(f.actions.calls.size() - 1));
 		});
 	}
