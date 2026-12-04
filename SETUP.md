@@ -67,7 +67,7 @@ setting shows a single line naming the plugin to install.
 
 | Plugin | What it adds | Without it |
 | --- | --- | --- |
-| Discord Runner | Every Discord post: webhooks, poster names, embeds or plain text, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
+| Discord Runner | Every Discord post: webhooks, poster names, embeds, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
 | Player Compare | The **Compare** tab's leaderboard, side-by-side members, group against typed players, *Who benefits most?* and banked XP, using your group's shared stats. | **Compare** shows *Install Player Compare to compare your group*. |
 | Group Shopping | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Group Shopping for shared shopping lists*. |
 
