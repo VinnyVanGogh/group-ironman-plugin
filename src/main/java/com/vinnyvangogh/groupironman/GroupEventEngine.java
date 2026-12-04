@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -122,8 +121,6 @@ class GroupEventEngine
 	static final long EVERYONE_COOLDOWN_MS = TimeUnit.MINUTES.toMillis(10);
 	/** Between one player's announcements. */
 	static final long ANNOUNCE_COOLDOWN_MS = TimeUnit.SECONDS.toMillis(5);
-	/** The posting ability is shared again this often, unchanged, so a member who joins hears it. */
-	static final long CAN_POST_EVERY_MS = TimeUnit.MINUTES.toMillis(2);
 	private static final EnumSet<GroupEvent.Type> POLLED = EnumSet.of(GroupEvent.Type.DIARY,
 		GroupEvent.Type.WILDERNESS, GroupEvent.Type.HC_LIFE_LOST);
 
@@ -203,12 +200,6 @@ class GroupEventEngine
 	private volatile EventSettings broadcastSettings = EventSettings.OFF;
 	/** Guards {@link #seen}: the client thread reads broadcasts, the party thread hears claims. */
 	private final Object seenLock = new Object();
-	/** Every member's last shared posting ability, by member key ({@link StandInPoster}). */
-	private final Map<String, StandInPoster.Capability> canPost = new ConcurrentHashMap<>();
-	/** This member's own opt-outs as of the last {@link #reloadConfig}: read off the client thread, so never the config. */
-	private volatile MemberPrefs ownPrefs = MemberPrefs.NONE;
-	private StandInPoster.Capability sharedCanPost;
-	private long sharedCanPostAt;
 	/** Game broadcasts posted by this client or claimed by another, per RS profile; loaded at login. */
 	private GroupBroadcasts.Seen seen = new GroupBroadcasts.Seen();
 	/** The shared settings the event settings were built from: quiet hours, grace and Easter eggs read these. */
@@ -360,8 +351,7 @@ class GroupEventEngine
 			: group.groupValues();
 		values = v;
 		OnlineStatus online = BoardLines.effective(config.discordOnlineStatus(), v, webhooks());
-		ownPrefs = MemberPrefs.of(config);
-		settings = EventSettings.from(config, v, ownPrefs, online);
+		settings = EventSettings.from(config, v, MemberPrefs.of(config), online);
 		broadcastSettings = EventSettings.from(config, v, MemberPrefs.NONE, online);
 		if (toastOverlay != null)
 		{
@@ -761,7 +751,6 @@ class GroupEventEngine
 			return;
 		}
 		router.route(event, false, settings, group.lookup);
-		standIn(event);
 	}
 
 	/** A member's earlier event, uploaded when they joined the sync: the Log only, no toast and no post. */
@@ -1509,57 +1498,6 @@ class GroupEventEngine
 		{
 			scheduleTicks = 0;
 			schedule(now, name);
-			shareCanPost(now);
-		}
-	}
-
-	/** This client's Discord posting ability now ({@link StandInPoster}). */
-	private StandInPoster.Capability ownCapability()
-	{
-		return StandInPoster.of(runner.posting(), settings, broadcastSettings, ownPrefs);
-	}
-
-	/** Client thread. Tells the party what this client can post, when it changed and now and then so a joiner hears. */
-	private void shareCanPost(long now)
-	{
-		StandInPoster.Capability c = ownCapability();
-		if (c.equals(sharedCanPost) && now - sharedCanPostAt < CAN_POST_EVERY_MS)
-		{
-			return;
-		}
-		sharedCanPost = c;
-		sharedCanPostAt = now;
-		group.shareCanPost(c);
-	}
-
-	/** Any thread: a member's posting ability, from the party. */
-	void capability(String member, StandInPoster.Capability capability)
-	{
-		canPost.put(GroupMembers.key(member), capability);
-	}
-
-	/**
-	 * Any thread: posts a member's live event to Discord when they cannot themselves and this client is the one
-	 * chosen to ({@link StandInPoster#posts}).
-	 */
-	private void standIn(GroupEvent event)
-	{
-		long now = System.currentTimeMillis();
-		BoardLines.Self self = boardSelf;
-		String name = self == null ? "" : self.name;
-		GamePresence game = group.presence();
-		List<String> online = new ArrayList<>();
-		group.roster().lastHeard().forEach((m, at) ->
-		{
-			if (Presence.online(at, now) && game.state(m) != GamePresence.State.OFFLINE)
-			{
-				online.add(m);
-			}
-		});
-		if (StandInPoster.posts(event.type, event.member, canPost, name, ownCapability(), online, group.syncing(),
-			group.leaderName()))
-		{
-			router.post(event, broadcastSettings, group.lookup);
 		}
 	}
 
