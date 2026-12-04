@@ -25,6 +25,7 @@ import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.MenuOpened;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
 import net.runelite.client.chat.ChatMessageBuilder;
@@ -351,7 +352,8 @@ public class GroupIronmanPlugin extends Plugin
 		}
 		boolean due = group.member() && SyncReminder.due(group.syncState());
 		reminder.show(due);
-		if (due && !syncRemindedThisLogin)
+		// The line points at the banner, so it waits until the banner is on screen, past "Click here to play".
+		if (due && !syncRemindedThisLogin && reminder.drawn() && client.getWidget(InterfaceID.WELCOME_SCREEN, 0) == null)
 		{
 			syncRemindedThisLogin = true;
 			chatMessageManager.queue(QueuedMessage.builder()
