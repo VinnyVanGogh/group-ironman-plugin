@@ -120,7 +120,18 @@ settings**. Below it sit ten tabs:
   selected automatically when you enter the region or picked from the list.
   Marks each requirement *OK*, *Equip* (in your inventory when it must be worn)
   or *Missing*, showing which teammates hold a missing item with one-click
-  **Request from group** or **Add to shopping** (Group Shopping).
+  **Request from group** or **Add to shopping** (Group Shopping). Lines carry counts (4 prayer
+  potions), *any one of* a kind (any ranged weapon, anything but magic for
+  Ahrim) read from the item's stats, optional lines, and *Skip* toggles for a
+  sub-fight. **Make shopping list** turns every gap into one request for what
+  teammates hold and one shopping list for the rest, each item once, both made
+  by Group Shopping; pressing it again skips items it already sent since Group
+  Shopping started. The pencil edits any list
+  (items, counts, worn, optional, **Reset to default**), and you can add lists
+  for places of your own, picked by region if you like. When an update changes
+  a default list you edited, the tab offers **Reset to default** or **Keep
+  mine**. Your edits are saved in your RuneLite settings profile (one set for
+  all your accounts) and are not shared with the group.
 
 - **Settings** (panel tab): ECDSA-signed group leader and editor roles, one
   group-wide set of thresholds and event switches (saved by the leader or an

@@ -300,11 +300,17 @@ public class GroupIronmanPlugin extends Plugin
 			}
 
 			@Override
-			public void gearItem(String itemName, boolean shopping, Consumer<String> done)
+			public void gearShoppingList(String ask, String list, GearChecks.Plan plan, Consumer<String> done)
 			{
-				group.gearItem(itemName, shopping, done);
+				group.gearShoppingList(ask, list, plan, done);
 			}
-		},(task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
+
+			@Override
+			public void saveGearBook()
+			{
+				group.saveGearBook();
+			}
+		}, (task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
 		navButton = NavigationButton.builder()
 			.tooltip(NAME)
 			.icon(icon())
@@ -469,6 +475,13 @@ public class GroupIronmanPlugin extends Plugin
 			|| GroupIronmanConfig.KEY_LAST_SEEN_VERSION.equals(event.getKey())
 			|| GroupIronmanConfig.KEY_BOUND_GROUP.equals(event.getKey()))
 		{
+			return;
+		}
+		if (GroupIronmanConfig.KEY_GEAR_BOOK.equals(event.getKey()))
+		{
+			// The Gear tab's own saves land here too; a profile switch or settings reset brings a different value.
+			group.reloadGearBook();
+			redraw();
 			return;
 		}
 		group.reloadConfig();

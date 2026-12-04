@@ -72,6 +72,7 @@ import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.PluginMessage;
 import net.runelite.client.events.NpcLootReceived;
+import net.runelite.client.events.ProfileChanged;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.ItemEquipmentStats;
 import net.runelite.client.game.ItemStats;
@@ -255,6 +256,11 @@ class GroupService
 	private int ticksSinceQuests = QUEST_INTERVAL_TICKS;
 	/** Numbers the {@code ref} of each request GIM makes of Group Shopping. */
 	private final java.util.concurrent.atomic.AtomicInteger gearRef = new java.util.concurrent.atomic.AtomicInteger();
+	/**
+	 * What "Make shopping list" has sent Group Shopping since it last started, larger quantity per item, so pressing
+	 * it twice sends nothing twice. GIM cannot read Group Shopping's lists or requests; this is its own record only.
+	 */
+	private final Map<Integer, Integer> gearSent = new java.util.concurrent.ConcurrentHashMap<>();
 	/** Group Shopping asked for its one-time import and has not had its answer yet. */
 	private volatile boolean importDue;
 
@@ -330,6 +336,11 @@ class GroupService
 	/** When this player last played before this session; 0 when not known. */
 	private volatile long since;
 	private volatile String self = "";
+	/** The Gear tab's own lists and edits, read from config on start; never sent to the group. */
+	private volatile GearBook gearBook = GearBook.empty();
+	/** The key's value {@link #gearBook} was read from or last saved as; a different value means reload. */
+	private volatile String gearBookJson = "";
+	private final Object gearBookLock = new Object();
 	/** Untradeable items by name (a collection log line's Giant key), for the Group box's pictures. */
 	private final ItemNameIndex itemsByName = new ItemNameIndex();
 	/** Items read per client frame: small enough that a cold item cache (one decode per id) does not stutter a frame. */
@@ -450,6 +461,9 @@ class GroupService
 		cacheLoaded = false;
 		since = 0;
 		reloadConfig();
+		gearBookJson = "";
+		gearBook = GearBook.empty();
+		reloadGearBook();
 		executor.execute(() ->
 		{
 			regions = RegionNames.load();
@@ -486,6 +500,10 @@ class GroupService
 		{
 			case STARTED:
 			case STOPPING:
+				// A restarted Group Shopping may hold none of what was sent before.
+				gearSent.clear();
+				onChange.run();
+				break;
 			case LIST_CHANGED:
 				onChange.run();
 				break;
@@ -1415,7 +1433,7 @@ class GroupService
 		WorldPoint before = here;
 		here = position();
 		if (here != null && (before == null || before.getRegionID() != here.getRegionID())
-			&& GearChecks.forRegion(here.getRegionID()) != null)
+			&& gearBook.forRegion(here.getRegionID()) != null)
 		{
 			// Entering a place with a gear rule: the Gear tab picks it up on this redraw.
 			onChange.run();
@@ -2797,51 +2815,124 @@ class GroupService
 		}
 		return new GearTab.View(self, at == null ? 0 : at.getRegionID(),
 			mine == null ? Collections.emptyMap() : mine.inventory, mine == null ? Collections.emptyMap() : mine.worn,
-			roster.searchSources(), lookup, levels);
+			roster.searchSources(), lookup, gearBook, levels);
+	}
+
+	/** Gear tab: writes the player's lists after an edit; an untouched book clears the key. Any thread. */
+	void saveGearBook()
+	{
+		// A private lock: the write posts ConfigChanged on this thread, which re-enters reloadGearBook.
+		synchronized (gearBookLock)
+		{
+			GearBook book = gearBook;
+			// Set first: the ConfigChanged this write posts must see its own value, not reload over the book.
+			String json = book.isEmpty() ? "" : book.toJson(gson);
+			gearBookJson = json;
+			if (json.isEmpty())
+			{
+				configManager.unsetConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_GEAR_BOOK);
+			}
+			else
+			{
+				setConfig(GroupIronmanConfig.KEY_GEAR_BOOK, json);
+			}
+		}
 	}
 
 	/**
-	 * Gear tab: ask the group for {@code itemName}, or put it on this player's own shopping list. The id comes from
-	 * the item search on the client thread; {@code done} gets the line to show, on that thread.
+	 * Re-reads the player's lists when the key no longer holds what this client last read or saved: a RuneLite
+	 * profile switch or a settings reset. Without it the old book stays in memory and the next edit writes it over
+	 * the new profile's lists. The key is per RuneLite profile, not per RuneScape account (one player's own lists).
 	 */
-	void gearItem(String itemName, boolean shopping, Consumer<String> done)
+	void reloadGearBook()
+	{
+		synchronized (gearBookLock)
+		{
+			String json = config.gearBook();
+			String now = json == null ? "" : json;
+			if (!now.equals(gearBookJson))
+			{
+				gearBookJson = now;
+				gearBook = GearBook.parse(gson, now);
+			}
+		}
+	}
+
+	/** Posted after a profile switch's own ConfigChanged events; read again in case none named the gear key. */
+	@Subscribe
+	public void onProfileChanged(ProfileChanged event)
+	{
+		reloadGearBook();
+		onChange.run();
+	}
+
+	/**
+	 * Gear tab: sends {@code plan} to Group Shopping, what teammates hold as one request named {@code ask}, the rest
+	 * as items on this player's list {@code list}. "Make shopping list" names both after the place; a line's own
+	 * "Request from group" or "Add to shopping" sends a one-item plan. Ids come from the item search on the client
+	 * thread; {@code done} gets the line to show, on that thread.
+	 */
+	void gearShoppingList(String ask, String list, GearChecks.Plan plan, Consumer<String> done)
 	{
 		clientThread.invokeLater(() ->
 		{
-			Integer id = null;
-			for (ItemPrice p : itemManager.search(itemName))
-			{
-				if (GearChecks.matches(p.getName(), itemName))
-				{
-					id = p.getId();
-					names.putIfAbsent(p.getId(), p.getName());
-					break;
-				}
-			}
-			if (id == null)
-			{
-				done.accept("Could not find " + itemName + " to add.");
-				return;
-			}
 			if (!shop.installed() || self.isEmpty())
 			{
 				done.accept(GroupShopping.INSTALL_HINT + ", then log in.");
 				return;
 			}
-			// Group Shopping makes the list or the request; it says so in its own panel.
-			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
-			String ref = "gear-" + gearRef.incrementAndGet();
-			if (shopping)
+			List<String> notFound = new ArrayList<>();
+			Map<Integer, Integer> asked = GearChecks.resolveWants(plan.request, this::tradeableHits, names, notFound);
+			Map<Integer, Integer> buy = GearChecks.resolveWants(plan.shop, this::tradeableHits, names, notFound);
+			asked.keySet().forEach(buy::remove);
+			int already = GearChecks.dropListed(asked, gearSent) + GearChecks.dropListed(buy, gearSent);
+			StringBuilder out = new StringBuilder();
+			if (already > 0)
 			{
-				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems(ref, GroupShopping.GEAR_LIST, one));
+				out.append(already).append(" already sent to Group Shopping. ");
 			}
-			else
+			// Group Shopping makes the request and the list; it says so in its own panel.
+			if (gearSend(GroupShopping.REQUEST, ask, asked))
 			{
-				shop.send(GroupShopping.REQUEST, GroupShopping.request(ref, itemName, one));
+				out.append("Asked the group for ").append(asked.size()).append(" item(s). ");
 			}
-			done.accept(shopping ? "Sent " + itemName + " to your shopping lists."
-				: "Asked the group for " + itemName + ".");
+			if (gearSend(GroupShopping.ADD_ITEMS, list, buy))
+			{
+				out.append("Added ").append(buy.size()).append(" item(s) to ").append(list).append(". ");
+			}
+			if (!notFound.isEmpty())
+			{
+				out.append("Could not find: ").append(String.join(", ", notFound))
+					.append(". Untradeable items are found once you or a teammate has one.");
+			}
+			done.accept(out.length() == 0 ? "Nothing to add." : out.toString().trim());
 		});
+	}
+
+	/** One {@code request} or {@code addItems} of {@code items}, kept in {@link #gearSent}; false when empty. */
+	private boolean gearSend(String type, String name, Map<Integer, Integer> items)
+	{
+		if (items.isEmpty())
+		{
+			return false;
+		}
+		String ref = "gear-" + gearRef.incrementAndGet();
+		shop.send(type, type.equals(GroupShopping.REQUEST) ? GroupShopping.request(ref, name, items)
+			: GroupShopping.addItems(ref, name, items));
+		items.forEach((id, n) -> gearSent.merge(id, n, Math::max));
+		return true;
+	}
+
+	/** Client thread. The item search's tradeable matches, best first; their names are kept for {@link #lookup}. */
+	private Map<Integer, String> tradeableHits(String query)
+	{
+		Map<Integer, String> hits = new LinkedHashMap<>();
+		for (ItemPrice p : itemManager.search(query))
+		{
+			names.putIfAbsent(p.getId(), p.getName());
+			hits.putIfAbsent(p.getId(), p.getName());
+		}
+		return hits;
 	}
 
 	/** Someone joined or the party changed: roles, settings and every list, removals included, go out next tick. */

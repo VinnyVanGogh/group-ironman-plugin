@@ -306,7 +306,7 @@ class GroupIronmanPanel extends PluginPanel
 		this.skillIcons = skillIcons;
 		this.actions = actions;
 		this.settingsTab = new GroupSettingsTab(actions, this::redraw);
-		this.gearTab = new GearTab(actions, this::redraw);
+		this.gearTab = new GearTab(actions, itemManager, this::redraw);
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 
