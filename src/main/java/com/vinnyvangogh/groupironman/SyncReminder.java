@@ -21,6 +21,7 @@ final class SyncReminder extends OverlayPanel
 
 	/** Set on the client thread each tick; read by render. */
 	private volatile boolean shown;
+	private volatile boolean drawn;
 
 	/** The owning plugin: RuneLite's overlay renderer ties an overlay's right-click entries to its plugin. */
 	SyncReminder(Plugin plugin)
@@ -40,6 +41,7 @@ final class SyncReminder extends OverlayPanel
 	void show(boolean on)
 	{
 		shown = on;
+		drawn &= on;
 		boolean hasEntry = getMenuEntries().stream().anyMatch(e -> JOIN.equals(e.getOption()));
 		if (on && !hasEntry)
 		{
@@ -54,6 +56,11 @@ final class SyncReminder extends OverlayPanel
 	boolean shown()
 	{
 		return shown;
+	}
+
+	boolean drawn()
+	{
+		return drawn;
 	}
 
 	/**
@@ -72,6 +79,7 @@ final class SyncReminder extends OverlayPanel
 		{
 			return null;
 		}
+		drawn = true;
 		panelComponent.getChildren().add(new OverlayStyle.Row(TITLE, OverlayStyle.ACCENT));
 		panelComponent.getChildren().add(new OverlayStyle.Row("Right-click > " + JOIN, OverlayStyle.MUTED));
 		return super.render(graphics);

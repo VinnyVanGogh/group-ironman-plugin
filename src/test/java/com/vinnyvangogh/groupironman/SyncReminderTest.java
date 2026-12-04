@@ -57,6 +57,23 @@ public class SyncReminderTest
 		assertFalse("sync on again: banner gone", r.offersJoinAt(110, 20));
 	}
 
+	@Test
+	public void drawnOnlyOnceTheShownBannerHasRendered()
+	{
+		java.awt.Graphics2D g = new java.awt.image.BufferedImage(300, 100, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+			.createGraphics();
+		SyncReminder r = new SyncReminder(null);
+		r.render(g);
+		assertFalse("hidden banner is never drawn", r.drawn());
+		r.show(true);
+		assertFalse("shown but not rendered yet", r.drawn());
+		r.render(g);
+		assertTrue(r.drawn());
+		r.show(false);
+		assertFalse("hidden again: the next reminder waits again", r.drawn());
+		g.dispose();
+	}
+
 	private static boolean hasJoin(SyncReminder r)
 	{
 		return r.getMenuEntries().stream().anyMatch(e -> SyncReminder.JOIN.equals(e.getOption()));
