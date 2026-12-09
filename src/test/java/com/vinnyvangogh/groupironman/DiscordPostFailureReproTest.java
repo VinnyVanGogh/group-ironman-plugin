@@ -53,8 +53,8 @@ public class DiscordPostFailureReproTest
 		assertTrue("angle-bracketed URL from Discord chat", Webhooks.valid("<" + MAIN + ">"));
 		assertEquals(MAIN, Webhooks.clean("<" + MAIN + ">"));
 
-		String dirty = "\uFEFF\u200B" + MAIN + "\u00A0";
-		assertTrue("BOM, zero-width space and NBSP around URL", Webhooks.valid(dirty));
+		String dirty = "\u001F\uFEFF\u200B" + MAIN + "\u00A0\u001C";
+		assertTrue("ASCII control, BOM, zero-width space and NBSP around URL", Webhooks.valid(dirty));
 		assertEquals(MAIN, Webhooks.clean(dirty));
 	}
 

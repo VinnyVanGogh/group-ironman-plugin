@@ -1761,6 +1761,11 @@ class GroupEventEngine
 	 */
 	private void toDiscord(GroupEvent event)
 	{
+		if (event.type == Type.ONLINE && group.boardKeptByOthers(now()))
+		{
+			log.debug("Discord post skipped (ONLINE): board kept by another member");
+			return;
+		}
 		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(),
 			"true".equals(getConfig("discordEnabled")), webhooks(), event.type);
 		noteSkip(event.type, skip);
@@ -1770,11 +1775,6 @@ class GroupEventEngine
 			{
 				log.debug("Discord post skipped ({}): runner off", event.type);
 			}
-			return;
-		}
-		if (event.type == Type.ONLINE && group.boardKeptByOthers(now()))
-		{
-			log.debug("Discord post skipped (ONLINE): board kept by another member");
 			return;
 		}
 		runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, true, false, false));
@@ -1787,7 +1787,7 @@ class GroupEventEngine
 			return;
 		}
 		log.debug("Discord post skipped ({}): {}", type, skip);
-		if (skipWarned.add(skip) && group != null && client != null && client.getGameState() == GameState.LOGGED_IN)
+		if (group != null && client != null && client.getGameState() == GameState.LOGGED_IN && skipWarned.add(skip))
 		{
 			group.tell("Discord post skipped — " + skip + ".");
 		}
