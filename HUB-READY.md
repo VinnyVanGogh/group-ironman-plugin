@@ -20,7 +20,7 @@ Legend: **done** = already true, **fixed** = changed in this PR, **BOARD** = onl
 | 5 | Third-party attribution: RuneLite region names and Time Tracking values (BSD-2), OSRS Wiki Group Ironman requirements (CC BY-NC-SA) | done | `THIRD_PARTY_NOTICES.md`, README footer |
 | 6 | No reflection, processes, JNI/Unsafe, serialization, dynamic loading, `Thread.sleep`, blocking `shutDown`, `java.awt.Desktop`, forbidden HTTP client, constructed Gson | done | preflight, all "ok" |
 | 7 | No network calls of its own (no OkHttp, URL or HTTP code in `src/main`), so no `warning=` is needed. Discord posting moved to Discord Runner. | done | `grep` for `okHttp\|newCall\|HttpUrl\|http(s)://` in `src/main/java` finds nothing |
-| 8 | Party join is only ever a player click (*Join group sync*, *Paste group key*, the chat reminder); nothing joins on login | done | `GroupService.joinGroup`, `GroupSync.join`; preflight R24 flags `changeParty` at `GroupService.java:414` but it is the click path. Expect a reviewer question; the answer is in the Javadoc above `joinGroup`. |
+| 8 | Party join is only ever a player click (*Join group sync* in the panel or via Shift + right-click on the sync-off banner, *Paste group key*); nothing joins on login | done | `GroupService.joinGroup`, `GroupSync.join`; preflight R24 flags `changeParty` at `GroupService.java:414` but it is the click path. Expect a reviewer question; the answer is in the Javadoc above `joinGroup`. |
 | 9 | Config group `gimutilities` is specific and distinct from Hub "Group Iron Man" (`groupironman`) and Build Guard | done | preflight; `PluginIdentityTest` |
 | 10 | No config key renamed without a migration | done | Removed keys are kept in storage; companions read them read-only (`docs/contracts/*.md` migration tables) |
 | 11 | `log.info` in per-event paths | fixed | `GroupService` (account not in group) and `GroupEventEngine` (login burst held) now `log.debug` |
@@ -94,7 +94,7 @@ Without any companion installed:
 2. **Group** tab: *Create group key*, then on the second client *Paste group key* and
    *Join group sync*. Nothing joins until you click. Members, stats, banks and the Log fill in.
 3. Banks, Storage, Find tabs and `::find`: items from the second client show up.
-4. Group box overlay, an event banner (level up or a drop) and *Members on world map*.
+4. Group box overlay, an event banner (level up or a drop; Shift + right-click > Dismiss clears it) and *Members on world map*.
 5. **Compare** tab shows *Install Player Compare to compare your group*; **Shopping**
    shows *Install Group Shopping for shared shopping lists*; Settings shows
    *Install Discord Runner to post to Discord*.
