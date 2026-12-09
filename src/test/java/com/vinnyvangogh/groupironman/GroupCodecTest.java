@@ -239,6 +239,15 @@ public class GroupCodecTest
 		assertNull(GroupCodec.decode(GSON, "{\"v\":2,\"k\":\"pets\",\"i\":[1,1]}"));
 	}
 
+	/** The retired stand-in poster's "canpost" capability: an old build may still send it; it is read as nothing. */
+	@Test
+	public void anOldCanPostMessageIsIgnored()
+	{
+		String json = "{\"v\":1,\"k\":\"canpost\",\"o\":[\"QUEST\"],\"a\":false,\"n\":[],\"s\":[\"QUEST\"]}";
+		assertNull(GroupCodec.decode(GSON, json));
+		assertNull(GroupCodec.posted(GSON, json));
+	}
+
 	@Test
 	public void unversionedOrBrokenPayloadsAreIgnored()
 	{

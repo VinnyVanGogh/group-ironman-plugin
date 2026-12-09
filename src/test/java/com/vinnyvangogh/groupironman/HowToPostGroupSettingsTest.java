@@ -8,10 +8,11 @@ import static com.vinnyvangogh.groupironman.EventFixtures.NOW;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
- * How to post (combine level-ups, group posts, plain text, screenshots, pickup shot and wait, grave picture,
+ * How to post (combine level-ups, group posts, screenshots, pickup shot and wait, grave picture,
  * repost board) as leader-controlled group settings (RUNELITE-210, Board card 3026). Discord Runner owns these
  * settings; GIM carries the leader's choice to each member's Runner in the {@code settings} message's
  * {@code howToPost} (contract v1.1). A choice the leader leaves to each member is never sent.
@@ -22,8 +23,11 @@ public class HowToPostGroupSettingsTest
 	{
 	};
 
+	/** The Post style a build before RUNELITE-681 saved (0 rich embed, 1 plain text): no longer a setting. */
+	private static final String OLD_STYLE = "post.style";
+
 	private static final String[] KEYS = {GroupSettingsSchema.COMBINE_LEVELS, GroupSettingsSchema.GROUP_POSTS,
-		GroupSettingsSchema.STYLE, GroupSettingsSchema.SCREENSHOT, GroupSettingsSchema.PICKUP_SHOT,
+		GroupSettingsSchema.SCREENSHOT, GroupSettingsSchema.PICKUP_SHOT,
 		GroupSettingsSchema.PICKUP_MINUTES, GroupSettingsSchema.GRAVE_SHOT, GroupSettingsSchema.REPOST_BOARD};
 
 	/** The leader saves, the document crosses the party as JSON, the member's client reads it. */
@@ -64,14 +68,56 @@ public class HowToPostGroupSettingsTest
 	public void leaderChangesADiscordSettingAndTheMemberFollowsAfterSync()
 	{
 		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
-		values.put(GroupSettingsSchema.STYLE, 1L);
 		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 120L);
 		Map<String, Object> how = DiscordRunner.howToPost(afterSync(values));
-		assertEquals("PLAIN", how.get("style"));
 		assertEquals(Boolean.TRUE, how.get("screenshot"));
 		assertEquals(120L, how.get("combineLevelsMinutes"));
-		assertEquals("only what the leader set", 3, how.size());
+		assertEquals("only what the leader set", 2, how.size());
+	}
+
+	@Test
+	public void thereIsNoPostStyleAndRunnerIsNeverSentOne()
+	{
+		assertNull("Runner posts embeds only", GroupSettingsSchema.get(OLD_STYLE));
+		for (GroupSettingsSchema.Setting s : GroupSettingsSchema.ALL)
+		{
+			assertFalse(s.label, s.label.toLowerCase(java.util.Locale.ROOT).contains("post style"));
+			assertFalse(s.label, s.display(s.max).toLowerCase(java.util.Locale.ROOT).contains("plain text"));
+		}
+		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		for (String key : KEYS)
+		{
+			values.put(key, GroupSettingsSchema.get(key).max);
+		}
+		assertFalse(DiscordRunner.howToPost(afterSync(values)).containsKey("style"));
+	}
+
+	@Test
+	public void aPostStyleSavedByAnOlderBuildStillVerifiesAndIsIgnored()
+	{
+		// A document an older build signed with Post style = Plain text (1): its signature covers that value.
+		GroupSigner.Identity leader = GroupSigner.Identity.create();
+		Map<String, Long> saved = new java.util.TreeMap<>(GroupSettingsSchema.seed(DEFAULTS));
+		saved.put(OLD_STYLE, 1L);
+		saved.put(GroupSettingsSchema.SCREENSHOT, 1L);
+		GroupSettings unsigned = new GroupSettings(1, NOW, "Alex", leader.publicKey(), saved,
+			java.util.Collections.emptyList(), "");
+		GroupSettings old = new GroupSettings(1, NOW, "Alex", leader.publicKey(), saved,
+			java.util.Collections.emptyList(), leader.sign(unsigned.canonical()));
+		Gson gson = new Gson();
+		GovernanceCodec.Message m = GovernanceCodec.decode(gson, GovernanceCodec.encode(gson, old));
+		assertNotNull(m);
+		assertTrue("still the leader's valid signature", m.settings.verify());
+		Map<String, Object> how = DiscordRunner.howToPost(new GroupSettingsSchema.Resolved(DEFAULTS, m.settings));
+		assertFalse("no style on the wire", how.containsKey("style"));
+		assertEquals(Boolean.TRUE, how.get("screenshot"));
+		assertEquals(1, how.size());
+
+		// The leader's next save drops it.
+		GroupSettings next = GroupSettings.next(m.settings, saved, "Alex", leader, NOW + 1);
+		assertFalse(next.values.containsKey(OLD_STYLE));
+		assertTrue(next.verify());
 	}
 
 	@Test
@@ -150,9 +196,9 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void historyNamesTheChoiceNotItsNumber()
 	{
-		GroupSettings.Change c = new GroupSettings.Change(NOW, "Alex", GroupSettingsSchema.STYLE,
-			GroupSettingsSchema.OWN, 1);
-		assertEquals("changed Post style from Each member's own to Plain text", SettingsModel.change(c));
+		GroupSettings.Change c = new GroupSettings.Change(NOW, "Alex", GroupSettingsSchema.GRAVE_SHOT,
+			GroupSettingsSchema.OWN, 2);
+		assertEquals("changed Grave picture from Each member's own to None", SettingsModel.change(c));
 		GroupSettings.Change m = new GroupSettings.Change(NOW, "Alex", GroupSettingsSchema.COMBINE_LEVELS, 60, -1);
 		assertEquals("changed Combine level-ups (minutes) from 60 to Each member's own", SettingsModel.change(m));
 	}

@@ -20,11 +20,10 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
-import net.runelite.api.Point;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.events.MenuOpened;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
 import net.runelite.client.chat.ChatMessageBuilder;
@@ -49,8 +48,6 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
-import net.runelite.client.ui.JagexColors;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.ImageUtil;
 
 /**
@@ -93,7 +90,7 @@ public class GroupIronmanPlugin extends Plugin
 	@Inject
 	private OverlayManager overlayManager;
 
-	private SyncReminder syncReminder;
+	SyncReminder syncReminder;
 	/** The sync-off chat line goes out once per login, the banner stays until synced. */
 	private boolean syncRemindedThisLogin;
 
@@ -111,7 +108,7 @@ public class GroupIronmanPlugin extends Plugin
 	private GroupIronmanConfig config;
 
 	@Inject
-	private GroupService group;
+	GroupService group;
 
 	@Inject
 	private GroupEventEngine events;
@@ -351,7 +348,8 @@ public class GroupIronmanPlugin extends Plugin
 		}
 		boolean due = group.member() && SyncReminder.due(group.syncState());
 		reminder.show(due);
-		if (due && !syncRemindedThisLogin)
+		// The line points at the banner, so it waits until the banner is on screen, past "Click here to play".
+		if (due && !syncRemindedThisLogin && reminder.drawn() && client.getWidget(InterfaceID.WELCOME_SCREEN, 0) == null)
 		{
 			syncRemindedThisLogin = true;
 			chatMessageManager.queue(QueuedMessage.builder()
@@ -362,35 +360,20 @@ public class GroupIronmanPlugin extends Plugin
 		}
 	}
 
-	/** The banner's "Join group sync": the player's own click, the same as the panel button. */
+	/** The banner's Shift + right-click "Join group sync": the player's own click, the same as the panel button. */
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{
 		if (syncReminder != null && click.getOverlay() == syncReminder
 			&& SyncReminder.JOIN.equals(click.getEntry().getOption()))
 		{
-			clientThread.invokeLater(group::joinGroup);
+			runOnClientThread(group::joinGroup);
 		}
 	}
 
-	/**
-	 * Plain right-click on the sync-off banner: RuneLite shows overlay entries only with Shift held, so add
-	 * "Join group sync" to the menu here whenever the mouse is over the banner. Client thread.
-	 */
-	@Subscribe
-	public void onMenuOpened(MenuOpened event)
+	void runOnClientThread(Runnable task)
 	{
-		SyncReminder reminder = syncReminder;
-		Point mouse = client.getMouseCanvasPosition();
-		if (reminder == null || mouse == null || !reminder.offersJoinAt(mouse.getX(), mouse.getY()))
-		{
-			return;
-		}
-		client.getMenu().createMenuEntry(-1)
-			.setOption(SyncReminder.JOIN)
-			.setTarget(ColorUtil.wrapWithColorTag(NAME, JagexColors.MENU_TARGET))
-			.setType(MenuAction.RUNELITE)
-			.onClick(e -> clientThread.invokeLater(group::joinGroup));
+		clientThread.invokeLater(task);
 	}
 
 	/**

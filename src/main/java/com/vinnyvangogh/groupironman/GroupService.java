@@ -440,7 +440,7 @@ class GroupService
 					setConfig(key, value);
 				}
 			}
-		}, this::send, () -> this.onChange.run(), webhooks ->
+		}, this::send, this::governanceChanged, webhooks ->
 		{
 			// The leader's shared webhooks: kept in the group cache file, never the RuneLite config.
 			cachedWebhooks = webhooks;
@@ -723,15 +723,6 @@ class GroupService
 		}
 	}
 
-	/** Client thread. Tells the party what this client can post to Discord ({@link StandInPoster}). */
-	void shareCanPost(StandInPoster.Capability capability)
-	{
-		if (syncing())
-		{
-			send(StandInPoster.encode(gson, capability));
-		}
-	}
-
 	/** The group's signed leader, empty when this client has no roles yet. */
 	String leaderName()
 	{
@@ -916,6 +907,13 @@ class GroupService
 	boolean shareWebhooks(boolean share)
 	{
 		return asSelf(governance, g -> g.shareWebhooks(self, share, runnerWebhooks, System.currentTimeMillis()));
+	}
+
+	/** Governance loaded or updated (saved group settings at login, shared webhooks): reload event settings too. */
+	void governanceChanged()
+	{
+		ifSet(events, GroupEventEngine::reloadConfig);
+		onChange.run();
 	}
 
 	/** The leader's shared webhooks this client holds, or null when the leader shares none. */
@@ -1319,12 +1317,15 @@ class GroupService
 		}
 	}
 
-	private void tell(String text)
+	void tell(String text)
 	{
-		chatMessageManager.queue(QueuedMessage.builder()
-			.type(ChatMessageType.GAMEMESSAGE)
-			.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
-			.build());
+		if (chatMessageManager != null)
+		{
+			chatMessageManager.queue(QueuedMessage.builder()
+				.type(ChatMessageType.GAMEMESSAGE)
+				.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
+				.build());
+		}
 	}
 
 	/** One payload to the party, which RuneLite sends on its own thread. */
@@ -2143,13 +2144,6 @@ class GroupService
 		{
 			roster.heard(name, System.currentTimeMillis());
 			onChange.run();
-			return;
-		}
-		StandInPoster.Capability canPost = StandInPoster.decode(gson, payload);
-		if (canPost != null)
-		{
-			ifSet(events, e -> e.capability(name, canPost));
-			roster.heard(name, System.currentTimeMillis());
 			return;
 		}
 		List<String> posted = GroupCodec.posted(gson, payload);
