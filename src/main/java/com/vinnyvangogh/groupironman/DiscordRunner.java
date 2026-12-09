@@ -74,6 +74,23 @@ final class DiscordRunner
 		return installed && enabled;
 	}
 
+	/** Why a Discord post for {@code type} would not go out, or null when it can (or Discord is unused). Never names any URL or token. */
+	static String skipReason(boolean installed, boolean posting, boolean legacyDiscord, Webhooks hooks,
+		GroupEvent.Type type)
+	{
+		Webhook h = Webhook.of(type);
+		boolean hasUrl = hooks != null && hooks.url(h) != null;
+		if (!installed)
+		{
+			return legacyDiscord || hasUrl ? INSTALL_HINT : null;
+		}
+		if (!posting)
+		{
+			return hasUrl ? "'Post to Discord' is off in Discord Runner" : null;
+		}
+		return hasUrl ? null : "no valid " + h.label + " or main webhook in Discord Runner";
+	}
+
 	String runnerVersion()
 	{
 		return runnerVersion;
@@ -172,19 +189,29 @@ final class DiscordRunner
 
 	// ---- Message builders ----
 
-	private static Map<String, Object> envelope()
+	private static Map<String, Object> map(Object... kv)
 	{
 		Map<String, Object> m = new LinkedHashMap<>();
-		m.put("v", VERSION);
-		m.put("source", SOURCE);
+		for (int i = 0; i < kv.length; i += 2)
+		{
+			m.put((String) kv[i], kv[i + 1]);
+		}
+		return m;
+	}
+
+	private static Map<String, Object> envelope(Object... kv)
+	{
+		Map<String, Object> m = map("v", VERSION, "source", SOURCE);
+		for (int i = 0; i < kv.length; i += 2)
+		{
+			m.put((String) kv[i], kv[i + 1]);
+		}
 		return m;
 	}
 
 	static Map<String, Object> hello(String version)
 	{
-		Map<String, Object> m = envelope();
-		m.put("version", version);
-		return m;
+		return envelope("version", version);
 	}
 
 	static Map<String, Object> bye()
@@ -198,25 +225,15 @@ final class DiscordRunner
 	 */
 	static Map<String, Object> event(GroupEvent e, ItemLookup lookup, boolean post, boolean digest, boolean attach)
 	{
-		Map<String, Object> m = envelope();
-		m.put("channel", Webhook.of(e.type).name());
-		m.put("title", EventText.title(e));
-		m.put("text", EventText.describe(e, lookup));
 		List<Object> fields = new ArrayList<>();
 		if (!e.items.isEmpty())
 		{
-			fields.add(field("Items", EventText.items(e, lookup)));
+			fields.add(map("name", "Items", "value", EventText.items(e, lookup), "inline", false));
 		}
-		m.put("fields", fields);
-		m.put("iconItemId", mostValuable(e.items, lookup));
-		m.put("screenshot", screenshot(e));
-		m.put("mergeKey", e.member);
-		m.put("mention", e.type.big);
-		m.put("post", post);
-		m.put("digest", digest);
-		m.put("attach", attach);
-		m.put("event", eventData(e, lookup));
-		return m;
+		return envelope("channel", Webhook.of(e.type).name(), "title", EventText.title(e),
+			"text", EventText.describe(e, lookup), "fields", fields, "iconItemId", mostValuable(e.items, lookup),
+			"screenshot", screenshot(e), "mergeKey", e.member, "mention", e.type.big,
+			"post", post, "digest", digest, "attach", attach, "event", eventData(e, lookup));
 	}
 
 	/** Never a frame of this screen for another member's moment, or for a login; a gravestone may take the death's. */
@@ -227,15 +244,6 @@ final class DiscordRunner
 			return SHOT_NONE;
 		}
 		return e.type == GroupEvent.Type.GRAVESTONE_EXPIRING ? GRAVE : SHOT_FRAME;
-	}
-
-	private static Map<String, Object> field(String name, String value)
-	{
-		Map<String, Object> f = new LinkedHashMap<>();
-		f.put("name", name);
-		f.put("value", value);
-		f.put("inline", false);
-		return f;
 	}
 
 	private static Integer mostValuable(Map<Integer, Integer> items, ItemLookup lookup)
@@ -257,22 +265,10 @@ final class DiscordRunner
 	/** Every {@link GroupEvent} field, with each item's name and price, so Discord Runner renders what GIM did. */
 	static Map<String, Object> eventData(GroupEvent e, ItemLookup lookup)
 	{
-		Map<String, Object> m = new LinkedHashMap<>();
-		m.put("type", e.type.name());
-		m.put("code", e.type.code);
-		m.put("category", e.type.category.name());
-		m.put("at", e.at);
-		m.put("member", e.member);
-		m.put("text", e.text);
-		m.put("detail", e.detail);
-		m.put("number", e.number);
-		m.put("previous", e.previous);
-		m.put("world", e.world);
-		m.put("location", e.location);
-		m.put("broadcast", e.broadcast);
-		m.put("items", items(e.items, lookup));
-		m.put("taken", items(e.taken, lookup));
-		return m;
+		return map("type", e.type.name(), "code", e.type.code, "category", e.type.category.name(), "at", e.at,
+			"member", e.member, "text", e.text, "detail", e.detail, "number", e.number, "previous", e.previous,
+			"world", e.world, "location", e.location, "broadcast", e.broadcast,
+			"items", items(e.items, lookup), "taken", items(e.taken, lookup));
 	}
 
 	private static List<Object> items(Map<Integer, Integer> items, ItemLookup lookup)
@@ -280,12 +276,8 @@ final class DiscordRunner
 		List<Object> out = new ArrayList<>();
 		for (Map.Entry<Integer, Integer> i : items.entrySet())
 		{
-			Map<String, Object> item = new LinkedHashMap<>();
-			item.put("id", i.getKey());
-			item.put("quantity", i.getValue());
-			item.put("name", lookup.name(i.getKey()));
-			item.put("price", lookup.price(i.getKey()));
-			out.add(item);
+			out.add(map("id", i.getKey(), "quantity", i.getValue(),
+				"name", lookup.name(i.getKey()), "price", lookup.price(i.getKey())));
 		}
 		return out;
 	}
@@ -297,12 +289,7 @@ final class DiscordRunner
 	 */
 	static Map<String, Object> board(boolean keep, boolean settled, String lines)
 	{
-		Map<String, Object> m = envelope();
-		m.put("channel", Webhook.ONLINE.name());
-		m.put("keep", keep);
-		m.put("settled", settled);
-		m.put("lines", keep ? lines : "");
-		return m;
+		return envelope("channel", Webhook.ONLINE.name(), "keep", keep, "settled", settled, "lines", keep ? lines : "");
 	}
 
 	/**
@@ -323,23 +310,13 @@ final class DiscordRunner
 	static Map<String, Object> settings(EventSettings s, int quietStart, int quietEnd, int offlineGraceMinutes,
 		EasterEggs.Settings eggs, OnlineStatus online, GroupWebhooks shared, Map<String, Object> howToPost)
 	{
-		Map<String, Object> m = envelope();
-		m.put("discordTypes", names(s.discord));
-		m.put("digestCategories", categories(s.digest));
-		m.put("digestHour", s.digestHour);
-		m.put("quietStart", quietStart);
-		m.put("quietEnd", quietEnd);
-		m.put("offlineGraceMinutes", offlineGraceMinutes);
-		m.put("onlineStatus", online == null ? OnlineStatus.POSTS.name() : online.name());
-		m.put("dropMin", s.dropMin);
-		m.put("storageMin", s.storageMin);
-		m.put("clueMin", s.clueMin);
-		Map<String, Object> egg = new LinkedHashMap<>();
-		egg.put("on", eggs.on);
-		egg.put("legendAt", eggs.legendAt);
-		egg.put("freeloaderAt", eggs.freeloaderAt);
-		m.put("easterEggs", egg);
-		m.put("shared", shared(shared));
+		Map<String, Object> m = envelope("discordTypes", names(GroupEvent.Type.values(), s.discord),
+			"digestCategories", names(GroupEvent.Category.values(), s.digest), "digestHour", s.digestHour,
+			"quietStart", quietStart, "quietEnd", quietEnd, "offlineGraceMinutes", offlineGraceMinutes,
+			"onlineStatus", online == null ? OnlineStatus.POSTS.name() : online.name(),
+			"dropMin", s.dropMin, "storageMin", s.storageMin, "clueMin", s.clueMin,
+			"easterEggs", map("on", eggs.on, "legendAt", eggs.legendAt, "freeloaderAt", eggs.freeloaderAt),
+			"shared", shared(shared));
 		if (!howToPost.isEmpty())
 		{
 			m.put("howToPost", howToPost);
@@ -391,27 +368,14 @@ final class DiscordRunner
 		}
 	}
 
-	private static List<Object> names(Set<GroupEvent.Type> types)
+	private static <E extends Enum<E>> List<Object> names(E[] all, Set<E> kept)
 	{
 		List<Object> out = new ArrayList<>();
-		for (GroupEvent.Type t : GroupEvent.Type.values())
+		for (E e : all)
 		{
-			if (types.contains(t))
+			if (kept.contains(e))
 			{
-				out.add(t.name());
-			}
-		}
-		return out;
-	}
-
-	private static List<Object> categories(Set<GroupEvent.Category> categories)
-	{
-		List<Object> out = new ArrayList<>();
-		for (GroupEvent.Category c : GroupEvent.Category.values())
-		{
-			if (categories.contains(c))
-			{
-				out.add(c.name());
+				out.add(e.name());
 			}
 		}
 		return out;
@@ -424,31 +388,22 @@ final class DiscordRunner
 		{
 			return null;
 		}
-		Map<String, Object> out = new LinkedHashMap<>();
-		out.put("by", w.by);
 		Map<String, Object> channels = new LinkedHashMap<>();
 		for (Webhook hook : Webhook.values())
 		{
 			Webhooks.Setting s = w.settings.get(hook);
 			if (s != null)
 			{
-				Map<String, Object> c = new LinkedHashMap<>();
-				c.put("url", s.url);
-				c.put("poster", s.mode.name());
-				c.put("name", s.name);
-				channels.put(hook.name(), c);
+				channels.put(hook.name(), map("url", s.url, "poster", s.mode.name(), "name", s.name));
 			}
 		}
-		out.put("channels", channels);
-		return out;
+		return map("by", w.by, "channels", channels);
 	}
 
 	/** Take the next frame and hold it under {@code key}, for a later event's {@code screenshot}. */
 	static Map<String, Object> capture(String key)
 	{
-		Map<String, Object> m = envelope();
-		m.put("key", key);
-		return m;
+		return envelope("key", key);
 	}
 
 	/** The frame held under {@code key} is no longer wanted. */
@@ -463,10 +418,7 @@ final class DiscordRunner
 	 */
 	static Map<String, Object> legacy(String boards, String levelStreaks, String groupedPosts)
 	{
-		Map<String, Object> m = envelope();
-		m.put("statusBoard", boards);
-		m.put("levelStreaks", levelStreaks);
-		m.put("groupedPosts", groupedPosts);
-		return Collections.unmodifiableMap(m);
+		return Collections.unmodifiableMap(
+			envelope("statusBoard", boards, "levelStreaks", levelStreaks, "groupedPosts", groupedPosts));
 	}
 }
