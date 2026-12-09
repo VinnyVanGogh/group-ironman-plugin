@@ -50,17 +50,17 @@ public class GroupPageCompanionsUiTest
 		{
 			GimPanelFixture f = new GimPanelFixture();
 			GimPanelFixture.Scene s = scene(true, true);
-			s.shoppingLists = Arrays.asList(new GroupShopping.ListInfo("Dragon Slayer I", 2),
-				new GroupShopping.ListInfo("Herb run", 1));
+			s.shoppingLists = Arrays.asList(new ShoppingRun.ListInfo("Dragon Slayer I", 2),
+				new ShoppingRun.ListInfo("Herb run", 1));
 			f.show(s);
 			f.ui.assertShows("Dragon Slayer I (2 items)");
 			f.ui.assertShows("Herb run (1 item)");
 			f.ui.assertShows("Bring this");
 			f.ui.assertShows("Revenant Caves");
 			f.ui.assertShows("Group compare");
-			f.ui.assertHides(GroupShopping.INSTALL_HINT);
+			f.ui.assertHides(ShoppingRun.INSTALL_HINT);
 			f.ui.assertHides(PlayerCompare.INSTALL_HINT);
-			f.ui.click(f.ui.button("Open Group Shopping"));
+			f.ui.click(f.ui.button("Open Shopping Run"));
 			assertEquals("openShopping", f.actions.calls.get(f.actions.calls.size() - 1));
 			f.ui.click(f.ui.button("Open group compare"));
 			assertEquals("openCompare", f.actions.calls.get(f.actions.calls.size() - 1));
@@ -102,9 +102,9 @@ public class GroupPageCompanionsUiTest
 		{
 			GimPanelFixture f = new GimPanelFixture();
 			f.show(scene(false, false));
-			f.ui.assertShows(GroupShopping.INSTALL_HINT);
+			f.ui.assertShows(ShoppingRun.INSTALL_HINT);
 			f.ui.assertShows(PlayerCompare.INSTALL_HINT);
-			f.ui.assertHides("Open Group Shopping");
+			f.ui.assertHides("Open Shopping Run");
 			f.ui.assertHides("Open group compare");
 		});
 	}
@@ -117,10 +117,10 @@ public class GroupPageCompanionsUiTest
 		{
 			GimPanelFixture f = new GimPanelFixture();
 			GimPanelFixture.Scene s = scene(true, true);
-			List<GroupShopping.ListInfo> lists = new ArrayList<>();
+			List<ShoppingRun.ListInfo> lists = new ArrayList<>();
 			for (int i = 0; i < 7; i++)
 			{
-				lists.add(new GroupShopping.ListInfo("A very long shopping list name number " + i
+				lists.add(new ShoppingRun.ListInfo("A very long shopping list name number " + i
 					+ " that would run off the right edge", 3));
 			}
 			s.shoppingLists = lists;

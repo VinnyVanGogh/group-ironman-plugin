@@ -80,7 +80,7 @@ class GroupIronmanPanel extends PluginPanel
 		{
 		}
 
-		/** Shopping tab: ask Group Shopping to show its panel. */
+		/** Shopping tab: ask Shopping Run to show its panel. */
 		default void openShopping()
 		{
 		}
@@ -155,10 +155,10 @@ class GroupIronmanPanel extends PluginPanel
 		ProgressView progress = ProgressView.EMPTY;
 		/** Player Compare has answered: the Compare tab opens its group view, else it shows the install card. */
 		boolean compareInstalled;
-		/** Group Shopping has said started: the Shopping tab shows its open button, else the install hint. */
+		/** Shopping Run has said started: the Shopping tab shows its open button, else the install hint. */
 		boolean shoppingInstalled;
-		/** The lists Group Shopping has announced; the Group page lists them read-only. */
-		List<GroupShopping.ListInfo> shoppingLists = Collections.emptyList();
+		/** The lists Shopping Run has announced; the Group page lists them read-only. */
+		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
 		/** The Gear tab's view, or null before the plugin has started. */
 		GearTab.View gear;
 	}
@@ -184,7 +184,7 @@ class GroupIronmanPanel extends PluginPanel
 	private static final int LOG_TEXT_WIDTH = 140;
 	static final int TEXT_WRAP_WIDTH = 150;
 	private static final String ALL_MEMBERS = "All members";
-	/** Lists named on the Group page; the rest are "and N more" (Group Shopping's panel has them all). */
+	/** Lists named on the Group page; the rest are "and N more" (Shopping Run's panel has them all). */
 	private static final int MAX_LISTS = 4;
 	private final Map<String, JToggleButton> tabButtons = new java.util.HashMap<>();
 
@@ -596,14 +596,14 @@ class GroupIronmanPanel extends PluginPanel
 
 	private void drawShopping(JPanel tab, View v)
 	{
-		// Lists, presets, requests and "Path to" are drawn by the Group Shopping plugin; this is only a door to it.
+		// Lists, presets, requests and "Path to" are drawn by the Shopping Run plugin; this is only a door to it.
 		if (!v.shoppingInstalled)
 		{
-			empty(tab, "Shopping", hubHint(GroupShopping.INSTALL_HINT));
+			empty(tab, "Shopping", hubHint(ShoppingRun.INSTALL_HINT));
 			return;
 		}
 		tab.add(heading("Shopping"));
-		tab.add(text("Your shopping lists and your group's requests live in Group Shopping.", MUTED));
+		tab.add(text("Your shopping lists and your group's requests live in Shopping Run.", MUTED));
 		tab.add(shoppingButton());
 	}
 
@@ -655,7 +655,7 @@ class GroupIronmanPanel extends PluginPanel
 
 	private JButton shoppingButton()
 	{
-		return Ui.button("Open Group Shopping", "Show Group Shopping's panel", actions::openShopping);
+		return Ui.button("Open Shopping Run", "Show Shopping Run's panel", actions::openShopping);
 	}
 
 	/** Scrolls the sidebar viewport back to the top after Swing finishes laying out the new view. */
@@ -684,14 +684,14 @@ class GroupIronmanPanel extends PluginPanel
 	}
 
 	/** Group page, under the member cards: a read-only look at what the companions hold, each with an Open button.
-	 * Group Shopping and Player Compare own their data and logic; this only shows what they announced.
+	 * Shopping Run and Player Compare own their data and logic; this only shows what they announced.
 	 */
 	private void drawCompanions(JPanel tab, View v)
 	{
 		tab.add(heading("Shopping lists"));
 		if (!v.shoppingInstalled)
 		{
-			tab.add(text(hubHint(GroupShopping.INSTALL_HINT), MUTED));
+			tab.add(text(hubHint(ShoppingRun.INSTALL_HINT), MUTED));
 		}
 		else
 		{
@@ -699,7 +699,7 @@ class GroupIronmanPanel extends PluginPanel
 			{
 				tab.add(text("No active lists.", MUTED));
 			}
-			for (GroupShopping.ListInfo l : v.shoppingLists.subList(0, Math.min(MAX_LISTS, v.shoppingLists.size())))
+			for (ShoppingRun.ListInfo l : v.shoppingLists.subList(0, Math.min(MAX_LISTS, v.shoppingLists.size())))
 			{
 				tab.add(text(l.name + " (" + l.items + (l.items == 1 ? " item)" : " items)"), ACTIVITY));
 			}

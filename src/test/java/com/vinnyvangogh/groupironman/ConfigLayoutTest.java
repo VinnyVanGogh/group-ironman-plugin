@@ -66,7 +66,7 @@ public class ConfigLayoutTest
 		"discordCombineLevels", "discordPosterName", "discordNameMain", "discordNameDrops", "discordNameDeaths",
 		"discordNameStorage", "discordNameProgress", "discordNameGroup", "discordNameActivities", "discordOnline"));
 
-	/** Published keys whose settings moved to Group Shopping (docs/contracts/group-shopping-v1.md, "Config migration"). */
+	/** Published keys whose settings moved to Shopping Run (docs/contracts/shopping-run-v1.md, "Config migration"). */
 	static final Set<String> MOVED_TO_SHOPPING = new HashSet<>(Arrays.asList("overlayPathStop", "shoppingShopAlert"));
 
 	private static final List<String> SECTION_ORDER = Arrays.asList("Group", "Discord: what to post",
@@ -102,7 +102,7 @@ public class ConfigLayoutTest
 		}
 		for (String moved : MOVED_TO_SHOPPING)
 		{
-			assertFalse(moved + " is Group Shopping's now, not shown twice", keys.contains(moved));
+			assertFalse(moved + " is Shopping Run's now, not shown twice", keys.contains(moved));
 		}
 	}
 

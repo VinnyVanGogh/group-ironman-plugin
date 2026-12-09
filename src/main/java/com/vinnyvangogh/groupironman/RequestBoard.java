@@ -1,8 +1,8 @@
 package com.vinnyvangogh.groupironman;
 
 /**
- * The words of a Shopping request event: made, claimed or done. The requests themselves are Group Shopping's
- * ({@link GroupShopping}); it hands GIM this player's request events, and GIM shows and shares them like any other.
+ * The words of a Shopping request event: made, claimed or done. The requests themselves are Shopping Run's
+ * ({@link ShoppingRun}); it hands GIM this player's request events, and GIM shows and shares them like any other.
  */
 final class RequestBoard
 {

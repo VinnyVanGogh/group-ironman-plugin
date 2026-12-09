@@ -195,8 +195,8 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** The Compare tab's hand-off to Player Compare ({@link PlayerCompare}); the bus is read when a message goes. */
 	private final PlayerCompare compare = new PlayerCompare(this::post);
 
-	/** The Shopping tab's hand-off to Group Shopping ({@link GroupShopping}), on the same bus. */
-	private final GroupShopping shop = new GroupShopping(this::post);
+	/** The Shopping tab's hand-off to Shopping Run ({@link ShoppingRun}), on the same bus. */
+	private final ShoppingRun shop = new ShoppingRun(this::post);
 
 	private void post(Object m)
 	{
@@ -240,8 +240,8 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
 	/**
-	 * Lists the v1 bridge kept for Group Shopping: the cache file's {@code shop} entry as JSON text, read-only and
-	 * handed over once ({@link GroupShopping#LEGACY_RESTORE}), then dropped; null when there is none.
+	 * Lists the v1 bridge kept for Shopping Run: the cache file's {@code shop} entry as JSON text, read-only and
+	 * handed over once ({@link ShoppingRun#LEGACY_RESTORE}), then dropped; null when there is none.
 	 */
 	private volatile String shopCache;
 	/** Members' boss bests and quests/diaries; null when not running. */
@@ -254,9 +254,9 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** This player's quests, quest points and diaries, read with their quest progress; null until read. */
 	private volatile AchievementState ownAchievements;
 	private int ticksSinceQuests = QUEST_INTERVAL_TICKS;
-	/** Numbers the {@code ref} of each request GIM makes of Group Shopping. */
+	/** Numbers the {@code ref} of each request GIM makes of Shopping Run. */
 	private final java.util.concurrent.atomic.AtomicInteger gearRef = new java.util.concurrent.atomic.AtomicInteger();
-	/** Group Shopping asked for its one-time import and has not had its answer yet. */
+	/** Shopping Run asked for its one-time import and has not had its answer yet. */
 	private volatile boolean importDue;
 
 	private volatile LowStock lowStock = LowStock.parse("");
@@ -459,30 +459,30 @@ class GroupService implements GroupIronmanPanel.Actions
 		});
 		// Player Compare answers with ready (heard by onPluginMessage); until then Compare shows the install card.
 		compare.send(PlayerCompare.HELLO, PlayerCompare.hello(UpdateNotes.VERSION));
-		// The same for Group Shopping and the Shopping tab: it answers started (heard by onPluginMessage).
-		shop.send(GroupShopping.HELLO, GroupShopping.hello());
+		// The same for Shopping Run and the Shopping tab: it answers started (heard by onPluginMessage).
+		shop.send(ShoppingRun.HELLO, ShoppingRun.hello());
 	}
 
-	/** True once Group Shopping has said started: the Shopping tab can open it. */
+	/** True once Shopping Run has said started: the Shopping tab can open it. */
 	boolean shoppingInstalled()
 	{
 		return shop.installed();
 	}
 
-	/** The lists Group Shopping has announced, for the Group page's read-only summary. */
-	List<GroupShopping.ListInfo> shoppingLists()
+	/** The lists Shopping Run has announced, for the Group page's read-only summary. */
+	List<ShoppingRun.ListInfo> shoppingLists()
 	{
 		return shop.lists();
 	}
 
-	/** Shopping tab's button: ask Group Shopping to show its panel. Its lists are its own; GIM sends nothing else. */
+	/** Shopping tab's button: ask Shopping Run to show its panel. Its lists are its own; GIM sends nothing else. */
 	@Override
 	public void openShopping()
 	{
-		shop.send(GroupShopping.OPEN, GroupShopping.open());
+		shop.send(ShoppingRun.OPEN, ShoppingRun.open());
 	}
 
-	/** Group Shopping's messages: started and stopping, this player's request events, and the one-time v1 import. */
+	/** Shopping Run's messages: started and stopping, this player's request events, and the one-time v1 import. */
 	private void receiveShopping(PluginMessage message)
 	{
 		switch (shop.receive(message))
@@ -498,7 +498,7 @@ class GroupService implements GroupIronmanPanel.Actions
 				answerImport();
 				break;
 			case IMPORT_DONE:
-				// Group Shopping holds the lists now; GIM keeps none, so there is one source of truth.
+				// Shopping Run holds the lists now; GIM keeps none, so there is one source of truth.
 				importDue = false;
 				if (shopCache != null)
 				{
@@ -507,7 +507,7 @@ class GroupService implements GroupIronmanPanel.Actions
 				}
 				break;
 			case REQUEST_EVENT:
-				GroupEvent event = GroupShopping.event(message.getName(), message.getData(), self,
+				GroupEvent event = ShoppingRun.event(message.getName(), message.getData(), self,
 					now());
 				if (event != null)
 				{
@@ -519,13 +519,13 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/** Group Shopping asked for the import (or GIM did): the old lists go once, when the cache has been read. */
+	/** Shopping Run asked for the import (or GIM did): the old lists go once, when the cache has been read. */
 	private void answerImport()
 	{
 		if (importDue && cacheLoaded)
 		{
 			importDue = false;
-			shop.send(GroupShopping.LEGACY_RESTORE, GroupShopping.restore(shopCache));
+			shop.send(ShoppingRun.LEGACY_RESTORE, ShoppingRun.restore(shopCache));
 		}
 	}
 
@@ -547,7 +547,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
-		if (GroupShopping.NAMESPACE.equals(message.getNamespace()))
+		if (ShoppingRun.NAMESPACE.equals(message.getNamespace()))
 		{
 			receiveShopping(message);
 		}
@@ -2694,8 +2694,8 @@ class GroupService implements GroupIronmanPanel.Actions
 			cacheLoaded = true;
 			if (shopCache != null)
 			{
-				// Lists GIM still holds: ask Group Shopping to import them (it answers ready, then bye).
-				shop.send(GroupShopping.LEGACY_HELLO, GroupShopping.legacyHello(UpdateNotes.VERSION));
+				// Lists GIM still holds: ask Shopping Run to import them (it answers ready, then bye).
+				shop.send(ShoppingRun.LEGACY_HELLO, ShoppingRun.legacyHello(UpdateNotes.VERSION));
 			}
 			answerImport();
 		}
@@ -2780,7 +2780,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		});
 	}
 
-	/** Group Shopping's saved state as the cache file's {@code shop} object; null when none or unreadable. */
+	/** Shopping Run's saved state as the cache file's {@code shop} object; null when none or unreadable. */
 	private JsonObject shopCacheObject()
 	{
 		String text = shopCache;
@@ -2795,7 +2795,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 		catch (RuntimeException e)
 		{
-			log.debug("Group Shopping stored unreadable state", e);
+			log.debug("Shopping Run stored unreadable state", e);
 			return null;
 		}
 	}
@@ -2891,19 +2891,19 @@ class GroupService implements GroupIronmanPanel.Actions
 			}
 			if (!shop.installed() || self.isEmpty())
 			{
-				done.accept(GroupShopping.INSTALL_HINT + ", then log in.");
+				done.accept(ShoppingRun.INSTALL_HINT + ", then log in.");
 				return;
 			}
-			// Group Shopping makes the list or the request; it says so in its own panel.
+			// Shopping Run makes the list or the request; it says so in its own panel.
 			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
 			String ref = "gear-" + gearRef.incrementAndGet();
 			if (shopping)
 			{
-				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems(ref, GroupShopping.GEAR_LIST, one));
+				shop.send(ShoppingRun.ADD_ITEMS, ShoppingRun.addItems(ref, ShoppingRun.GEAR_LIST, one));
 			}
 			else
 			{
-				shop.send(GroupShopping.REQUEST, GroupShopping.request(ref, itemName, one));
+				shop.send(ShoppingRun.REQUEST, ShoppingRun.request(ref, itemName, one));
 			}
 			done.accept(shopping ? "Sent " + itemName + " to your shopping lists."
 				: "Asked the group for " + itemName + ".");
