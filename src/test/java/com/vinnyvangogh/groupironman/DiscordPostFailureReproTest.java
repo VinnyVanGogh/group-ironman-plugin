@@ -89,31 +89,38 @@ public class DiscordPostFailureReproTest
 		badMap.put(Webhook.DROPS, new Webhooks.Setting("https://bad.example/" + TOKEN, DiscordPosterName.WEBHOOK, ""));
 		Webhooks badHooks = new Webhooks(badMap);
 
-		// Hypothesis (a): Discord Runner not installed.
-		String noRunner = DiscordRunner.skipReason(false, false, validHooks, GroupEvent.Type.DROP);
+		// Hypothesis (a): Discord Runner not installed, while group shares webhooks or legacy discordEnabled was set.
+		String noRunner = DiscordRunner.skipReason(false, false, false, validHooks, GroupEvent.Type.DROP);
 		assertNotNull(noRunner);
 		assertTrue(noRunner, noRunner.contains("Discord Runner"));
 		assertFalse("must never leak token", noRunner.contains(TOKEN));
 		assertFalse("must never leak URL", noRunner.contains("https://"));
 
+		String legacyNoRunner = DiscordRunner.skipReason(false, false, true, Webhooks.NONE, GroupEvent.Type.DROP);
+		assertNotNull(legacyNoRunner);
+		assertTrue(legacyNoRunner, legacyNoRunner.contains("Discord Runner"));
+
+		// Discord Runner not installed and no webhooks or legacy Discord switch: quiet in chat.
+		assertNull(DiscordRunner.skipReason(false, false, false, Webhooks.NONE, GroupEvent.Type.DROP));
+
 		// Runner installed, webhooks present, but 'Post to Discord' switch is off.
-		String postingOff = DiscordRunner.skipReason(true, false, validHooks, GroupEvent.Type.DROP);
+		String postingOff = DiscordRunner.skipReason(true, false, false, validHooks, GroupEvent.Type.DROP);
 		assertNotNull(postingOff);
 		assertTrue(postingOff, postingOff.contains("Post to Discord"));
 		assertFalse(postingOff.contains(TOKEN));
 
 		// Runner installed, posting off, and no webhooks set: quiet (not configured for Discord).
-		assertNull(DiscordRunner.skipReason(true, false, Webhooks.NONE, GroupEvent.Type.DROP));
+		assertNull(DiscordRunner.skipReason(true, false, false, Webhooks.NONE, GroupEvent.Type.DROP));
 
 		// Runner posting on, but no valid category or main webhook (e.g. bad URL).
-		String noWebhook = DiscordRunner.skipReason(true, true, badHooks, GroupEvent.Type.DROP);
+		String noWebhook = DiscordRunner.skipReason(true, true, false, badHooks, GroupEvent.Type.DROP);
 		assertNotNull(noWebhook);
 		assertTrue(noWebhook, noWebhook.contains(Webhook.DROPS.label));
 		assertFalse("must never leak bad URL token", noWebhook.contains(TOKEN));
 		assertFalse("must never leak URL", noWebhook.contains("https://"));
 
 		// Valid setup: no skip reason.
-		assertNull(DiscordRunner.skipReason(true, true, validHooks, GroupEvent.Type.DROP));
+		assertNull(DiscordRunner.skipReason(true, true, false, validHooks, GroupEvent.Type.DROP));
 	}
 
 	@Test

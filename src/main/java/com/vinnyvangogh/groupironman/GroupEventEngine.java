@@ -1764,7 +1764,8 @@ class GroupEventEngine
 	 */
 	private void toDiscord(GroupEvent event)
 	{
-		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(), webhooks(), event.type);
+		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(),
+			Boolean.parseBoolean(getConfig("discordEnabled")), webhooks(), event.type);
 		if (skip != null)
 		{
 			log.debug("Discord post skipped ({}): {}", event.type, skip);
@@ -1778,6 +1779,10 @@ class GroupEventEngine
 		}
 		if (!runner.installed() || !runner.posting())
 		{
+			if (skip == null)
+			{
+				log.debug("Discord post skipped ({}): Discord Runner not installed or posting off", event.type);
+			}
 			return;
 		}
 		if (event.type == GroupEvent.Type.ONLINE && group.boardKeptByOthers(System.currentTimeMillis()))
