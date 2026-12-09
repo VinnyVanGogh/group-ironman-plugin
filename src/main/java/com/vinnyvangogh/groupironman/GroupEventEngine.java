@@ -1763,14 +1763,7 @@ class GroupEventEngine
 	{
 		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(),
 			"true".equals(getConfig("discordEnabled")), webhooks(), event.type);
-		if (skip != null)
-		{
-			log.debug("Discord post skipped ({}): {}", event.type, skip);
-			if (skipWarned.add(skip) && group != null && client != null && client.getGameState() == GameState.LOGGED_IN)
-			{
-				group.tell("Discord post skipped — " + skip + ".");
-			}
-		}
+		noteSkip(event.type, skip);
 		if (!runner.installed() || !runner.posting())
 		{
 			if (skip == null)
@@ -1785,6 +1778,19 @@ class GroupEventEngine
 			return;
 		}
 		runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, true, false, false));
+	}
+
+	private void noteSkip(Type type, String skip)
+	{
+		if (skip == null)
+		{
+			return;
+		}
+		log.debug("Discord post skipped ({}): {}", type, skip);
+		if (skipWarned.add(skip) && group != null && client != null && client.getGameState() == GameState.LOGGED_IN)
+		{
+			group.tell("Discord post skipped — " + skip + ".");
+		}
 	}
 
 	/** The Easter egg settings now: the group's when it has them. Also read by the overlays for the 67/69 tag. */

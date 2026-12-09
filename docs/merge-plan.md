@@ -8,7 +8,7 @@ Prepared 2026-12-09 against `origin/main` = `6182ce71d2e0fa19516c0031e62cdb8fa2a
 - **Token budget (`python3 tools/tokens.py`)**:
   - `origin/main` (`6182ce7`): **`199,921` bot tokens** (`174,600` raw chars/4).
   - Plugin Hub hard limit: **`200,000`**; project target: **`< 190,000`**.
-  - **Critical blocker**: `origin/main` sits only **79 tokens** under the 200k Plugin Hub cap. Merging `#162` (`-172`), `#160` (`-21`), and `RUNELITE-713` (`-103`) recovers `296` tokens (`199,625`), keeping `main` under the 200k cap — but that is still **not enough** for any of the four feature PRs (`#144`, `#127`, `#134`, `#132` add `+16,192` tokens combined). **A dedicated token-reduction / extraction PR shedding ~18k–25k tokens is required before submitting any feature PR to the Plugin Hub.**
+  - **Critical blocker**: `origin/main` sits only **79 tokens** under the 200k Plugin Hub cap. Merging `#162` (`-172`), `#160` (`-21`), and `RUNELITE-713` (`-80`) recovers `273` tokens (`199,648`), keeping `main` under the 200k cap — but that is still **not enough** for any of the four feature PRs (`#144`, `#127`, `#134`, `#132` add `+16,192` tokens combined). **A dedicated token-reduction / extraction PR shedding ~18k–25k tokens is required before submitting any feature PR to the Plugin Hub.**
 - **Test baseline in this sandbox**:
   - `./gradlew test` on `origin/main` completes `1,071` tests with **`77` pre-existing headless-sandbox UI failures** (`RuneLiteLAF`/`FontManager` font I/O, Mockito `ByteBuddyAgent` attach in `AbovePlayerBannerTest`/`BankFiltersUiTest`, and `SwingDriverTest` file writes) and `11` skipped; all `983` non-UI tests pass.
   - Every rebased branch below was checked out and verified with `./gradlew test` (zero non-baseline failures; all new unit tests pass) and `bash scripts/preflight.sh` (`Nothing failed`).
@@ -23,12 +23,12 @@ Prepared 2026-12-09 against `origin/main` = `6182ce71d2e0fa19516c0031e62cdb8fa2a
 | 0 | `main` | `origin/main` | `6182ce7` | Baseline | — | **199,921** | 3 pre-existing `preflight.sh` warns (`createMenuEntry`, floating `runelite-client`, non-empty version). |
 | 1 | **#162** | `staypoint/task-69c753a0` (`31b57616`) | RUNELITE-712 | **Ready** (Sourcery Approved) | **-172** | **199,749** | Sync-off banner says Shift + right-click; drops `onMenuOpened` (`createMenuEntry`), eliminating the only restricted-behaviour `WARN` in `preflight.sh`. 0 behind / 2 ahead. |
 | 2 | **#160** | `staypoint/task-54f7860f` (`00f6d28e`) | RUNELITE-685 | **Ready** (Sourcery Approved) | **-21** | **199,728** | Renames `GroupShopping` → `ShoppingRun` (`shopping-run` namespace). Clean merge (3 behind / 2 ahead). **Must merge before `#144`.** |
-| 3 | **RUNELITE-713** | `staypoint/task-c3210dfc` | RUNELITE-713 | **This PR** (needs Board in-game test) | **-103** | **199,625** | Part 1 Discord webhook URL/clean/fallback + governance reload + visible skip reasons + this merge plan (plus local R05 token-budget cleanup in `DiscordRunner`/`GroupEventEngine`). Clean on `preflight.sh` & tests (5/5 new repro tests pass); stays under 200k Hub cap! |
-| — | *(gate)* | *(new trim PR)* | *TBD* | **BLOCKER before feature PRs** | **~-25,000** | *~174,625* | Required so all four feature PRs below stay under the 190k target (and 200k hard Hub cap). |
-| 4 | **#144** | `staypoint/task-468b3fd7` (`1d23d831`) | RUNELITE-516 | **Blocked** (token cap + rename after `#160`) | **+8,094** | **207,719** | Editable "Bring this" per-boss lists & shopping list. Hub rules clean. Currently mergeable on `main` (3 behind / 7 ahead), but references `GroupShopping` / `docs/contracts/group-shopping-v2.md` — must rebase & rename to `ShoppingRun` (`shopping-run`) after `#160`. |
-| 5 | **#127** | `staypoint/task-ebaa9acd` (`171c5ed1` local) | — | **Rebased; blocked on token cap & lease push** | **+2,608** | **210,327** | Looting bag contents & Wilderness risk value (skulled/unskulled). Uses `long` for prices (R19 clean). Rebased cleanly onto `origin/main`; `1084` tests (`77` baseline failed, all `13` new `RiskValueTest` + `PluginIdentityTest` pass); `preflight.sh` clean. |
-| 6 | **#134** | `staypoint/task-23dbffa6` (`b53a8328` local) | RUNELITE-215 | **Rebased; blocked on token cap & lease push** | **+3,602** | **213,929** | Group vitals HUD beside character (HP, prayer, spec, run). Hub rules clean. Rebased cleanly onto `origin/main`; `1082` tests (`77` baseline failed, all `11` new `VitalsHudTest` + `PluginIdentityTest` pass); `preflight.sh` clean. |
-| 7 | **#132** | `staypoint/task-5b99e469` (`c65b0355` local) | — | **Rebased; blocked on token cap & lease push** | **+1,888** | **215,817** | Share need and shop alerts (`STOCK_SHORT`, `REQUEST`). Hub rules clean. Rebased cleanly onto `origin/main`; `1079` tests (`77` baseline failed, all new `SharedAlertsTest` + `PluginIdentityTest` pass); `preflight.sh` clean. Note: `ShoppingBoard` / `shopAlert` moved to Shopping Run in `54968e3`. |
+| 3 | **RUNELITE-713** | `staypoint/task-c3210dfc` | RUNELITE-713 | **This PR** (needs Board in-game test) | **-80** | **199,648** | Part 1 Discord webhook URL/clean/fallback + governance reload + visible skip reasons + this merge plan (plus local R05 token-budget cleanup in `DiscordRunner`/`GroupEventEngine`). Clean on `preflight.sh` & tests (5/5 new repro tests pass); stays under 200k Hub cap! |
+| — | *(gate)* | *(new trim PR)* | *TBD* | **BLOCKER before feature PRs** | **~-25,000** | *~174,648* | Required so all four feature PRs below stay under the 190k target (and 200k hard Hub cap). |
+| 4 | **#144** | `staypoint/task-468b3fd7` (`1d23d831`) | RUNELITE-516 | **Blocked** (token cap + rename after `#160`) | **+8,094** | **207,742** | Editable "Bring this" per-boss lists & shopping list. Hub rules clean. Currently mergeable on `main` (3 behind / 7 ahead), but references `GroupShopping` / `docs/contracts/group-shopping-v2.md` — must rebase & rename to `ShoppingRun` (`shopping-run`) after `#160`. |
+| 5 | **#127** | `staypoint/task-ebaa9acd` (`171c5ed1` local) | — | **Rebased; blocked on token cap & lease push** | **+2,608** | **210,350** | Looting bag contents & Wilderness risk value (skulled/unskulled). Uses `long` for prices (R19 clean). Rebased cleanly onto `origin/main`; `1084` tests (`77` baseline failed, all `13` new `RiskValueTest` + `PluginIdentityTest` pass); `preflight.sh` clean. |
+| 6 | **#134** | `staypoint/task-23dbffa6` (`b53a8328` local) | RUNELITE-215 | **Rebased; blocked on token cap & lease push** | **+3,602** | **213,952** | Group vitals HUD beside character (HP, prayer, spec, run). Hub rules clean. Rebased cleanly onto `origin/main`; `1082` tests (`77` baseline failed, all `11` new `VitalsHudTest` + `PluginIdentityTest` pass); `preflight.sh` clean. |
+| 7 | **#132** | `staypoint/task-5b99e469` (`c65b0355` local) | — | **Rebased; blocked on token cap & lease push** | **+1,888** | **215,840** | Share need and shop alerts (`STOCK_SHORT`, `REQUEST`). Hub rules clean. Rebased cleanly onto `origin/main`; `1079` tests (`77` baseline failed, all new `SharedAlertsTest` + `PluginIdentityTest` pass); `preflight.sh` clean. Note: `ShoppingBoard` / `shopAlert` moved to Shopping Run in `54968e3`. |
 | ✗ | **#133** | `staypoint/task-87890032` (`89fe0b4b`) | RUNELITE-194 | **CLOSE — superseded by Shopping Run split** | *(+4,161)* | *(excluded)* | Clipboard list import (`ListImport`, `ShoppingTab`, `ShoppingList`, `ShoppingSync`, `RequestBook`). Every target class was deleted from GIM Utilities in `54968e3` and moved to Shopping Run. Do not merge or rebase here; port directly to the Shopping Run repo. |
 
 ---
@@ -83,7 +83,7 @@ All three conflicting branches were rebased onto `origin/main` (`6182ce7`) in is
 
 > `daemon refused the write (403): a write's Board request must name this run's preview of the same call` (`git_push_lease` accepts no preview/dry-run parameter).
 
-All three verified commit objects exist in this repo's local object store (and in `.worktrees/pr-127`, `.worktrees/pr-134`, `.worktrees/pr-132`). Once ready to update those PR branches, run:
+All three verified commit objects exist in this repo's local object store (`.worktrees/` has been cleaned up via Board gate `834c835676fff858ff02f314`). Once ready to update those PR branches, run:
 
 ```bash
 git push --force-with-lease=staypoint/task-ebaa9acd:b13b43b26a1cb71c6e0e4890da9a24d3f77af4f2 \
@@ -95,8 +95,6 @@ git push --force-with-lease=staypoint/task-23dbffa6:6edbe0213bda603cad7507d0dbb3
 git push --force-with-lease=staypoint/task-5b99e469:3dc4b3d16ae2c08b28851f03a74d976cca519b9d \
   origin c65b0355db8e23ed9270bfa6d0edbfbd63475013:refs/heads/staypoint/task-5b99e469
 ```
-
-*(Note: `rm -rf .worktrees` was deferred to Board gate `834c835676fff858ff02f314`; clean `.worktrees/` after pushing if desired.)*
 
 ---
 
