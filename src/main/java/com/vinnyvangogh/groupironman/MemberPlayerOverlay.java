@@ -5,6 +5,8 @@ import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 import net.runelite.api.Client;
@@ -31,16 +33,14 @@ final class MemberPlayerOverlay extends Overlay
 		MINIMAP
 	}
 
-	private final Client client;
 	private final GroupIronmanConfig config;
-	private final Supplier<Map<String, Color>> colours;
+	private final Supplier<Map<Player, Color>> visible;
 	private final Layer layer;
 
-	MemberPlayerOverlay(Client client, GroupIronmanConfig config, Supplier<Map<String, Color>> colours, Layer layer)
+	MemberPlayerOverlay(GroupIronmanConfig config, Supplier<Map<Player, Color>> visible, Layer layer)
 	{
-		this.client = client;
 		this.config = config;
-		this.colours = colours;
+		this.visible = visible;
 		this.layer = layer;
 		setPosition(OverlayPosition.DYNAMIC);
 		setLayer(layer == Layer.SCENE ? OverlayLayer.ABOVE_SCENE : OverlayLayer.ABOVE_WIDGETS);
@@ -55,35 +55,61 @@ final class MemberPlayerOverlay extends Overlay
 	/** The colour to mark {@code name} in, or null when they are not on the roster (or are you). */
 	static Color colourFor(Map<String, Color> roster, String name, String self)
 	{
+		return colourForKey(roster, name, GroupMembers.key(self));
+	}
+
+	private static Color colourForKey(Map<String, Color> roster, String name, String selfKey)
+	{
 		String key = GroupMembers.key(name);
-		if (key.isEmpty() || key.equals(GroupMembers.key(self)))
+		return key.isEmpty() || key.equals(selfKey) ? null : roster.get(key);
+	}
+
+	/** Client thread, once per tick: group members currently in the scene, or empty when hidden or suppressed. */
+	static Map<Player, Color> snapshot(Client client, GroupIronmanConfig config, Map<String, Color> roster)
+	{
+		if (!(config.memberNames() || config.memberOutline() || config.memberMinimapDots())
+			|| roster.isEmpty() || client.getTopLevelWorldView() == null
+			|| suppressed(client.getWorldType(), client.getVarbitValue(VarbitID.INSIDE_WILDERNESS) != 0))
 		{
-			return null;
+			return Collections.emptyMap();
 		}
-		return roster.get(key);
+		Player me = client.getLocalPlayer();
+		String self = me == null ? "" : GroupMembers.key(me.getName());
+		Map<Player, Color> out = null;
+		for (Player p : client.getTopLevelWorldView().players())
+		{
+			Color c = p == null || p == me ? null : colourForKey(roster, p.getName(), self);
+			if (c != null)
+			{
+				if (out == null)
+				{
+					out = new IdentityHashMap<>(4);
+				}
+				out.put(p, c);
+			}
+		}
+		return out == null ? Collections.emptyMap() : out;
 	}
 
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
-		boolean names = layer == Layer.SCENE && config.memberNames();
-		boolean outline = layer == Layer.SCENE && config.memberOutline();
-		boolean dots = layer == Layer.MINIMAP && config.memberMinimapDots();
-		Map<String, Color> roster = colours.get();
-		if (!(names || outline || dots) || roster.isEmpty() || client.getTopLevelWorldView() == null
-			|| suppressed(client.getWorldType(), client.getVarbitValue(VarbitID.INSIDE_WILDERNESS) != 0))
+		Map<Player, Color> found = visible.get();
+		if (found.isEmpty())
 		{
 			return null;
 		}
-		Player me = client.getLocalPlayer();
-		String self = me == null ? "" : me.getName();
-		for (Player p : client.getTopLevelWorldView().players())
+		boolean names = layer == Layer.SCENE && config.memberNames();
+		boolean outline = layer == Layer.SCENE && config.memberOutline();
+		boolean dots = layer == Layer.MINIMAP && config.memberMinimapDots();
+		if (!(names || outline || dots))
 		{
-			Color c = p == null || p == me ? null : colourFor(roster, p.getName(), self);
-			if (c == null)
-			{
-				continue;
-			}
+			return null;
+		}
+		for (Map.Entry<Player, Color> e : found.entrySet())
+		{
+			Player p = e.getKey();
+			Color c = e.getValue();
 			if (dots)
 			{
 				Point at = p.getMinimapLocation();
@@ -102,7 +128,11 @@ final class MemberPlayerOverlay extends Overlay
 			}
 			if (names)
 			{
-				OverlayUtil.renderActorOverlay(graphics, p, p.getName(), c);
+				String name = p.getName();
+				if (name != null)
+				{
+					OverlayUtil.renderActorOverlay(graphics, p, name, c);
+				}
 			}
 		}
 		return null;
