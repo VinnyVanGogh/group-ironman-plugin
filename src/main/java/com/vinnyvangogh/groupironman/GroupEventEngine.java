@@ -1789,7 +1789,7 @@ class GroupEventEngine
 		log.debug("Discord post skipped ({}): {}", type, skip);
 		if (group != null && client != null && client.getGameState() == GameState.LOGGED_IN && skipWarned.add(skip))
 		{
-			group.tell("Discord post skipped — " + skip + ".");
+			group.tell("Discord post skipped: " + skip + ".");
 		}
 	}
 
