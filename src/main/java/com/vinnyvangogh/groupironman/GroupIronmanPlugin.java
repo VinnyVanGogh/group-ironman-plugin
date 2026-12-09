@@ -90,7 +90,7 @@ public class GroupIronmanPlugin extends Plugin
 	@Inject
 	private OverlayManager overlayManager;
 
-	private SyncReminder syncReminder;
+	SyncReminder syncReminder;
 	/** The sync-off chat line goes out once per login, the banner stays until synced. */
 	private boolean syncRemindedThisLogin;
 
@@ -108,7 +108,7 @@ public class GroupIronmanPlugin extends Plugin
 	private GroupIronmanConfig config;
 
 	@Inject
-	private GroupService group;
+	GroupService group;
 
 	@Inject
 	private GroupEventEngine events;
@@ -367,8 +367,13 @@ public class GroupIronmanPlugin extends Plugin
 		if (syncReminder != null && click.getOverlay() == syncReminder
 			&& SyncReminder.JOIN.equals(click.getEntry().getOption()))
 		{
-			clientThread.invokeLater(group::joinGroup);
+			runOnClientThread(group::joinGroup);
 		}
+	}
+
+	void runOnClientThread(Runnable task)
+	{
+		clientThread.invokeLater(task);
 	}
 
 	/**
