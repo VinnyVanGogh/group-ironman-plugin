@@ -56,12 +56,71 @@ public class QuickSettingsTest
 	}
 
 	@Test
+	public void startsCollapsedAndOpensOnClick()
+	{
+		lookLikeRuneLite();
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+			javax.swing.AbstractButton fold = f.ui.button(QuickSettings.TITLE);
+			assertTrue("closed card shows a drawn arrow", fold.getIcon() instanceof GroupIronmanPanel.Arrow);
+			assertFalse(((GroupIronmanPanel.Arrow) fold.getIcon()).open);
+			assertEquals("no glyph characters in the text", QuickSettings.TITLE, fold.getText());
+			f.ui.assertHides("Group box");
+			f.ui.assertHides(QuickSettings.ALL);
+
+			f.ui.click(fold);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+			assertTrue(((GroupIronmanPanel.Arrow) f.ui.button(QuickSettings.TITLE).getIcon()).open);
+			f.ui.assertShows("Group box");
+			f.ui.assertShows(QuickSettings.ALL);
+		});
+	}
+
+	@Test
+	public void collapsesAgainAfterLeavingAndReturningToGroupTab()
+	{
+		lookLikeRuneLite();
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+			f.ui.click(QuickSettings.TITLE);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+			f.ui.assertShows("Group box");
+
+			f.tab("Banks").tab("Group");
+			f.ui.assertHides("Group box");
+			assertFalse(((GroupIronmanPanel.Arrow) f.ui.button(QuickSettings.TITLE).getIcon()).open);
+		});
+	}
+
+	@Test
+	public void collapsesAgainWhenPanelIsShownAgain()
+	{
+		lookLikeRuneLite();
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+			f.ui.click(QuickSettings.TITLE);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+			f.ui.assertShows("Group box");
+
+			f.panel.onActivate();
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+			f.ui.assertHides("Group box");
+			assertFalse(((GroupIronmanPanel.Arrow) f.ui.button(QuickSettings.TITLE).getIcon()).open);
+		});
+	}
+
+	@Test
 	public void clickingASwitchWritesItsKey()
 	{
 		lookLikeRuneLite();
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+			f.ui.click(QuickSettings.TITLE);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			f.ui.click(f.ui.button("Group box"));
 			assertEquals("setQuick:overlayGroupBox=true", f.actions.calls.get(0));
 			f.ui.click(f.ui.button("Group box"));
@@ -78,6 +137,8 @@ public class QuickSettingsTest
 			GimPanelFixture f = new GimPanelFixture();
 			GimPanelFixture.Scene scene = GimPanelFixture.groupScene();
 			f.show(scene);
+			f.ui.click(QuickSettings.TITLE);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			assertFalse(((JCheckBox) f.ui.button("Group box")).isSelected());
 			// RuneLite's settings list changed the key: the plugin redraws with the new value.
 			f.actions.setQuick("overlayGroupBox", true);
@@ -93,6 +154,8 @@ public class QuickSettingsTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+			f.ui.click(QuickSettings.TITLE);
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			f.ui.click(QuickSettings.ALL);
 			assertEquals("openSettings", f.actions.calls.get(0));
 			javax.swing.AbstractButton fold = f.ui.button(QuickSettings.TITLE);

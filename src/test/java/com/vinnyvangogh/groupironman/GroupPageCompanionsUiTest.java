@@ -2,15 +2,19 @@ package com.vinnyvangogh.groupironman;
 
 import com.vinnyvangogh.testkit.ui.RuneLiteLook;
 import com.vinnyvangogh.testkit.ui.SwingDriver;
+import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import net.runelite.client.game.SpriteManager;
 import org.junit.Assume;
 import org.junit.Before;
 import org.junit.Test;
 import org.mockito.Mockito;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
 /** The Group page shows what the companions hold (shopping lists, Bring this, group compare), each with an Open. */
@@ -125,5 +129,86 @@ public class GroupPageCompanionsUiTest
 			assertTrue("wider than the panel: " + f.ui.preferred().width,
 				f.ui.preferred().width <= GimPanelFixture.PANEL_WIDTH);
 		});
+	}
+
+	private static JScrollPane scrollDown(GimPanelFixture f)
+	{
+		JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, f.panel);
+		assertNotNull("panel should live inside PluginPanel's scroll pane", sp);
+		new SwingDriver(sp).layout(GimPanelFixture.PANEL_WIDTH, 250);
+		sp.getViewport().setViewPosition(new Point(0, 300));
+		assertTrue("panel should start scrolled down", sp.getViewport().getViewPosition().y > 0);
+		return sp;
+	}
+
+	@Test
+	public void openGearTabFromBottomOfGroupScrollsToTop()
+	{
+		SwingDriver.onEdt(RuneLiteLook::install);
+		GimPanelFixture[] ref = new GimPanelFixture[1];
+		JScrollPane[] sp = new JScrollPane[1];
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
+			ref[0] = f;
+			sp[0] = scrollDown(f);
+			f.ui.click(f.ui.button("Open Gear tab"));
+			new SwingDriver(sp[0]).layout(GimPanelFixture.PANEL_WIDTH, 250);
+		});
+		// Drain SwingUtilities.invokeLater queued after layout.
+		SwingDriver.onEdt(() ->
+		{
+			ref[0].ui.assertShows("Picks itself when you enter a boss");
+			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+		});
+	}
+
+	@Test
+	public void openGroupCompareFromBottomOfGroupScrollsToTop()
+	{
+		SwingDriver.onEdt(RuneLiteLook::install);
+		GimPanelFixture[] ref = new GimPanelFixture[1];
+		JScrollPane[] sp = new JScrollPane[1];
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
+			ref[0] = f;
+			sp[0] = scrollDown(f);
+			f.ui.click(f.ui.button("Open group compare"));
+		});
+		SwingDriver.onEdt(() ->
+		{
+			assertEquals("openCompare", ref[0].actions.calls.get(ref[0].actions.calls.size() - 1));
+			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+		});
+	}
+
+	@Test
+	public void switchingToCompareAndGearTabsScrollsToTop()
+	{
+		SwingDriver.onEdt(RuneLiteLook::install);
+		GimPanelFixture[] ref = new GimPanelFixture[1];
+		JScrollPane[] sp = new JScrollPane[1];
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
+			ref[0] = f;
+			sp[0] = scrollDown(f);
+			f.tab("Compare");
+		});
+		SwingDriver.onEdt(() ->
+		{
+			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+			scrollDown(ref[0]);
+			ref[0].ui.click(ref[0].ui.button("Open group compare"));
+		});
+		SwingDriver.onEdt(() ->
+		{
+			assertEquals("openCompare", ref[0].actions.calls.get(ref[0].actions.calls.size() - 1));
+			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+			scrollDown(ref[0]);
+			ref[0].tab("Gear");
+		});
+		SwingDriver.onEdt(() -> assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition()));
 	}
 }

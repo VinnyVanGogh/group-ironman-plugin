@@ -39,10 +39,15 @@ public class PanelGlyphCoverageTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
-			// The Quick Settings card starts open, so its button and switches are scanned with the Group tab.
 			for (String tab : TABS)
 			{
 				f.tab(tab);
+				if ("Group".equals(tab))
+				{
+					// Quick settings starts collapsed; open it so its switches are scanned too.
+					f.ui.click(QuickSettings.TITLE);
+					f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+				}
 				scan(f, tab, bad);
 			}
 		});
