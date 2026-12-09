@@ -628,10 +628,13 @@ class GroupIronmanPanel extends PluginPanel
 			JToggleButton b = Ui.toggle(name, name.equals(current), 2);
 			b.addActionListener(e ->
 			{
-				quickOpen = false;
-				current = name;
-				cards.show(views, name);
-				redraw();
+				if (!name.equals(current))
+				{
+					quickOpen = false;
+					current = name;
+					cards.show(views, name);
+					redraw();
+				}
 				scrollTop();
 			});
 			group.add(b);
@@ -661,7 +664,7 @@ class GroupIronmanPanel extends PluginPanel
 		JScrollPane sp = getScrollPane();
 		if (sp != null && sp.getViewport() != null)
 		{
-			SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new Point(0, 0)));
+			SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new Point()));
 		}
 	}
 
@@ -1110,14 +1113,14 @@ class GroupIronmanPanel extends PluginPanel
 		for (int i = 0; i < c.effects.size(); i++)
 		{
 			String chip = c.effects.get(i);
-			JLabel label = Ui.label(chip, FontManager.getRunescapeSmallFont(),
+			JLabel label = small(chip,
 				chip.startsWith("Venom") ? VENOM : chip.startsWith("Disease") ? DISEASE : POISON);
 			label.setToolTipText(i < c.effectNotes.size() ? c.effectNotes.get(i) : chip);
 			body.add(label);
 		}
 		if (!c.pet.isEmpty())
 		{
-			JLabel pet = Ui.label("Pet: " + c.pet, FontManager.getRunescapeSmallFont(), MUTED);
+			JLabel pet = small("Pet: " + c.pet, MUTED);
 			pet.setToolTipText(c.name + " has " + c.pet + " out");
 			body.add(pet);
 		}
@@ -1144,7 +1147,7 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel p = new Column();
 		p.setOpaque(false);
-		p.add(Ui.label(caption, FontManager.getRunescapeSmallFont(), MUTED));
+		p.add(small(caption, MUTED));
 		p.add(content);
 		return p;
 	}
@@ -1295,7 +1298,7 @@ class GroupIronmanPanel extends PluginPanel
 		grid.setOpaque(false);
 		for (PanelModel.SkillCell s : skills)
 		{
-			JLabel cell = Ui.label(s.text(), FontManager.getRunescapeSmallFont(), !live ? MUTED
+			JLabel cell = small(s.text(), !live ? MUTED
 				: s.boosted > s.real ? ColorScheme.PROGRESS_COMPLETE_COLOR
 				: s.boosted < s.real ? ColorScheme.PROGRESS_ERROR_COLOR : Color.WHITE);
 			cell.setToolTipText(s.tooltip());
@@ -1877,11 +1880,16 @@ class GroupIronmanPanel extends PluginPanel
 		return label;
 	}
 
+	private static JLabel small(String text, Color color)
+	{
+		return Ui.label(text, FontManager.getRunescapeSmallFont(), color);
+	}
+
 	static JLabel text(String text, Color color)
 	{
 		// The html wrapper makes long lines wrap at the panel width. Text from
 		// peers is escaped first: a display name or item name is data, not markup.
-		JLabel label = Ui.label(html(text), FontManager.getRunescapeSmallFont(), color);
+		JLabel label = small(html(text), color);
 		label.setBorder(new EmptyBorder(1, 0, 1, 0));
 		return label;
 	}

@@ -141,74 +141,75 @@ public class GroupPageCompanionsUiTest
 		return sp;
 	}
 
-	@Test
-	public void openGearTabFromBottomOfGroupScrollsToTop()
+	private static final class ScrolledPanel
+	{
+		final GimPanelFixture fixture;
+		final JScrollPane scrollPane;
+
+		ScrolledPanel(GimPanelFixture fixture, JScrollPane scrollPane)
+		{
+			this.fixture = fixture;
+			this.scrollPane = scrollPane;
+		}
+	}
+
+	private static ScrolledPanel openScrolledGroup(java.util.function.Consumer<ScrolledPanel> action)
 	{
 		SwingDriver.onEdt(RuneLiteLook::install);
-		GimPanelFixture[] ref = new GimPanelFixture[1];
-		JScrollPane[] sp = new JScrollPane[1];
+		ScrolledPanel[] ref = new ScrolledPanel[1];
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
-			ref[0] = f;
-			sp[0] = scrollDown(f);
-			f.ui.click(f.ui.button("Open Gear tab"));
-			new SwingDriver(sp[0]).layout(GimPanelFixture.PANEL_WIDTH, 250);
+			ref[0] = new ScrolledPanel(f, scrollDown(f));
+			action.accept(ref[0]);
+		});
+		return ref[0];
+	}
+
+	@Test
+	public void openGearTabFromBottomOfGroupScrollsToTop()
+	{
+		ScrolledPanel p = openScrolledGroup(s ->
+		{
+			s.fixture.ui.click(s.fixture.ui.button("Open Gear tab"));
+			new SwingDriver(s.scrollPane).layout(GimPanelFixture.PANEL_WIDTH, 250);
 		});
 		// Drain SwingUtilities.invokeLater queued after layout.
 		SwingDriver.onEdt(() ->
 		{
-			ref[0].ui.assertShows("Picks itself when you enter a boss");
-			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+			p.fixture.ui.assertShows("Picks itself when you enter a boss");
+			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
 		});
 	}
 
 	@Test
 	public void openGroupCompareFromBottomOfGroupScrollsToTop()
 	{
-		SwingDriver.onEdt(RuneLiteLook::install);
-		GimPanelFixture[] ref = new GimPanelFixture[1];
-		JScrollPane[] sp = new JScrollPane[1];
+		ScrolledPanel p = openScrolledGroup(s -> s.fixture.ui.click(s.fixture.ui.button("Open group compare")));
 		SwingDriver.onEdt(() ->
 		{
-			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
-			ref[0] = f;
-			sp[0] = scrollDown(f);
-			f.ui.click(f.ui.button("Open group compare"));
-		});
-		SwingDriver.onEdt(() ->
-		{
-			assertEquals("openCompare", ref[0].actions.calls.get(ref[0].actions.calls.size() - 1));
-			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
+			assertEquals("openCompare", p.fixture.actions.calls.get(p.fixture.actions.calls.size() - 1));
+			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
 		});
 	}
 
 	@Test
 	public void switchingToCompareAndGearTabsScrollsToTop()
 	{
-		SwingDriver.onEdt(RuneLiteLook::install);
-		GimPanelFixture[] ref = new GimPanelFixture[1];
-		JScrollPane[] sp = new JScrollPane[1];
+		ScrolledPanel p = openScrolledGroup(s -> s.fixture.tab("Compare"));
 		SwingDriver.onEdt(() ->
 		{
-			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
-			ref[0] = f;
-			sp[0] = scrollDown(f);
-			f.tab("Compare");
+			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
+			scrollDown(p.fixture);
+			p.fixture.ui.click(p.fixture.ui.button("Open group compare"));
 		});
 		SwingDriver.onEdt(() ->
 		{
-			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
-			scrollDown(ref[0]);
-			ref[0].ui.click(ref[0].ui.button("Open group compare"));
+			assertEquals("openCompare", p.fixture.actions.calls.get(p.fixture.actions.calls.size() - 1));
+			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
+			scrollDown(p.fixture);
+			p.fixture.tab("Gear");
 		});
-		SwingDriver.onEdt(() ->
-		{
-			assertEquals("openCompare", ref[0].actions.calls.get(ref[0].actions.calls.size() - 1));
-			assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition());
-			scrollDown(ref[0]);
-			ref[0].tab("Gear");
-		});
-		SwingDriver.onEdt(() -> assertEquals(new Point(0, 0), sp[0].getViewport().getViewPosition()));
+		SwingDriver.onEdt(() -> assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition()));
 	}
 }

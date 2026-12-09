@@ -77,20 +77,38 @@ public class QuickSettingsTest
 		});
 	}
 
+	private static GimPanelFixture openQuickSettings()
+	{
+		GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
+		f.ui.click(QuickSettings.TITLE);
+		f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+		f.ui.assertShows("Group box");
+		return f;
+	}
+
 	@Test
 	public void collapsesAgainAfterLeavingAndReturningToGroupTab()
 	{
 		lookLikeRuneLite();
 		SwingDriver.onEdt(() ->
 		{
-			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
-			f.ui.click(QuickSettings.TITLE);
-			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
-			f.ui.assertShows("Group box");
-
+			GimPanelFixture f = openQuickSettings();
 			f.tab("Banks").tab("Group");
 			f.ui.assertHides("Group box");
 			assertFalse(((GroupIronmanPanel.Arrow) f.ui.button(QuickSettings.TITLE).getIcon()).open);
+		});
+	}
+
+	@Test
+	public void staysOpenWhenClickingAlreadySelectedGroupTab()
+	{
+		lookLikeRuneLite();
+		SwingDriver.onEdt(() ->
+		{
+			GimPanelFixture f = openQuickSettings();
+			f.tab("Group");
+			f.ui.assertShows("Group box");
+			assertTrue(((GroupIronmanPanel.Arrow) f.ui.button(QuickSettings.TITLE).getIcon()).open);
 		});
 	}
 
@@ -100,11 +118,7 @@ public class QuickSettingsTest
 		lookLikeRuneLite();
 		SwingDriver.onEdt(() ->
 		{
-			GimPanelFixture f = new GimPanelFixture().show(GimPanelFixture.groupScene());
-			f.ui.click(QuickSettings.TITLE);
-			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
-			f.ui.assertShows("Group box");
-
+			GimPanelFixture f = openQuickSettings();
 			f.panel.onActivate();
 			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			f.ui.assertHides("Group box");
