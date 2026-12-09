@@ -1,8 +1,11 @@
 package com.vinnyvangogh.groupironman;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.TreeMap;
 
 /**
  * The short form of an event for the on-screen Group box: an icon, the member, a few words and a short time,
@@ -201,9 +204,9 @@ final class BoxText
 	 * become one event: the newest level, from the level before the oldest, at the newest time. Anything else,
 	 * including a level-up with another event between, is kept as it is.
 	 */
-	static java.util.List<GroupEvent> stack(java.util.List<GroupEvent> newestFirst)
+	static List<GroupEvent> stack(List<GroupEvent> newestFirst)
 	{
-		java.util.List<GroupEvent> out = new java.util.ArrayList<>();
+		List<GroupEvent> out = new ArrayList<>();
 		for (GroupEvent e : newestFirst)
 		{
 			GroupEvent last = out.isEmpty() ? null : out.get(out.size() - 1);
@@ -228,10 +231,10 @@ final class BoxText
 	static final long VISIT_WINDOW_MS = 5_000;
 
 	/** The newest {@code max} events: the box has room for few, and a merged visit counts once. */
-	static java.util.List<GroupEvent> newest(java.util.List<GroupEvent> newestFirst, int max)
+	static List<GroupEvent> newest(List<GroupEvent> newestFirst, int max)
 	{
-		java.util.List<GroupEvent> all = stack(newestFirst);
-		return all.size() <= max ? all : new java.util.ArrayList<>(all.subList(0, Math.max(0, max)));
+		List<GroupEvent> all = stack(newestFirst);
+		return all.size() <= max ? all : new ArrayList<>(all.subList(0, Math.max(0, max)));
 	}
 
 	/**
@@ -255,7 +258,7 @@ final class BoxText
 		}
 	}
 
-	private static void mergeVisit(java.util.List<GroupEvent> out, GroupEvent v)
+	private static void mergeVisit(List<GroupEvent> out, GroupEvent v)
 	{
 		for (int i = 0; i < out.size(); i++)
 		{
@@ -273,10 +276,10 @@ final class BoxText
 		out.add(v);
 	}
 
-	private static java.util.Map<Integer, Integer> larger(java.util.Map<Integer, Integer> a,
-		java.util.Map<Integer, Integer> b)
+	private static Map<Integer, Integer> larger(Map<Integer, Integer> a,
+		Map<Integer, Integer> b)
 	{
-		java.util.Map<Integer, Integer> m = new java.util.TreeMap<>(a);
+		Map<Integer, Integer> m = new TreeMap<>(a);
 		for (Entry<Integer, Integer> e : b.entrySet())
 		{
 			m.merge(e.getKey(), e.getValue(), Math::max);
@@ -314,7 +317,7 @@ final class BoxText
 	}
 
 	/** The most valuable item with its count, and how many others there are: "107 Diamond +9 more". */
-	private static String lead(java.util.Map<Integer, Integer> counts, ItemLookup lookup)
+	private static String lead(Map<Integer, Integer> counts, ItemLookup lookup)
 	{
 		int best = -1;
 		long bestValue = -1;

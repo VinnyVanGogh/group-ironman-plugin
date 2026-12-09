@@ -23,12 +23,14 @@ import net.runelite.client.ui.overlay.components.PanelComponent;
  */
 final class GroupBoxOverlay extends OverlayPanel
 {
-	private static final Color ACTIVITY = new Color(0xE0, 0xB0, 0x40);
+	static final long REFRESH_MS = 600L;
 	private final ToastQueue toasts;
 	private final GroupIronmanConfig config;
 	private final GroupService group;
 	private final Supplier<EasterEggs.Settings> eggs;
 	private final BoxIcons.Source icons;
+	private volatile long builtAt;
+	private List<LayoutableRenderableEntity> cached;
 
 	GroupBoxOverlay(ToastQueue toasts, GroupIronmanConfig config, GroupService group,
 		Supplier<EasterEggs.Settings> eggs, BoxIcons.Source icons)
@@ -55,16 +57,30 @@ final class GroupBoxOverlay extends OverlayPanel
 		}
 	}
 
+	void invalidate()
+	{
+		builtAt = 0;
+	}
+
 	@Override
 	public Dimension render(Graphics2D graphics)
+	{
+		return render(graphics, System.currentTimeMillis());
+	}
+
+	Dimension render(Graphics2D graphics, long now)
 	{
 		if (!config.overlayGroupBox())
 		{
 			return null;
 		}
-		long now = System.currentTimeMillis();
-		Map<String, Integer> online = GamePresence.othersOnline(group.roster().onlineStats(now), group.presence(),
-			group.self());
+		if (cached != null && now >= builtAt && now - builtAt < REFRESH_MS)
+		{
+			panelComponent.getChildren().addAll(cached);
+			return super.render(graphics);
+		}
+		Map<String, MemberStats> stats = group.roster().onlineStats(now);
+		Map<String, Integer> online = GamePresence.othersOnline(stats, group.presence(), group.self());
 		EasterEggs.Settings egg = eggs.get();
 		BoxSize size = config.overlayGroupBoxSize();
 		boolean pictures = config.overlayGroupBoxIcons();
@@ -77,14 +93,11 @@ final class GroupBoxOverlay extends OverlayPanel
 				EasterEggs.tagged(line.detail, event, egg), line.ago), new Color(event.type.category.colour)));
 		}
 		Map<String, String> pets = new HashMap<>();
-		for (Map.Entry<String, MemberStats> e : group.roster().onlineStats(now).entrySet())
-		{
-			pets.put(e.getKey(), e.getValue().status().pet());
-		}
+		stats.forEach((k, v) -> pets.put(k, v.status().pet()));
 		String empty = EmptyBox.CLASSIC;
 		if (online.isEmpty())
 		{
-			Map<String, LastSeen> seen = new java.util.TreeMap<>(group.roster().lastSeen());
+			Map<String, LastSeen> seen = group.roster().lastSeen();
 			seen.remove(group.self());
 			String latest = events.isEmpty() ? null
 				: events.get(0).line.member + ": " + events.get(0).line.detail;
@@ -92,7 +105,9 @@ final class GroupBoxOverlay extends OverlayPanel
 				now / EmptyBox.ROTATE_MS);
 		}
 		build(panelComponent, online, group.roster().activities(now), pets, events, size, icons, empty);
-		OverlayStyle.frame(panelComponent, width(panelComponent.getChildren(), graphics, size));
+		cached = new ArrayList<>(panelComponent.getChildren());
+		OverlayStyle.frame(panelComponent, width(cached, graphics, size));
+		builtAt = now;
 		return super.render(graphics);
 	}
 
@@ -149,7 +164,7 @@ final class GroupBoxOverlay extends OverlayPanel
 			ActivityState a = activities.get(e.getKey());
 			if (a != null)
 			{
-				kids.add(new OverlayStyle.Row(a.overlayLine(), ACTIVITY).indent(12).lines(2).scale(size.fontScale));
+				kids.add(new OverlayStyle.Row(a.overlayLine(), OverlayStyle.ACCENT).indent(12).lines(2).scale(size.fontScale));
 			}
 		}
 		if (!events.isEmpty())
