@@ -41,8 +41,8 @@ public class GearRequirementsTest
 
 	private static GearChecks.Line helmet(Map<Skill, Integer> levels)
 	{
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(),
-			Collections.emptyMap(), Collections.emptyList(), "Me", NONE, levels);
+		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptySet(),
+			Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), "Me", NONE, levels);
 		for (GearChecks.Line l : lines)
 		{
 			if (l.req.label.equals("Slayer helmet or Black mask"))
@@ -89,6 +89,15 @@ public class GearRequirementsTest
 	}
 
 	@Test
+	public void aLockedLineIsNotPutOnTheShoppingList()
+	{
+		GearChecks.Plan plan = GearChecks.plan(Collections.singletonList(helmet(defence(1))));
+		assertTrue(plan.empty());
+		GearChecks.Plan wearable = GearChecks.plan(Collections.singletonList(helmet(defence(10))));
+		assertEquals("Slayer helmet (i)", wearable.shop.get(0).name);
+	}
+
+	@Test
 	public void unknownLevelsDoNotHideAnything()
 	{
 		GearChecks.Line l = helmet(Collections.emptyMap());
@@ -123,8 +132,8 @@ public class GearRequirementsTest
 				return 0;
 			}
 		};
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(), worn,
-			Collections.emptyList(), "Me", lookup, defence(1));
+		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptySet(),
+			Collections.emptyMap(), worn, Collections.emptyList(), "Me", lookup, defence(1));
 		for (GearChecks.Line l : lines)
 		{
 			if (l.req.label.startsWith("Slayer helmet"))
@@ -153,8 +162,8 @@ public class GearRequirementsTest
 		};
 		List<GroupSearch.Source> sources = Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", Collections.singletonMap(9, 1), -1));
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(),
-			Collections.emptyMap(), sources, "Me", lookup, defence(1));
+		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptySet(),
+			Collections.emptyMap(), Collections.emptyMap(), sources, "Me", lookup, defence(1));
 		for (GearChecks.Line l : lines)
 		{
 			if (l.req.label.startsWith("Slayer helmet"))

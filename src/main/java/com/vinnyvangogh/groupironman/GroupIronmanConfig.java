@@ -47,6 +47,8 @@ public interface GroupIronmanConfig extends Config
 	 * group key belongs to, so an account in another group is told apart from a member ({@link GroupBinding}).
 	 */
 	String KEY_BOUND_GROUP = "boundGroup";
+	/** Frozen once published. Written by the Gear tab, never shown: the player's own "Bring this" lists (GearBook). */
+	String KEY_GEAR_BOOK = "gearBook";
 
 	/**
 	 * The {@code @Units} on every gp number box: no suffix at all. RuneLite's number box is a fixed 6 columns
@@ -1279,6 +1281,14 @@ public interface GroupIronmanConfig extends Config
 	@ConfigItem(keyName = KEY_MUTE_TYPES, name = "Kinds not to show", description = "Set in the Settings tab.",
 		hidden = true, section = advancedSection, position = 10)
 	default String overlayMuteTypes()
+	{
+		return "";
+	}
+
+	/** The Gear tab's own lists and edits, as JSON; written by the plugin, never shown. */
+	@ConfigItem(keyName = KEY_GEAR_BOOK, name = "Gear lists", description = "Set in the Gear tab.",
+		hidden = true, section = advancedSection, position = 11)
+	default String gearBook()
 	{
 		return "";
 	}

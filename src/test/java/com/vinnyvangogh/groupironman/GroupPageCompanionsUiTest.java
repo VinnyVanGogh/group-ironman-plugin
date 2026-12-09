@@ -5,6 +5,7 @@ import com.vinnyvangogh.testkit.ui.SwingDriver;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -38,7 +39,8 @@ public class GroupPageCompanionsUiTest
 		GimPanelFixture.Scene s = GimPanelFixture.groupScene();
 		s.shoppingInstalled = shopping;
 		s.compareInstalled = compare;
-		s.gear = GearTab.empty(GimPanelFixture.SELF, 12850, new FakeItems());
+		s.gear = new GearTab.View(GimPanelFixture.SELF, 12850, Collections.emptyMap(), Collections.emptyMap(),
+			Collections.emptyList(), new FakeItems(), null);
 		return s;
 	}
 
