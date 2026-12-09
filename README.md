@@ -30,8 +30,8 @@ to install. Everything else works on its own.
    every *Share* switch in one click. Nothing turns on without your click.
 4. Once per session, click **Join group sync** in the panel header (RuneLite
    Plugin Hub rules do not allow automatic party joins on login). Until you do,
-   a *Group sync is off - click to join* banner and one chat reminder per login
-   show; right-click the banner and pick **Join group sync** to join from
+   a *Group sync is off* banner and one chat reminder per login show;
+   Shift + right-click the banner and pick **Join group sync** to join from
    there. The built-in Party plugin is not needed.
 5. Optional: install **Discord Runner**, **Player Compare** and **Group
    Shopping** from the Plugin Hub for Discord posts, Compare and Shopping.
@@ -170,7 +170,7 @@ settings**. Below it sit ten tabs:
     first run.
   - **In-game**, via deduplicated *Banner:* toasts (*Top centre*, *Top left*,
     *Top right*, *Above chatbox* or *Above player*, dismissable by hotkey or
-    right-click, with *Banner quiet from / until*) and an optional **Group
+    Shift + right-click, with *Banner quiet from / until*) and an optional **Group
     box** showing online members, active pets, stacked level-ups, recent
     events, five size presets, optional icons/timestamps, and configurable
     *Empty group box shows* lines when nobody else is online.

@@ -9,21 +9,22 @@ import net.runelite.client.ui.overlay.OverlayPosition;
 
 /**
  * The "Group sync is off" banner, shown while this member could join the group's party but has not (Board
- * 2026-11-23). Joining stays the player's own click: the banner's right-click "Join group sync" entry does what
+ * 2026-11-23). Joining stays the player's own click: the banner's Shift + right-click "Join group sync" entry does what
  * the panel button does. RuneLite rejects plugins that rejoin parties on their own, so nothing here joins by itself.
  */
 final class SyncReminder extends OverlayPanel
 {
 	static final String TITLE = "Group sync is off";
 	static final String JOIN = "Join group sync";
-	static final String CHAT = "Group sync is off. Right-click the banner and pick 'Join group sync', or press it"
-		+ " in the GIM Utilities panel.";
+	static final String HINT = "Shift + right-click > " + JOIN;
+	static final String CHAT = "Group sync is off. Shift + right-click the banner and pick 'Join group sync', or press"
+		+ " it in the GIM Utilities panel.";
 
 	/** Set on the client thread each tick; read by render. */
 	private volatile boolean shown;
 	private volatile boolean drawn;
 
-	/** The owning plugin: RuneLite's overlay renderer ties an overlay's right-click entries to its plugin. */
+	/** The owning plugin: RuneLite's overlay renderer ties an overlay's Shift + right-click entries to its plugin. */
 	SyncReminder(Plugin plugin)
 	{
 		super(plugin);
@@ -63,15 +64,6 @@ final class SyncReminder extends OverlayPanel
 		return drawn;
 	}
 
-	/**
-	 * Whether a plain right-click at this canvas point should offer "Join group sync". RuneLite lists an overlay's
-	 * own entries only while Shift is held, so the plugin adds the entry itself when the mouse is over the banner.
-	 */
-	boolean offersJoinAt(int x, int y)
-	{
-		return shown && getBounds().contains(x, y);
-	}
-
 	@Override
 	public Dimension render(Graphics2D graphics)
 	{
@@ -81,7 +73,7 @@ final class SyncReminder extends OverlayPanel
 		}
 		drawn = true;
 		panelComponent.getChildren().add(new OverlayStyle.Row(TITLE, OverlayStyle.ACCENT));
-		panelComponent.getChildren().add(new OverlayStyle.Row("Right-click > " + JOIN, OverlayStyle.MUTED));
+		panelComponent.getChildren().add(new OverlayStyle.Row(HINT, OverlayStyle.MUTED).lines(2));
 		return super.render(graphics);
 	}
 }

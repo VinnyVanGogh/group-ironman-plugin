@@ -20,11 +20,9 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
-import net.runelite.api.Point;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.events.MenuOpened;
 import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
@@ -50,8 +48,6 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
-import net.runelite.client.ui.JagexColors;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.ImageUtil;
 
 /**
@@ -364,7 +360,7 @@ public class GroupIronmanPlugin extends Plugin
 		}
 	}
 
-	/** The banner's "Join group sync": the player's own click, the same as the panel button. */
+	/** The banner's Shift + right-click "Join group sync": the player's own click, the same as the panel button. */
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{
@@ -373,26 +369,6 @@ public class GroupIronmanPlugin extends Plugin
 		{
 			clientThread.invokeLater(group::joinGroup);
 		}
-	}
-
-	/**
-	 * Plain right-click on the sync-off banner: RuneLite shows overlay entries only with Shift held, so add
-	 * "Join group sync" to the menu here whenever the mouse is over the banner. Client thread.
-	 */
-	@Subscribe
-	public void onMenuOpened(MenuOpened event)
-	{
-		SyncReminder reminder = syncReminder;
-		Point mouse = client.getMouseCanvasPosition();
-		if (reminder == null || mouse == null || !reminder.offersJoinAt(mouse.getX(), mouse.getY()))
-		{
-			return;
-		}
-		client.getMenu().createMenuEntry(-1)
-			.setOption(SyncReminder.JOIN)
-			.setTarget(ColorUtil.wrapWithColorTag(NAME, JagexColors.MENU_TARGET))
-			.setType(MenuAction.RUNELITE)
-			.onClick(e -> clientThread.invokeLater(group::joinGroup));
 	}
 
 	/**
