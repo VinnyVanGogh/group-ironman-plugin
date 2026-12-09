@@ -91,6 +91,11 @@ public class MemberPlayerOverlayTest
 		assertFalse(c.memberOutline());
 	}
 
+	private static Object defaultValue(Class<?> r)
+	{
+		return r == boolean.class ? false : r.isPrimitive() ? 0 : null;
+	}
+
 	private static Player fakePlayer(String name, AtomicInteger minimapCalls, AtomicInteger polyCalls)
 	{
 		return (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[] {Player.class},
@@ -117,8 +122,7 @@ public class MemberPlayerOverlayTest
 					case "hashCode":
 						return System.identityHashCode(p);
 					default:
-						Class<?> r = m.getReturnType();
-						return r == boolean.class ? false : r.isPrimitive() ? 0 : null;
+						return defaultValue(m.getReturnType());
 				}
 			});
 	}
@@ -156,8 +160,7 @@ public class MemberPlayerOverlayTest
 					case "getLocalPlayer":
 						return self;
 					default:
-						Class<?> r = m.getReturnType();
-						return r == boolean.class ? false : r.isPrimitive() ? 0 : null;
+						return defaultValue(m.getReturnType());
 				}
 			});
 	}

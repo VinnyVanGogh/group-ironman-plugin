@@ -12,21 +12,6 @@ import org.junit.Test;
 /** GroupBoxOverlay caches its laid-out children across frames within a tick and refreshes on the next tick. */
 public class GroupBoxOverlayCacheTest
 {
-	private static final BoxIcons.Source NO_ICONS = new BoxIcons.Source()
-	{
-		@Override
-		public BufferedImage skill(String name)
-		{
-			return null;
-		}
-
-		@Override
-		public BufferedImage item(int id)
-		{
-			return null;
-		}
-	};
-
 	@Test
 	public void renderRebuildsOncePerTickAndDropsStaleMembersOnNextTick()
 	{
@@ -55,7 +40,7 @@ public class GroupBoxOverlayCacheTest
 			}
 		};
 		GroupBoxOverlay box = new GroupBoxOverlay(new ToastQueue(), cfg, service,
-			() -> new EasterEggs.Settings(false, 0, 0), NO_ICONS);
+			() -> new EasterEggs.Settings(false, 0, 0), BoxIcons.none());
 		Graphics2D g = new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB).createGraphics();
 		g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
 		try
