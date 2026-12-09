@@ -440,7 +440,7 @@ class GroupService
 					setConfig(key, value);
 				}
 			}
-		}, this::send, () -> this.onChange.run(), webhooks ->
+		}, this::send, this::governanceChanged, webhooks ->
 		{
 			// The leader's shared webhooks: kept in the group cache file, never the RuneLite config.
 			cachedWebhooks = webhooks;
@@ -907,6 +907,13 @@ class GroupService
 	boolean shareWebhooks(boolean share)
 	{
 		return asSelf(governance, g -> g.shareWebhooks(self, share, runnerWebhooks, System.currentTimeMillis()));
+	}
+
+	/** Governance loaded or updated (saved group settings at login, shared webhooks): reload event settings too. */
+	void governanceChanged()
+	{
+		ifSet(events, GroupEventEngine::reloadConfig);
+		onChange.run();
 	}
 
 	/** The leader's shared webhooks this client holds, or null when the leader shares none. */

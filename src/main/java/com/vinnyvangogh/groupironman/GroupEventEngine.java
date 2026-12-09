@@ -161,6 +161,8 @@ class GroupEventEngine
 	private KeyManager keyManager;
 
 	private final ToastQueue toasts = new ToastQueue();
+	/** Skip reasons already shown in chat this session, so missing setup is named once without spamming. */
+	private final Set<String> skipWarned = Collections.synchronizedSet(new HashSet<>());
 	/** Every Discord post goes out through the Discord Runner plugin; set in {@link #startUp}. */
 	private DiscordRunner runner = new DiscordRunner(m ->
 	{
@@ -292,6 +294,10 @@ class GroupEventEngine
 		}
 		if (runner.installed())
 		{
+			if (runner.posting())
+			{
+				skipWarned.clear();
+			}
 			// What Runner holds was forgotten with the ready: the settings and board go again on the next tick.
 			reloadConfig();
 		}
@@ -335,6 +341,7 @@ class GroupEventEngine
 		graveHeld = false;
 		// Discord Runner stops keeping the board for GIM and drops what it held for it.
 		runner.send(DiscordRunner.BYE, DiscordRunner.bye());
+		skipWarned.clear();
 		toasts.clear();
 		// Held login events are dropped with the rest of the unsent posts.
 		gate.startOver();
@@ -1757,13 +1764,25 @@ class GroupEventEngine
 	 */
 	private void toDiscord(GroupEvent event)
 	{
-		if (!runner.installed())
+		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(), webhooks(), event.type);
+		if (skip != null)
+		{
+			log.debug("Discord post skipped ({}): {}", event.type, skip);
+			if (skipWarned.add(skip) && client != null && client.getGameState() == GameState.LOGGED_IN
+				&& chatMessageManager != null)
+			{
+				chatMessageManager.queue(QueuedMessage.builder().type(ChatMessageType.GAMEMESSAGE)
+					.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": Discord post skipped — " + skip + ".")
+					.build());
+			}
+		}
+		if (!runner.installed() || !runner.posting())
 		{
 			return;
 		}
 		if (event.type == GroupEvent.Type.ONLINE && group.boardKeptByOthers(System.currentTimeMillis()))
 		{
-			// Another member's client keeps the live board: it already shows who is online, so no separate post.
+			log.debug("Discord post skipped (ONLINE): board kept by another member");
 			return;
 		}
 		runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, true, false, false));

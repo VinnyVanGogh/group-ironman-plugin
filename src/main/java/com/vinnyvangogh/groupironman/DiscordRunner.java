@@ -74,6 +74,22 @@ final class DiscordRunner
 		return installed && enabled;
 	}
 
+	/** Why a Discord post for {@code type} would not go out, or null when it can. Never names any URL or token. */
+	static String skipReason(boolean installed, boolean posting, Webhooks hooks, GroupEvent.Type type)
+	{
+		if (!installed)
+		{
+			return INSTALL_HINT;
+		}
+		Webhook h = Webhook.of(type);
+		boolean hasUrl = hooks != null && hooks.url(h) != null;
+		if (!posting)
+		{
+			return hasUrl ? "'Post to Discord' is off in Discord Runner" : null;
+		}
+		return hasUrl ? null : "no valid " + h.label + " or main webhook in Discord Runner";
+	}
+
 	String runnerVersion()
 	{
 		return runnerVersion;
