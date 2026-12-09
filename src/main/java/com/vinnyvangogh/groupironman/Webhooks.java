@@ -29,7 +29,8 @@ final class Webhooks
 			+ QP + "(?:&" + QP + ")*)?$");
 	/** Quotes a pasted link may come wrapped in: straight, backtick and curly. */
 	private static final String QUOTES = "\"'`“”‘’";
-	private static final Pattern EDGE = Pattern.compile("^[\\s\\u00A0\\u200B-\\u200F\\uFEFF]+|[\\s\\u00A0\\u200B-\\u200F\\uFEFF]+$");
+	private static final String WS = "[\\s\\u00A0\\u200B-\\u200F\\uFEFF]+";
+	private static final Pattern EDGE = Pattern.compile("^" + WS + "|" + WS + "$");
 
 	/** One webhook's three settings, as typed. */
 	static final class Setting

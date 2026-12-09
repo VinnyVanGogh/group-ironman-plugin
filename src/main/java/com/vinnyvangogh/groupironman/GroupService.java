@@ -1317,12 +1317,15 @@ class GroupService
 		}
 	}
 
-	private void tell(String text)
+	void tell(String text)
 	{
-		chatMessageManager.queue(QueuedMessage.builder()
-			.type(ChatMessageType.GAMEMESSAGE)
-			.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
-			.build());
+		if (chatMessageManager != null)
+		{
+			chatMessageManager.queue(QueuedMessage.builder()
+				.type(ChatMessageType.GAMEMESSAGE)
+				.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
+				.build());
+		}
 	}
 
 	/** One payload to the party, which RuneLite sends on its own thread. */
