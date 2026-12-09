@@ -1056,7 +1056,7 @@ public interface GroupIronmanConfig extends Config
 	}
 
 	@ConfigItem(keyName = "overlayDismissKey", name = "Dismiss banners key",
-		description = "Clears every banner on screen. Right-click a banner and choose Dismiss does the same.",
+		description = "Clears every banner on screen. Shift + right-click a banner and choose Dismiss does the same.",
 		section = inGameSection, position = 50)
 	default Keybind overlayDismissKey()
 	{

@@ -182,7 +182,7 @@ class GroupEventEngine
 	private long everyoneAt;
 	/** Client thread: when this player last announced, so one cannot flood the group. */
 	private long announcedAt;
-	/** Clears every banner on screen: the dismiss key, and the banner's right-click Dismiss. */
+	/** Clears every banner on screen: the dismiss key, and the banner's Shift + right-click Dismiss. */
 	private final HotkeyListener dismissKey = new HotkeyListener(() -> config.overlayDismissKey())
 	{
 		@Override
@@ -478,7 +478,7 @@ class GroupEventEngine
 		}
 	}
 
-	/** Right-click Dismiss on a banner. */
+	/** Shift + right-click Dismiss on a banner. */
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{

@@ -22,7 +22,7 @@ import net.runelite.client.ui.overlay.components.LayoutableRenderableEntity;
  */
 final class EventToastOverlay extends OverlayPanel
 {
-	/** The right-click entry that clears every banner. */
+	/** The Shift + right-click entry that clears every banner. */
 	static final String DISMISS = "Dismiss";
 
 	private final ToastQueue toasts;
