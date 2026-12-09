@@ -361,6 +361,10 @@ class GroupEventEngine
 		{
 			toastOverlay.reposition();
 		}
+		if (boxOverlay != null)
+		{
+			boxOverlay.invalidate();
+		}
 		sendSettings();
 	}
 
@@ -614,8 +618,7 @@ class GroupEventEngine
 		Predicate<String> plugin = pluginUser();
 		List<GroupEvent> posts;
 		List<GroupEvent> shows;
-		Player me = client.getLocalPlayer();
-		String self = me == null || me.getName() == null ? "" : GroupMembers.key(me.getName());
+		String self = selfKey();
 		long now = now();
 		synchronized (presenceLock)
 		{
@@ -630,14 +633,19 @@ class GroupEventEngine
 		routeChannelPosts(posts);
 	}
 
+	private String selfKey()
+	{
+		Player me = client.getLocalPlayer();
+		return me == null ? "" : GroupMembers.key(me.getName());
+	}
+
 	/**
 	 * Client thread. Who posts their own events: this player, and every member whose client was ever heard from over
 	 * the group sync (the board's "(no plugin)" rule). Everyone else is read from the game's Group channel.
 	 */
 	private Predicate<String> pluginUser()
 	{
-		Player me = client.getLocalPlayer();
-		String self = me == null || me.getName() == null ? "" : GroupMembers.key(me.getName());
+		String self = selfKey();
 		Set<String> plugin = new HashSet<>();
 		group.roster().lastHeard().keySet().forEach(n -> plugin.add(GroupMembers.key(n)));
 		group.roster().allStats().keySet().forEach(n -> plugin.add(GroupMembers.key(n)));
