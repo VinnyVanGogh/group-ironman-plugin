@@ -106,7 +106,7 @@ import net.runelite.http.api.item.ItemPrice;
  * ({@link HiscoreBook}), and the result stays on this client.
  */
 @Slf4j
-class GroupService
+class GroupService implements GroupIronmanPanel.Actions
 {
 	/** Fewest ticks between two stats sends; stats change on every prayer drain tick. */
 	static final int STATS_INTERVAL_TICKS = 3;
@@ -193,24 +193,24 @@ class GroupService
 	private EventBus eventBus;
 
 	/** The Compare tab's hand-off to Player Compare ({@link PlayerCompare}); the bus is read when a message goes. */
-	private final PlayerCompare compare = new PlayerCompare(m ->
-	{
-		EventBus bus = eventBus;
-		if (bus != null)
-		{
-			bus.post(m);
-		}
-	});
+	private final PlayerCompare compare = new PlayerCompare(this::post);
 
-	/** The Shopping tab's hand-off to Group Shopping ({@link GroupShopping}), on the same bus. */
-	private final GroupShopping shop = new GroupShopping(m ->
+	/** The Shopping tab's hand-off to Shopping Run ({@link ShoppingRun}), on the same bus. */
+	private final ShoppingRun shop = new ShoppingRun(this::post);
+
+	private void post(Object m)
 	{
 		EventBus bus = eventBus;
 		if (bus != null)
 		{
 			bus.post(m);
 		}
-	});
+	}
+
+	private static long now()
+	{
+		return System.currentTimeMillis();
+	}
 
 	private final GroupRoster roster = new GroupRoster();
 	private final BankAssembler assembler = new BankAssembler();
@@ -225,6 +225,7 @@ class GroupService
 	/** High Alchemy value per item, read with the name. */
 	private final Map<Integer, Long> highAlchs = new ConcurrentHashMap<>();
 	private Runnable onChange = () -> { };
+	private Runnable openSettings = () -> { };
 	private Callable<Filepath> dataDirectory = () ->
 	{
 		throw new IOException("plugin data directory not set");
@@ -239,8 +240,8 @@ class GroupService
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
 	/**
-	 * Lists the v1 bridge kept for Group Shopping: the cache file's {@code shop} entry as JSON text, read-only and
-	 * handed over once ({@link GroupShopping#LEGACY_RESTORE}), then dropped; null when there is none.
+	 * Lists the v1 bridge kept for Shopping Run: the cache file's {@code shop} entry as JSON text, read-only and
+	 * handed over once ({@link ShoppingRun#LEGACY_RESTORE}), then dropped; null when there is none.
 	 */
 	private volatile String shopCache;
 	/** Members' boss bests and quests/diaries; null when not running. */
@@ -253,9 +254,9 @@ class GroupService
 	/** This player's quests, quest points and diaries, read with their quest progress; null until read. */
 	private volatile AchievementState ownAchievements;
 	private int ticksSinceQuests = QUEST_INTERVAL_TICKS;
-	/** Numbers the {@code ref} of each request GIM makes of Group Shopping. */
+	/** Numbers the {@code ref} of each request GIM makes of Shopping Run. */
 	private final java.util.concurrent.atomic.AtomicInteger gearRef = new java.util.concurrent.atomic.AtomicInteger();
-	/** Group Shopping asked for its one-time import and has not had its answer yet. */
+	/** Shopping Run asked for its one-time import and has not had its answer yet. */
 	private volatile boolean importDue;
 
 	private volatile LowStock lowStock = LowStock.parse("");
@@ -402,10 +403,11 @@ class GroupService
 	 * @param dataDirectory the plugin's own data directory (Plugin#getPluginDirectory). Called on
 	 *                      the executor, since the first call may migrate the legacy folder.
 	 */
-	void startUp(Runnable onChange, Callable<Filepath> dataDirectory)
+	void startUp(Runnable onChange, Callable<Filepath> dataDirectory, Runnable openSettings)
 	{
 		this.onChange = onChange;
 		this.dataDirectory = dataDirectory;
+		this.openSettings = openSettings;
 		sync = new GroupSync(new GroupSync.Party()
 		{
 			@Override
@@ -440,7 +442,7 @@ class GroupService
 					setConfig(key, value);
 				}
 			}
-		}, this::send, () -> this.onChange.run(), webhooks ->
+		}, this::send, this::governanceChanged, webhooks ->
 		{
 			// The leader's shared webhooks: kept in the group cache file, never the RuneLite config.
 			cachedWebhooks = webhooks;
@@ -457,29 +459,30 @@ class GroupService
 		});
 		// Player Compare answers with ready (heard by onPluginMessage); until then Compare shows the install card.
 		compare.send(PlayerCompare.HELLO, PlayerCompare.hello(UpdateNotes.VERSION));
-		// The same for Group Shopping and the Shopping tab: it answers started (heard by onPluginMessage).
-		shop.send(GroupShopping.HELLO, GroupShopping.hello());
+		// The same for Shopping Run and the Shopping tab: it answers started (heard by onPluginMessage).
+		shop.send(ShoppingRun.HELLO, ShoppingRun.hello());
 	}
 
-	/** True once Group Shopping has said started: the Shopping tab can open it. */
+	/** True once Shopping Run has said started: the Shopping tab can open it. */
 	boolean shoppingInstalled()
 	{
 		return shop.installed();
 	}
 
-	/** The lists Group Shopping has announced, for the Group page's read-only summary. */
-	List<GroupShopping.ListInfo> shoppingLists()
+	/** The lists Shopping Run has announced, for the Group page's read-only summary. */
+	List<ShoppingRun.ListInfo> shoppingLists()
 	{
 		return shop.lists();
 	}
 
-	/** Shopping tab's button: ask Group Shopping to show its panel. Its lists are its own; GIM sends nothing else. */
-	void openShopping()
+	/** Shopping tab's button: ask Shopping Run to show its panel. Its lists are its own; GIM sends nothing else. */
+	@Override
+	public void openShopping()
 	{
-		shop.send(GroupShopping.OPEN, GroupShopping.open());
+		shop.send(ShoppingRun.OPEN, ShoppingRun.open());
 	}
 
-	/** Group Shopping's messages: started and stopping, this player's request events, and the one-time v1 import. */
+	/** Shopping Run's messages: started and stopping, this player's request events, and the one-time v1 import. */
 	private void receiveShopping(PluginMessage message)
 	{
 		switch (shop.receive(message))
@@ -495,7 +498,7 @@ class GroupService
 				answerImport();
 				break;
 			case IMPORT_DONE:
-				// Group Shopping holds the lists now; GIM keeps none, so there is one source of truth.
+				// Shopping Run holds the lists now; GIM keeps none, so there is one source of truth.
 				importDue = false;
 				if (shopCache != null)
 				{
@@ -504,8 +507,8 @@ class GroupService
 				}
 				break;
 			case REQUEST_EVENT:
-				GroupEvent event = GroupShopping.event(message.getName(), message.getData(), self,
-					System.currentTimeMillis());
+				GroupEvent event = ShoppingRun.event(message.getName(), message.getData(), self,
+					now());
 				if (event != null)
 				{
 					ifSet(events, e -> clientThread.invokeLater(() -> e.request(event)));
@@ -516,13 +519,13 @@ class GroupService
 		}
 	}
 
-	/** Group Shopping asked for the import (or GIM did): the old lists go once, when the cache has been read. */
+	/** Shopping Run asked for the import (or GIM did): the old lists go once, when the cache has been read. */
 	private void answerImport()
 	{
 		if (importDue && cacheLoaded)
 		{
 			importDue = false;
-			shop.send(GroupShopping.LEGACY_RESTORE, GroupShopping.restore(shopCache));
+			shop.send(ShoppingRun.LEGACY_RESTORE, ShoppingRun.restore(shopCache));
 		}
 	}
 
@@ -533,7 +536,8 @@ class GroupService
 	}
 
 	/** Compare tab's button: hand Player Compare the group as it is now and ask it to show the group view. */
-	void openCompare()
+	@Override
+	public void openCompare()
 	{
 		sendCompareSnapshot();
 		compare.send(PlayerCompare.OPEN, PlayerCompare.open());
@@ -543,7 +547,7 @@ class GroupService
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
-		if (GroupShopping.NAMESPACE.equals(message.getNamespace()))
+		if (ShoppingRun.NAMESPACE.equals(message.getNamespace()))
 		{
 			receiveShopping(message);
 		}
@@ -600,7 +604,7 @@ class GroupService
 		compare.send(PlayerCompare.BYE, PlayerCompare.bye());
 		if (session)
 		{
-			roster.markPlayed(System.currentTimeMillis());
+			roster.markPlayed(now());
 		}
 		saveCache();
 		// Only a party this plugin joined; a raid party the player joined stays.
@@ -706,7 +710,7 @@ class GroupService
 			return;
 		}
 		roster.putActivity(name, state);
-		roster.heard(name, System.currentTimeMillis());
+		roster.heard(name, now());
 		onChange.run();
 	}
 
@@ -720,15 +724,6 @@ class GroupService
 		if (syncing())
 		{
 			send(GroupCodec.encodePosted(gson, Collections.singletonList(key)));
-		}
-	}
-
-	/** Client thread. Tells the party what this client can post to Discord ({@link StandInPoster}). */
-	void shareCanPost(StandInPoster.Capability capability)
-	{
-		if (syncing())
-		{
-			send(StandInPoster.encode(gson, capability));
 		}
 	}
 
@@ -834,15 +829,52 @@ class GroupService
 		}
 	}
 
+	@Override
+	public void join()
+	{
+		clientThread.invokeLater(this::joinGroup);
+	}
+
+	@Override
+	public void switchParty()
+	{
+		clientThread.invokeLater(this::switchToGroup);
+	}
+
+	@Override
+	public void leave()
+	{
+		clientThread.invokeLater(this::leaveGroup);
+	}
+
+	@Override
+	public void openSettings()
+	{
+		openSettings.run();
+	}
+
+	@Override
+	public boolean[] quickValues()
+	{
+		return QuickSettings.read(config);
+	}
+
+	@Override
+	public void setQuick(String key, boolean on)
+	{
+		setConfigObject(key, on);
+	}
+
 	/**
 	 * "Create group key" and "New key": a fresh random key, which the player
 	 * then shares. The member who creates the key leads a group that has no
 	 * leader yet (Board 2026-11-10); a group that has one keeps it.
 	 */
-	void newKey()
+	@Override
+	public void newKey()
 	{
 		setConfig(GroupIronmanConfig.KEY_GROUP_KEY, GroupKey.generate());
-		claimLeadership();
+		claim();
 	}
 
 	// ---- Group settings and roles (the panel's Settings tab) ----
@@ -862,15 +894,17 @@ class GroupService
 	}
 
 	/** "Claim leadership", shown only while this client knows of no leader. False when refused. */
-	boolean claimLeadership()
+	@Override
+	public boolean claim()
 	{
-		return asSelf(governance, g -> g.claim(self, System.currentTimeMillis()));
+		return asSelf(governance, g -> g.claim(self, now()));
 	}
 
 	/** The leader's "Make editor" and "Remove editor". False when refused. */
-	boolean setEditor(String name, boolean editor)
+	@Override
+	public boolean setEditor(String name, boolean editor)
 	{
-		return asSelf(governance, g -> g.setEditor(self, name, editor, System.currentTimeMillis()));
+		return asSelf(governance, g -> g.setEditor(self, name, editor, now()));
 	}
 
 	/** {@code action} on {@code target} (read once by the caller), false when not running or not logged in. */
@@ -880,7 +914,8 @@ class GroupService
 	}
 
 	/** The leader's or an editor's "Save to group", and why it did not go out when it did not. */
-	GovernanceSync.SaveResult saveGroupSettings(Map<String, Long> values)
+	@Override
+	public GovernanceSync.SaveResult save(Map<String, Long> values)
 	{
 		GovernanceSync g = governance;
 		if (g == null)
@@ -891,7 +926,7 @@ class GroupService
 		{
 			return GovernanceSync.SaveResult.NOT_LOGGED_IN;
 		}
-		GovernanceSync.SaveResult r = g.save(self, values, System.currentTimeMillis());
+		GovernanceSync.SaveResult r = g.save(self, values, now());
 		return r == GovernanceSync.SaveResult.SAVED && !syncing() ? GovernanceSync.SaveResult.SAVED_OFFLINE : r;
 	}
 
@@ -913,9 +948,17 @@ class GroupService
 	}
 
 	/** The leader's "Share webhooks with the group". False when refused: this client is not the leader. */
-	boolean shareWebhooks(boolean share)
+	@Override
+	public boolean shareWebhooks(boolean share)
 	{
-		return asSelf(governance, g -> g.shareWebhooks(self, share, runnerWebhooks, System.currentTimeMillis()));
+		return asSelf(governance, g -> g.shareWebhooks(self, share, runnerWebhooks, now()));
+	}
+
+	/** Governance loaded or updated (saved group settings at login, shared webhooks): reload event settings too. */
+	void governanceChanged()
+	{
+		ifSet(events, GroupEventEngine::reloadConfig);
+		onChange.run();
 	}
 
 	/** The leader's shared webhooks this client holds, or null when the leader shares none. */
@@ -948,12 +991,13 @@ class GroupService
 		GovernanceSync g = governance;
 		if (g != null && sharedWebhooks() != null && isLeader())
 		{
-			g.shareWebhooks(self, true, runnerWebhooks, System.currentTimeMillis());
+			g.shareWebhooks(self, true, runnerWebhooks, now());
 		}
 	}
 
 	/** "Forget leader": this client only. */
-	void forgetLeader()
+	@Override
+	public void forgetLeader()
 	{
 		ifSet(governance, GovernanceSync::forgetLeader);
 	}
@@ -968,7 +1012,8 @@ class GroupService
 	}
 
 	/** This member's own "don't post" (or overlay "don't show") for one kind. */
-	void optOut(GroupEvent.Type type, boolean overlay, boolean out)
+	@Override
+	public void optOut(GroupEvent.Type type, boolean overlay, boolean out)
 	{
 		String key = overlay ? GroupIronmanConfig.KEY_MUTE_TYPES : GroupIronmanConfig.KEY_OPT_OUT_TYPES;
 		Set<GroupEvent.Type> types = MemberPrefs.parse(overlay ? config.overlayMuteTypes() : config.eventOptOutTypes());
@@ -995,13 +1040,15 @@ class GroupService
 	}
 
 	/** "Don't post my events". */
-	void optOutAll(boolean out)
+	@Override
+	public void optOutAll(boolean out)
 	{
 		setConfigObject(GroupIronmanConfig.KEY_OPT_OUT_ALL, out);
 	}
 
 	/** What "Copy group key" puts on the clipboard, or null without a key. */
-	String groupKey()
+	@Override
+	public String groupKey()
 	{
 		String key = GroupKey.normalize(config.groupKey());
 		return key.isEmpty() ? null : key;
@@ -1011,7 +1058,8 @@ class GroupService
 	 * "Paste group key": saves the key a member sent (bare or as a share line).
 	 * False, and nothing changes, when the text holds no key.
 	 */
-	boolean pasteKey(String text)
+	@Override
+	public boolean pasteKey(String text)
 	{
 		String key = GroupKey.fromPasted(text);
 		if (key.isEmpty())
@@ -1019,6 +1067,8 @@ class GroupService
 			return false;
 		}
 		setConfig(GroupIronmanConfig.KEY_GROUP_KEY, key);
+		// Pasting is the player's own click, so it joins once, right away.
+		join();
 		return true;
 	}
 
@@ -1029,9 +1079,12 @@ class GroupService
 	}
 
 	/** "Turn on sharing": the player's own click, never on its own. */
-	void turnOnSharing()
+	@Override
+	public void turnOnSharing()
 	{
 		SharingPrompt.turnOnSharing(this::setConfigObject);
+		// The player's own click, as Paste is: joins once, right away, now that sync is on.
+		join();
 	}
 
 	void reloadConfig()
@@ -1113,7 +1166,7 @@ class GroupService
 		containers.clicked(event.getMenuOption(), event.getMenuTarget());
 		if (storage.isOpen() && event.getParam1() == InterfaceID.SharedBank.SAVE_BUTTON)
 		{
-			commitStorage(storage.save(System.currentTimeMillis(), localName()));
+			commitStorage(storage.save(now(), localName()));
 		}
 	}
 
@@ -1124,7 +1177,7 @@ class GroupService
 		if (id == InventoryID.INV_GROUP_TEMP)
 		{
 			// Only the first contents of a visit can come back: a silent snapshot correction.
-			commitStorage(storage.contents(System.currentTimeMillis(), localName(), counts(event.getItemContainer())));
+			commitStorage(storage.contents(now(), localName(), counts(event.getItemContainer())));
 		}
 		else if (id == InventoryID.INV || id == InventoryID.WORN)
 		{
@@ -1140,7 +1193,7 @@ class GroupService
 		{
 			// Only sent by the game while the vault is open: this is the vault "as last seen".
 			seedVault = counts(event.getItemContainer());
-			seedVaultAt = System.currentTimeMillis();
+			seedVaultAt = now();
 			extrasDirty = true;
 		}
 	}
@@ -1172,7 +1225,7 @@ class GroupService
 			// Logged out: remember when, so the next login knows what is new since.
 			session = false;
 			forgetOwnBests();
-			roster.markPlayed(System.currentTimeMillis());
+			roster.markPlayed(now());
 			saveCache();
 		}
 		if (event.getGameState() == GameState.LOGIN_SCREEN)
@@ -1209,7 +1262,7 @@ class GroupService
 				kept.put(e.getKey(), e.getValue());
 			}
 		}
-		recordEvent(GroupEvent.drop(System.currentTimeMillis(), localName(), event.getNpc().getName(), kept));
+		recordEvent(GroupEvent.drop(now(), localName(), event.getNpc().getName(), kept));
 	}
 
 	@Subscribe
@@ -1237,7 +1290,7 @@ class GroupService
 		String item = ClogMessage.parse(event.getMessage());
 		if (item != null)
 		{
-			recordEvent(GroupEvent.clog(System.currentTimeMillis(), localName(), item));
+			recordEvent(GroupEvent.clog(now(), localName(), item));
 		}
 	}
 
@@ -1319,12 +1372,15 @@ class GroupService
 		}
 	}
 
-	private void tell(String text)
+	void tell(String text)
 	{
-		chatMessageManager.queue(QueuedMessage.builder()
-			.type(ChatMessageType.GAMEMESSAGE)
-			.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
-			.build());
+		if (chatMessageManager != null)
+		{
+			chatMessageManager.queue(QueuedMessage.builder()
+				.type(ChatMessageType.GAMEMESSAGE)
+				.runeLiteFormattedMessage(GroupIronmanPlugin.NAME + ": " + text)
+				.build());
+		}
 	}
 
 	/** One payload to the party, which RuneLite sends on its own thread. */
@@ -1353,7 +1409,7 @@ class GroupService
 		resolveNow(roster.knownItemIds());
 		String query = String.join(" ", event.getArguments());
 		for (String line : FindCommand.answer(query, roster.searchSources(), roster.log().entries(), lookup,
-			System.currentTimeMillis(), FindStyle.of(config, self)))
+			now(), FindStyle.of(config, self)))
 		{
 			tell(line);
 		}
@@ -1396,7 +1452,7 @@ class GroupService
 		if (event.getGroupId() == InterfaceID.SHARED_BANK)
 		{
 			// Not a save: closing without Save discards the changes (Board 2026-11-14).
-			storage.close(System.currentTimeMillis());
+			storage.close(now());
 		}
 		else if (event.getGroupId() == InterfaceID.BANKMAIN)
 		{
@@ -1429,7 +1485,7 @@ class GroupService
 			// Entering a place with a gear rule: the Gear tab picks it up on this redraw.
 			onChange.run();
 		}
-		long now = System.currentTimeMillis();
+		long now = now();
 		refreshRoster();
 		if (!member())
 		{
@@ -1534,7 +1590,7 @@ class GroupService
 		if (++ticksSinceBeacon >= STATS_HEARTBEAT_TICKS)
 		{
 			ticksSinceBeacon = 0;
-			send(BoardBeacon.encode(gson, System.currentTimeMillis()));
+			send(BoardBeacon.encode(gson, now()));
 		}
 	}
 
@@ -1672,7 +1728,7 @@ class GroupService
 		{
 			everyone.add(self);
 		}
-		long now = System.currentTimeMillis();
+		long now = now();
 		for (String name : everyone)
 		{
 			if (roster.hiscores().begin(name, now, asked))
@@ -1686,7 +1742,7 @@ class GroupService
 	/** OkHttp thread. A null result is a name not on the hiscores; it shows as unavailable, like an error. */
 	private void hiscoreDone(String name, HiscoreResult result, Throwable error)
 	{
-		long now = System.currentTimeMillis();
+		long now = now();
 		Map<String, Integer> levels = error == null ? HiscoreBook.levels(result) : Collections.emptyMap();
 		if (levels.isEmpty())
 		{
@@ -1975,7 +2031,7 @@ class GroupService
 		{
 			return;
 		}
-		long now = System.currentTimeMillis();
+		long now = now();
 		List<GroupEvent> mine = EventBackfill.upload(roster, localName(), now);
 		List<GroupEvent> drops = new ArrayList<>();
 		for (GroupEvent e : mine)
@@ -2033,7 +2089,7 @@ class GroupService
 			return;
 		}
 		GroupOutbox.Switches s = switches();
-		long now = System.currentTimeMillis();
+		long now = now();
 
 		switch (decoded.kind)
 		{
@@ -2129,34 +2185,27 @@ class GroupService
 		{
 			if (BoardBeacon.valid(gson, payload))
 			{
-				boardBeacon.heard(System.currentTimeMillis());
+				boardBeacon.heard(now());
 			}
 			return;
 		}
 		if (g != null && GovernanceSync.isGovernance(payload) && g.receive(name, payload))
 		{
-			roster.heard(name, System.currentTimeMillis());
+			roster.heard(name, now());
 			return;
 		}
 		MemberProgressBook book = progress;
 		if (book != null && MemberProgressCodec.isProgress(payload) && book.receive(name, payload) != null)
 		{
-			roster.heard(name, System.currentTimeMillis());
+			roster.heard(name, now());
 			onChange.run();
-			return;
-		}
-		StandInPoster.Capability canPost = StandInPoster.decode(gson, payload);
-		if (canPost != null)
-		{
-			ifSet(events, e -> e.capability(name, canPost));
-			roster.heard(name, System.currentTimeMillis());
 			return;
 		}
 		List<String> posted = GroupCodec.posted(gson, payload);
 		if (posted != null)
 		{
 			receivePosted(posted);
-			roster.heard(name, System.currentTimeMillis());
+			roster.heard(name, now());
 			return;
 		}
 		log.debug("ignored unreadable group payload from {}", message.getMemberId());
@@ -2197,7 +2246,7 @@ class GroupService
 		}
 		boolean added = false;
 		GroupEventEngine engine = events;
-		long now = System.currentTimeMillis();
+		long now = now();
 		for (GroupEvent e : received)
 		{
 			GroupEvent mine = e.withMember(name);
@@ -2306,7 +2355,7 @@ class GroupService
 			return;
 		}
 		Map<Integer, Integer> items = counts(bank);
-		BankSnapshot snapshot = new BankSnapshot(System.currentTimeMillis(), items);
+		BankSnapshot snapshot = new BankSnapshot(now(), items);
 		if (lastBank != null && lastBank.items().equals(snapshot.items()))
 		{
 			// Nothing moved since the last close; do not resend the whole bank.
@@ -2341,7 +2390,7 @@ class GroupService
 		String me = localName();
 		boolean changed = !stats.equals(roster.allStats().get(me));
 		roster.putStats(me, stats);
-		roster.heard(me, System.currentTimeMillis());
+		roster.heard(me, now());
 		if (changed)
 		{
 			onChange.run();
@@ -2509,9 +2558,16 @@ class GroupService
 			{
 				continue;
 			}
-			ItemCounts.add(out, item.getId(), item.getQuantity(), itemManager::canonicalize);
+			ItemCounts.addOwned(out, item.getId(), item.getQuantity(), itemManager::canonicalize, this::isPlaceholder);
 		}
 		return out;
+	}
+
+	/** Client thread. A bank placeholder is a marker for an empty slot, not an item the player owns. */
+	private boolean isPlaceholder(int id)
+	{
+		ItemComposition c = itemManager.getItemComposition(id);
+		return c != null && c.getPlaceholderTemplateId() != -1;
 	}
 
 	/** Client thread. The real-world tile, also inside instances; null when not known. */
@@ -2645,8 +2701,8 @@ class GroupService
 			cacheLoaded = true;
 			if (shopCache != null)
 			{
-				// Lists GIM still holds: ask Group Shopping to import them (it answers ready, then bye).
-				shop.send(GroupShopping.LEGACY_HELLO, GroupShopping.legacyHello(UpdateNotes.VERSION));
+				// Lists GIM still holds: ask Shopping Run to import them (it answers ready, then bye).
+				shop.send(ShoppingRun.LEGACY_HELLO, ShoppingRun.legacyHello(UpdateNotes.VERSION));
 			}
 			answerImport();
 		}
@@ -2731,7 +2787,7 @@ class GroupService
 		});
 	}
 
-	/** Group Shopping's saved state as the cache file's {@code shop} object; null when none or unreadable. */
+	/** Shopping Run's saved state as the cache file's {@code shop} object; null when none or unreadable. */
 	private JsonObject shopCacheObject()
 	{
 		String text = shopCache;
@@ -2746,7 +2802,7 @@ class GroupService
 		}
 		catch (RuntimeException e)
 		{
-			log.debug("Group Shopping stored unreadable state", e);
+			log.debug("Shopping Run stored unreadable state", e);
 			return null;
 		}
 	}
@@ -2820,7 +2876,8 @@ class GroupService
 	 * Gear tab: ask the group for {@code itemName}, or put it on this player's own shopping list. The id comes from
 	 * the item search on the client thread; {@code done} gets the line to show, on that thread.
 	 */
-	void gearItem(String itemName, boolean shopping, Consumer<String> done)
+	@Override
+	public void gearItem(String itemName, boolean shopping, Consumer<String> done)
 	{
 		clientThread.invokeLater(() ->
 		{
@@ -2841,19 +2898,19 @@ class GroupService
 			}
 			if (!shop.installed() || self.isEmpty())
 			{
-				done.accept(GroupShopping.INSTALL_HINT + ", then log in.");
+				done.accept(ShoppingRun.INSTALL_HINT + ", then log in.");
 				return;
 			}
-			// Group Shopping makes the list or the request; it says so in its own panel.
+			// Shopping Run makes the list or the request; it says so in its own panel.
 			Map<Integer, Integer> one = Collections.singletonMap(id, 1);
 			String ref = "gear-" + gearRef.incrementAndGet();
 			if (shopping)
 			{
-				shop.send(GroupShopping.ADD_ITEMS, GroupShopping.addItems(ref, GroupShopping.GEAR_LIST, one));
+				shop.send(ShoppingRun.ADD_ITEMS, ShoppingRun.addItems(ref, ShoppingRun.GEAR_LIST, one));
 			}
 			else
 			{
-				shop.send(GroupShopping.REQUEST, GroupShopping.request(ref, itemName, one));
+				shop.send(ShoppingRun.REQUEST, ShoppingRun.request(ref, itemName, one));
 			}
 			done.accept(shopping ? "Sent " + itemName + " to your shopping lists."
 				: "Asked the group for " + itemName + ".");

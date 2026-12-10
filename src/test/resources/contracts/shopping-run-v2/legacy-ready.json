@@ -1,9 +1,9 @@
 {
-  "namespace": "group-shopping",
+  "namespace": "shopping-run",
   "name": "ready",
   "data": {
     "v": 1,
-    "source": "group-shopping",
+    "source": "shopping-run",
     "version": "2.0.0"
   }
 }

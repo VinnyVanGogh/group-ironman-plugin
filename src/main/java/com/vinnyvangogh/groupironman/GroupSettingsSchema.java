@@ -105,10 +105,10 @@ final class GroupSettingsSchema
 
 	// How to post: Discord Runner's settings, which the leader may choose for the whole group (contract v1.1,
 	// settings.howToPost). Each starts at OWN. Keys are new, so no stored value or older client reads them.
+	// There is no post style: Discord Runner posts embeds only. A "post.style" an older build saved stays in the
+	// signed document, unread (sanitize drops it on the next save).
 	static final String COMBINE_LEVELS = "post.combineLevels";
 	static final String GROUP_POSTS = "post.groupPosts";
-	/** 0 rich embed, 1 plain text. */
-	static final String STYLE = "post.style";
 	static final String SCREENSHOT = "post.screenshot";
 	static final String PICKUP_SHOT = "post.pickupShot";
 	static final String PICKUP_MINUTES = "post.pickupMinutes";
@@ -166,7 +166,6 @@ final class GroupSettingsSchema
 
 		howToPost(COMBINE_LEVELS, "Combine level-ups (minutes)", 240, null);
 		howToPost(GROUP_POSTS, "Group posts (minutes)", 240, null);
-		howToPost(STYLE, "Post style", 1, Arrays.asList(OWN_LABEL, "Rich embed", "Plain text"));
 		howToPost(SCREENSHOT, "Attach a screenshot", 1, ON_OFF);
 		howToPost(PICKUP_SHOT, "Add picked-up screenshot", 1, ON_OFF);
 		howToPost(PICKUP_MINUTES, "Pickup wait (minutes)", 30, null);
