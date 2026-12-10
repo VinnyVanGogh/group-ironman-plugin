@@ -2558,9 +2558,16 @@ class GroupService implements GroupIronmanPanel.Actions
 			{
 				continue;
 			}
-			ItemCounts.add(out, item.getId(), item.getQuantity(), itemManager::canonicalize);
+			ItemCounts.addOwned(out, item.getId(), item.getQuantity(), itemManager::canonicalize, this::isPlaceholder);
 		}
 		return out;
+	}
+
+	/** Client thread. A bank placeholder is a marker for an empty slot, not an item the player owns. */
+	private boolean isPlaceholder(int id)
+	{
+		ItemComposition c = itemManager.getItemComposition(id);
+		return c != null && c.getPlaceholderTemplateId() != -1;
 	}
 
 	/** Client thread. The real-world tile, also inside instances; null when not known. */
