@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.IntPredicate;
 import java.util.function.IntUnaryOperator;
 
 /**
@@ -43,6 +44,17 @@ final class ItemCounts
 			return;
 		}
 		into.merge(key, quantity, ItemCounts::saturatingAdd);
+	}
+
+	/** Like {@link #add}, but a placeholder slot (a marker for an empty slot) is not an item and is skipped. */
+	static void addOwned(Map<Integer, Integer> into, int id, int quantity, IntUnaryOperator canonical,
+		IntPredicate placeholder)
+	{
+		if (id <= 0 || quantity <= 0 || placeholder.test(id))
+		{
+			return;
+		}
+		add(into, id, quantity, canonical);
 	}
 
 	static int saturatingAdd(int a, int b)
