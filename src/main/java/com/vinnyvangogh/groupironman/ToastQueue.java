@@ -128,12 +128,6 @@ final class ToastQueue
 		return n;
 	}
 
-	/** Clears the newest banner only. False when none was showing. */
-	synchronized boolean dismissNewest()
-	{
-		return toasts.pollFirst() != null;
-	}
-
 	/** The newest {@code max} events seen, banners expired or not, for the group box. */
 	synchronized List<GroupEvent> recent(int max)
 	{

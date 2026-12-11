@@ -102,7 +102,6 @@ public class GroupSyncTest
 
 		party.current = null;
 		sync.join(true, GROUP, KEY);
-		assertTrue(sync.inOwnParty());
 		assertTrue(sync.leaveOwn());
 		assertNull(party.current);
 	}

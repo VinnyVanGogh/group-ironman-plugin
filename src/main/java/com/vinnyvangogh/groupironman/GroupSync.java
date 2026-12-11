@@ -131,12 +131,6 @@ final class GroupSync
 		return true;
 	}
 
-	/** Whether the party this client is in is one this plugin joined. */
-	boolean inOwnParty()
-	{
-		return joined != null && joined.equals(party.passphrase());
-	}
-
 	private boolean change(String passphrase)
 	{
 		if (passphrase == null || Objects.equals(passphrase, party.passphrase()))
