@@ -88,22 +88,10 @@ import net.runelite.client.party.messages.UserSync;
 import net.runelite.http.api.item.ItemPrice;
 
 /**
- * The Group Ironman extras: member banks, the group storage log, live stats
- * and where each member is, inventories and equipment, rune pouch, quiver and
- * seed vault, the drops and collection log list, online / last seen, "who has
- * it?" and storage minimums.
- *
- * <p>Registered on the event bus by {@link GroupIronmanPlugin} while the plugin
- * runs. Every send goes through {@link GroupOutbox}, so a member with a
- * feature off sends nothing of it; every receive is dropped unless this
- * member shares the same feature.
- *
- * <p>Data only ever comes from this player's own client: their bank and
- * group storage as the game shows them, their own stats. Nothing is read
- * from another player and nothing goes anywhere but RuneLite Party. The one
- * exception is read, not sent: roster members who share no stats are looked up
- * on the public OSRS hiscores with RuneLite's own {@link HiscoreClient}
- * ({@link HiscoreBook}), and the result stays on this client.
+ * The Group Ironman extras: banks, storage log, stats, locations, gear, drops, collection log and minimums.
+ * Every send goes through {@link GroupOutbox}; every receive is dropped unless this member shares the feature.
+ * Data comes only from this player's own client and goes only to RuneLite Party, except hiscores lookups
+ * ({@link HiscoreBook}), which stay on this client.
  */
 @Slf4j
 class GroupService implements GroupIronmanPanel.Actions
@@ -144,11 +132,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * The folder under .runelite the cache used before the Filepath API. Now only the
-	 * PluginDescriptor's legacyDataDirectory, which RuneLite migrates into the plugin's data
-	 * directory. Never Build Guard's: both plugins may run side by side.
-	 */
+	/** The pre-Filepath cache folder, now only the PluginDescriptor's legacyDataDirectory. Never Build Guard's. */
 	static final String CACHE_DIR = "gim-utilities";
 	private static final String CACHE_FILE = "group-cache.json";
 
@@ -239,10 +223,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	private volatile Webhooks runnerWebhooks = Webhooks.NONE;
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
-	/**
-	 * Lists the v1 bridge kept for Shopping Run: the cache file's {@code shop} entry as JSON text, read-only and
-	 * handed over once ({@link ShoppingRun#LEGACY_RESTORE}), then dropped; null when there is none.
-	 */
+	/** The cache file's {@code shop} entry as JSON, handed to Shopping Run once ({@link ShoppingRun#LEGACY_RESTORE}). */
 	private volatile String shopCache;
 	/** Members' boss bests and quests/diaries; null when not running. */
 	private volatile MemberProgressBook progress;

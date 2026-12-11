@@ -1,11 +1,12 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
 
 /**
  * Turns what the game already told this client into events: a group storage
@@ -91,22 +92,12 @@ final class EventDetect
 	/** Whether the name is on the comma list: anywhere in the name, any case, '*' matches any run. */
 	static boolean ignoredByList(String name, String ignore)
 	{
-		String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
-		for (String entry : (ignore == null ? "" : ignore).toLowerCase(Locale.ROOT).split(","))
+		for (String entry : (ignore == null ? "" : ignore).split(","))
 		{
-			int at = 0;
-			boolean hit = !entry.trim().isEmpty();
-			for (String part : entry.trim().split("\\*"))
-			{
-				at = part.isEmpty() ? at : lower.indexOf(part, at);
-				if (at < 0)
-				{
-					hit = false;
-					break;
-				}
-				at += part.length();
-			}
-			if (hit)
+			String[] parts = entry.trim().split("\\*", -1);
+			parts = Arrays.stream(parts).map(Pattern::quote).toArray(String[]::new);
+			if (!entry.trim().isEmpty() && Pattern.compile(String.join(".*", parts), Pattern.CASE_INSENSITIVE)
+				.matcher(name == null ? "" : name).find())
 			{
 				return true;
 			}
