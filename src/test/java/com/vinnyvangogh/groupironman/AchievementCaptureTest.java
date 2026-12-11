@@ -58,6 +58,6 @@ public class AchievementCaptureTest
 			java.util.Collections.emptyList(), labels, v -> 1);
 		assertEquals(AchievementState.MAX_QP, s.questPoints());
 		assertTrue(s.finished("Cook's Assistant"));
-		assertEquals(1, s.diaryTiers("Desert"));
+		assertEquals(1, (int) s.diaries().get("Desert"));
 	}
 }
