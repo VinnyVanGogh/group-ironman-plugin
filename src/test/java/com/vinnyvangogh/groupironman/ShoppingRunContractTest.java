@@ -224,15 +224,6 @@ public class ShoppingRunContractTest
 	}
 
 	@Test
-	public void createListBuildsASoloAndAGroupList()
-	{
-		matches("create-list-group", ShoppingRun.CREATE_LIST, ShoppingRun.createList("gear-7", "Raid supplies",
-			false, Arrays.asList("Ember", "Moss"), items(385, 20, 3024, 8)));
-		matches("create-list-solo", ShoppingRun.CREATE_LIST, ShoppingRun.createList("qr-1", "Dragon Slayer I",
-			true, null, items(1540, 1, 1791, 1, 2347, 1)), "source", "gim-utilities");
-	}
-
-	@Test
 	public void aLongRefIsCutToWhatShoppingRunEchoes()
 	{
 		String ref = String.join("", Collections.nCopies(100, "x"));

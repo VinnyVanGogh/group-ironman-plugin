@@ -35,7 +35,6 @@ final class ShoppingRun
 	// GIM to Shopping Run (v2).
 	static final String HELLO = "hello";
 	static final String OPEN = "open";
-	static final String CREATE_LIST = "createList";
 	static final String ADD_ITEMS = "addItems";
 	static final String REQUEST = "request";
 	// Shopping Run to everyone (v2).
@@ -224,21 +223,6 @@ final class ShoppingRun
 	static Map<String, Object> open()
 	{
 		return envelope(null);
-	}
-
-	/** A new list: {@code solo} is this player's alone, else shared with {@code members} (null: the whole party). */
-	static Map<String, Object> createList(String ref, String name, boolean solo, java.util.List<String> members,
-		Map<Integer, Integer> items)
-	{
-		Map<String, Object> m = envelope(ref);
-		m.put("name", name);
-		m.put("solo", solo);
-		if (members != null)
-		{
-			m.put("members", new java.util.ArrayList<>(members));
-		}
-		m.put("items", itemsOf(items));
-		return m;
 	}
 
 	/** Items onto the live solo list called {@code name}, made when there is none. */

@@ -30,7 +30,6 @@ final class OverlayStyle
 	static final Color TEXT = new Color(0xEE, 0xEE, 0xEE);
 	static final Color MUTED = new Color(0x9A, 0x9A, 0xA2);
 	static final Color ONLINE = new Color(0x5C, 0xC8, 0x5C);
-	static final Color DANGER = new Color(0xE0, 0x5A, 0x50);
 	private static final Color RULE = new Color(255, 255, 255, 36);
 
 	/** The width of the box and the path card; banners are a little wider. */
