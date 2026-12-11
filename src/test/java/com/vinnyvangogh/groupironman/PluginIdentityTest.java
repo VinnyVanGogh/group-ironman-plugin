@@ -103,7 +103,7 @@ public class PluginIdentityTest
 		// Discord Runner split: "Post to Discord", "Attach a screenshot", "Add picked-up screenshot", "Repost board
 		// daily" and the hidden "Online and offline" moved to Discord Runner: five fewer.
 		assertEquals(10 + 4 + 2 * GroupEvent.Type.values().length + GroupEvent.Category.values().length + 1 + 1 + 1
-			+ 1 + 1 + 1 + 1 + 1 + 1 + 3 - 5 - 2 + 3, switches);
+			+ 1 + 1 + 1 + 1 + 1 + 1 + 3 - 5 - 2 + 3 + 3, switches);
 		// "Add picked-up screenshot" (Discord, Board 2026-11-18) is one more switch, off.
 		// "Group box icons" (In-game, Board 2026-11-18) is on by default: it only picks pictures for the box's
 		// event lines, and the box itself stays off.
@@ -119,9 +119,11 @@ public class PluginIdentityTest
 		// Group members in their Compare colours (Board 2026-11-19) add three: minimap dots and overhead names are on
 		// (they only mark roster members the game already lists on your world, never in PvP or the Wilderness), the
 		// tile outline is off.
-		assertEquals(112, switches);
+		// ::find (RUNELITE-770) adds three: item icons in chat and keep chat lines are on, the overlay is off.
+		assertEquals(115, switches);
 		List<String> expectedOn = Arrays.asList("activityColosseum", "activityFightCaves", "activityInferno",
-			"discordActivityStart", "discordNoPluginEvents", "groupSync", "memberMinimapDots", "memberNames",
+			"discordActivityStart", "discordNoPluginEvents", "findChatIcons", "findKeepChat", "groupSync",
+			"memberMinimapDots", "memberNames",
 			"overlayActivityStart", "overlayAnnouncement", "overlayGroupBoxIcons", "showUpdateNotes");
 		Collections.sort(on);
 		assertEquals(expectedOn, on);
