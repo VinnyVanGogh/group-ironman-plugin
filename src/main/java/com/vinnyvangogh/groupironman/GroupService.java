@@ -760,13 +760,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return member() && syncState() == GroupSync.State.CONNECTED;
 	}
 
-	/**
-	 * Board 2026-11-15: whether the account logged in is a member of the group this client is set up for
-	 * ({@link GroupBinding}). False for an account in another group or none, and until the roster is read: then
-	 * nothing is posted, logged, shown on the board or shared for it. Logged out it stays what the last account
-	 * was, so that account's own logout (a run ending, its presence) still goes out; a different account logging
-	 * in is not a member before its own roster is read, whichever subscriber's tick runs first.
-	 */
+	/** Whether the logged-in account is a member of this client's group ({@link GroupBinding}); false until the roster is read. */
 	boolean member()
 	{
 		String verdictFor = memberName;
@@ -779,12 +773,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return name == null || GroupMembers.key(name).equals(verdictFor);
 	}
 
-	/**
-	 * The "Join group sync" button, and a successful "Paste group key". Joining is
-	 * always the player's own click: "Auto-rejoin for parties" is a rejected
-	 * RuneLite feature ("would put undue strain on the party servers",
-	 * github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features).
-	 */
+	/** The "Join group sync" button and "Paste group key". Always the player's own click; auto-rejoin is a rejected feature. */
 	void joinGroup()
 	{
 		if (member() && sync.join(config.groupSync(), members.group(), config.groupKey()))
@@ -1519,12 +1508,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** Names already reported as removed this session, so each is logged once. */
 	private final Set<String> purgeLogged = new HashSet<>();
 
-	/**
-	 * Removes every entry filed under a name that is not on the group roster from this client's Log, storage log,
-	 * banks and live data. Each client runs this on its own copy, so the entries go from everyone's, including the
-	 * client that recorded them (Board 2026-11-17). Never the local player or a roster member, and nothing while
-	 * the roster is unknown.
-	 */
+	/** Removes entries filed under names not on the roster from the Log, storage log, banks and live data; never while the roster is unknown. */
 	private void purgeNonRoster(GroupMembers roster)
 	{
 		String self = localName();
@@ -1690,12 +1674,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		lookUpHiscores(members.names(), login);
 	}
 
-	/**
-	 * Client thread. Starts a hiscore lookup, on OkHttp's threads, for each of {@code names} and for this
-	 * player, when it is due ({@link HiscoreBook#begin}); shared stats still win over the
-	 * looked-up levels wherever both exist. {@code asked}:
-	 * this player just logged in or these members just came online.
-	 */
+	/** Client thread. Starts a due hiscore lookup on OkHttp's threads for {@code names} and this player ({@link HiscoreBook#begin}). */
 	private void lookUpHiscores(Collection<String> names, boolean asked)
 	{
 		if (!cacheLoaded || !anyOn() || names.isEmpty())
@@ -2212,12 +2191,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * A member's events. Drops and log slots go in the log under the drops
-	 * switch, as in 1.0.0; the rest only under "Share group events". Each new
-	 * one goes on to the engine for the overlays. False when this client
-	 * takes none of them, so the member is not marked heard.
-	 */
+	/** A member's events: drops and log slots under the drops switch, the rest under "Share group events". False when none are taken. */
 	private boolean receiveEvents(String name, List<GroupEvent> received, GroupOutbox.Switches s)
 	{
 		boolean share = config.groupShareEvents();
@@ -2293,12 +2267,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		storageSaving = saving;
 	}
 
-	/**
-	 * Client thread. A save the game made, or the first contents of a visit
-	 * differing from the last snapshot: the contents become the storage
-	 * snapshot even when nothing moved, a change is logged locally whether or
-	 * not sync is on, and only a change is sent.
-	 */
+	/** Client thread. A game save or a visit's first contents: becomes the storage snapshot; a change is logged locally and sent. */
 	private void commitStorage(StorageChange change)
 	{
 		// Another group's storage is not this group's: not logged, not checked, not sent.
