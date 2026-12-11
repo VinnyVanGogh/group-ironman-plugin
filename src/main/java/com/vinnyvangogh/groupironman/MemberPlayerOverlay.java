@@ -52,12 +52,6 @@ final class MemberPlayerOverlay extends Overlay
 		return inWilderness || WorldType.isPvpWorld(worldTypes);
 	}
 
-	/** The colour to mark {@code name} in, or null when they are not on the roster (or are you). */
-	static Color colourFor(Map<String, Color> roster, String name, String self)
-	{
-		return colourForKey(roster, name, GroupMembers.key(self));
-	}
-
 	private static Color colourForKey(Map<String, Color> roster, String name, String selfKey)
 	{
 		String key = GroupMembers.key(name);
