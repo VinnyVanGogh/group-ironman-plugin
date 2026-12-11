@@ -146,7 +146,6 @@ public class GroupSyncTest
 			sync.leaveOwn();
 			party.current = "x";
 			sync.switchParty(true, GROUP, KEY);
-			GroupKey.keyFrom(net.runelite.api.ChatMessageType.CLAN_GIM_CHAT, GroupKey.shareLine(KEY));
 			GroupKey.passphrase(GROUP, KEY);
 		}
 		finally

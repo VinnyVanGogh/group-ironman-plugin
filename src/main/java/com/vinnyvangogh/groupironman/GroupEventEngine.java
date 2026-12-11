@@ -1033,10 +1033,10 @@ class GroupEventEngine
 		if (clog != null)
 		{
 			logDedupe.slot(clog, group.lookup, now);
-		}
-		if (clog != null && wanted(Type.CLOG))
-		{
-			own(GroupEvent.clog(now, group.localPlayer(), clog));
+			if (wanted(Type.CLOG))
+			{
+				own(GroupEvent.clog(now, group.localPlayer(), clog));
+			}
 		}
 	}
 

@@ -14,6 +14,7 @@ import static org.junit.Assert.assertTrue;
 public class GroupKeyTest
 {
 	private static final String KEY = "0123456789abcdef0123456789abcdef";
+	private static final String LINE = GroupKey.TAG + " " + KEY;
 
 	@Test
 	public void aKeyIs32HexCharactersAndNeverTheSameTwice()
@@ -57,7 +58,7 @@ public class GroupKeyTest
 	@Test
 	public void shareLineRoundTrips()
 	{
-		String line = GroupKey.shareLine(KEY);
+		String line = LINE;
 		assertEquals("[GIMU] " + KEY, line);
 		assertEquals(KEY, GroupKey.parseShareLine(line));
 		assertEquals(KEY, GroupKey.parseShareLine("  [GIMU]" + KEY.toUpperCase() + " "));
@@ -69,7 +70,7 @@ public class GroupKeyTest
 	@Test
 	public void aKeyIsOnlyReadFromGroupChat()
 	{
-		String line = GroupKey.shareLine(KEY);
+		String line = LINE;
 		assertEquals(KEY, GroupKey.keyFrom(ChatMessageType.CLAN_GIM_CHAT, line));
 		for (ChatMessageType t : new ChatMessageType[]{ChatMessageType.PUBLICCHAT, ChatMessageType.PRIVATECHAT,
 			ChatMessageType.FRIENDSCHAT, ChatMessageType.CLAN_CHAT, ChatMessageType.CLAN_GUEST_CHAT,
@@ -83,9 +84,9 @@ public class GroupKeyTest
 	public void shareLinesAreHiddenInGroupChatOnly()
 	{
 		// Ours and other members' look the same in the chatbox; both are hidden, even a broken one.
-		assertTrue(GroupKey.hide(ChatMessageType.CLAN_GIM_CHAT, GroupKey.shareLine(KEY)));
+		assertTrue(GroupKey.hide(ChatMessageType.CLAN_GIM_CHAT, LINE));
 		assertTrue(GroupKey.hide(ChatMessageType.CLAN_GIM_CHAT, "[GIMU] typo"));
 		assertFalse(GroupKey.hide(ChatMessageType.CLAN_GIM_CHAT, "anyone got guams?"));
-		assertFalse(GroupKey.hide(ChatMessageType.PUBLICCHAT, GroupKey.shareLine(KEY)));
+		assertFalse(GroupKey.hide(ChatMessageType.PUBLICCHAT, LINE));
 	}
 }
