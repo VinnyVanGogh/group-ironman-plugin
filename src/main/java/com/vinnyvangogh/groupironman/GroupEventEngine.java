@@ -205,7 +205,8 @@ class GroupEventEngine
 	private volatile GroupSettingsSchema.Resolved values;
 	private final EventWatchers watchers = new EventWatchers(this::own, this::wanted);
 	/** A login's first minute of this player's achievements, held; a burst of them is never posted. */
-	private final LoginBurst ownBurst = new LoginBurst(LoginBurst.ACHIEVEMENTS::contains);
+	private final LogDedupe logDedupe = new LogDedupe();
+	private final LoginBurst ownBurst =new LoginBurst(LoginBurst.ACHIEVEMENTS::contains);
 	/** The same for the Discord posts of members without the plugin, every kind. */
 	private final LoginBurst broadcastBurst = new LoginBurst(t -> true);
 	/** Whose values the baselines hold, and when they count. Client thread. */
@@ -931,7 +932,12 @@ class GroupEventEngine
 		{
 			Map<Integer, Integer> uniques = EventDetect.uniques(items, this::tradeable, group.lookup,
 				config.eventUntradeableIgnore());
-			own(GroupEvent.of(Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build());
+			GroupEvent unique = GroupEvent.of(Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build();
+			if (unique.isValid())
+			{
+				// A first copy is also a new log slot; wait a moment so the slot's line can replace this one.
+				logDedupe.unique(unique, group.lookup, now);
+			}
 		}
 	}
 
@@ -1024,6 +1030,10 @@ class GroupEventEngine
 			return;
 		}
 		String clog = ClogMessage.parse(message);
+		if (clog != null)
+		{
+			logDedupe.slot(clog, group.lookup, now);
+		}
 		if (clog != null && wanted(Type.CLOG))
 		{
 			own(GroupEvent.clog(now, group.localPlayer(), clog));
@@ -1364,6 +1374,7 @@ class GroupEventEngine
 	/** Client thread, each tick and at a session's end: a login's held minute, posted or dropped as a burst. */
 	private void releaseBursts(long now)
 	{
+		logDedupe.due(now).forEach(this::own);
 		postHeld(ownBurst.due(now), broadcastBurst.due(now));
 	}
 
