@@ -70,6 +70,34 @@ public class EventDetectTest
 	}
 
 	@Test
+	public void ignoreEntriesMatchAnywhereInTheNameWithoutCase()
+	{
+		assertTrue(EventDetect.ignoredByList("Warrior guild token", "token"));
+		assertTrue(EventDetect.ignoredByList("Warrior guild token", "Warrior"));
+		assertTrue(EventDetect.ignoredByList("Warrior guild token", "TOKEN"));
+		assertTrue(EventDetect.ignoredByList("Clue scroll (easy)", EventDetect.DEFAULT_UNTRADEABLE_IGNORE));
+		assertTrue(EventDetect.ignoredByList("Warrior guild token", "war*token"));
+		assertFalse(EventDetect.ignoredByList("Warrior guild token", "token*war"));
+		assertFalse(EventDetect.ignoredByList("Dark totem", "token, clue scroll"));
+		assertFalse(EventDetect.ignoredByList("Dark totem", ""));
+		assertFalse(EventDetect.ignoredByList("Dark totem", null));
+	}
+
+	@Test
+	public void aMembersUniqueFollowsTheViewersIgnoreList()
+	{
+		GroupEvent drop = GroupEvent.of(GroupEvent.Type.UNIQUE, NOW, "Alex").text("Animated armour")
+			.items(items(FakeItems.SHARK, 2, FakeItems.COAL, 1)).build();
+		assertNull(GroupEventEngine.viewerUnique(drop, items, "shark, coal"));
+		GroupEvent partly = GroupEventEngine.viewerUnique(drop, items, "SHARK");
+		assertEquals(items(FakeItems.COAL, 1), partly.items);
+		assertEquals("Alex", partly.member);
+		assertTrue(drop == GroupEventEngine.viewerUnique(drop, items, ""));
+		GroupEvent pet = GroupEvent.of(GroupEvent.Type.PET, NOW, "Alex").text("Rocky").build();
+		assertTrue(pet == GroupEventEngine.viewerUnique(pet, items, "shark"));
+	}
+
+	@Test
 	public void theDefaultIgnoreListLeavesRealUniquesIn()
 	{
 		assertTrue(EventDetect.DEFAULT_UNTRADEABLE_IGNORE.contains("Clue scroll"));

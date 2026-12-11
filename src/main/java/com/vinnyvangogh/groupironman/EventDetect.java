@@ -93,11 +93,65 @@ final class EventDetect
 				continue;
 			}
 			String name = lookup.name(e.getKey()).toLowerCase(Locale.ROOT);
-			if (skip.stream().noneMatch(name::startsWith))
+			if (!ignored(name, skip))
 			{
 				out.put(e.getKey(), e.getValue());
 			}
 		}
 		return out;
+	}
+
+	/** Whether a name matches any ignore entry; names and entries are already lower case. */
+	static boolean ignored(String lowerName, List<String> lowerEntries)
+	{
+		for (String entry : lowerEntries)
+		{
+			if (entry.indexOf('*') < 0)
+			{
+				if (lowerName.contains(entry))
+				{
+					return true;
+				}
+			}
+			else if (wildcard(lowerName, entry))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/** Whether the item name is on the comma list; case-insensitive, substring, '*' wildcards. */
+	static boolean ignoredByList(String itemName, String ignore)
+	{
+		List<String> skip = new ArrayList<>();
+		for (String s : (ignore == null ? "" : ignore).split(","))
+		{
+			if (!s.trim().isEmpty())
+			{
+				skip.add(s.trim().toLowerCase(Locale.ROOT));
+			}
+		}
+		return itemName != null && ignored(itemName.toLowerCase(Locale.ROOT), skip);
+	}
+
+	/** '*' matches any run of characters; the pattern may match anywhere in the name. */
+	private static boolean wildcard(String name, String pattern)
+	{
+		int at = 0;
+		for (String part : pattern.split("\\*", -1))
+		{
+			if (part.isEmpty())
+			{
+				continue;
+			}
+			int found = name.indexOf(part, at);
+			if (found < 0)
+			{
+				return false;
+			}
+			at = found + part.length();
+		}
+		return true;
 	}
 }

@@ -762,7 +762,39 @@ class GroupEventEngine
 			// offline grace, would be a second, late line.
 			return;
 		}
-		router.route(event, false, settings, group.lookup);
+		// The viewer's own "Untradeables to ignore" decides what shows or posts from this client, whoever dropped it.
+		GroupEvent shown = viewerUnique(event, group.lookup, config.eventUntradeableIgnore());
+		if (shown == null)
+		{
+			return;
+		}
+		router.route(shown, false, settings, group.lookup);
+	}
+
+	/**
+	 * A member's unique less the items the viewer ignores; null when none are left. Other events pass through.
+	 * Clients post to Discord only the events they route themselves, so each client's own list applies to what it
+	 * shows and posts; a member's own client applies their list before sharing.
+	 */
+	static GroupEvent viewerUnique(GroupEvent event, ItemLookup lookup, String ignore)
+	{
+		if (event.type != Type.UNIQUE)
+		{
+			return event;
+		}
+		Map<Integer, Integer> kept = new TreeMap<>();
+		for (Map.Entry<Integer, Integer> e : event.items.entrySet())
+		{
+			if (!EventDetect.ignoredByList(lookup.name(e.getKey()), ignore))
+			{
+				kept.put(e.getKey(), e.getValue());
+			}
+		}
+		if (kept.isEmpty())
+		{
+			return null;
+		}
+		return kept.size() == event.items.size() ? event : event.toBuilder().items(kept).build();
 	}
 
 	/** A member's earlier event, uploaded when they joined the sync: the Log only, no toast and no post. */
