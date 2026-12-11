@@ -77,23 +77,10 @@ final class EventDetect
 	static Map<Integer, Integer> uniques(Map<Integer, Integer> drop, IntPredicate tradeable, ItemLookup lookup,
 		String ignore)
 	{
-		List<String> skip = new ArrayList<>();
-		for (String s : (ignore == null ? "" : ignore).split(","))
-		{
-			if (!s.trim().isEmpty())
-			{
-				skip.add(s.trim().toLowerCase(Locale.ROOT));
-			}
-		}
 		Map<Integer, Integer> out = new TreeMap<>();
 		for (Map.Entry<Integer, Integer> e : drop.entrySet())
 		{
-			if (tradeable.test(e.getKey()))
-			{
-				continue;
-			}
-			String name = lookup.name(e.getKey()).toLowerCase(Locale.ROOT);
-			if (!ignored(name, skip))
+			if (!tradeable.test(e.getKey()) && !ignoredByList(lookup.name(e.getKey()), ignore))
 			{
 				out.put(e.getKey(), e.getValue());
 			}
@@ -101,57 +88,29 @@ final class EventDetect
 		return out;
 	}
 
-	/** Whether a name matches any ignore entry; names and entries are already lower case. */
-	static boolean ignored(String lowerName, List<String> lowerEntries)
+	/** Whether the name is on the comma list: anywhere in the name, any case, '*' matches any run. */
+	static boolean ignoredByList(String name, String ignore)
 	{
-		for (String entry : lowerEntries)
+		String lower = name == null ? "" : name.toLowerCase(Locale.ROOT);
+		for (String entry : (ignore == null ? "" : ignore).toLowerCase(Locale.ROOT).split(","))
 		{
-			if (entry.indexOf('*') < 0)
+			int at = 0;
+			boolean hit = !entry.trim().isEmpty();
+			for (String part : entry.trim().split("\\*"))
 			{
-				if (lowerName.contains(entry))
+				at = part.isEmpty() ? at : lower.indexOf(part, at);
+				if (at < 0)
 				{
-					return true;
+					hit = false;
+					break;
 				}
+				at += part.length();
 			}
-			else if (wildcard(lowerName, entry))
+			if (hit)
 			{
 				return true;
 			}
 		}
 		return false;
-	}
-
-	/** Whether the item name is on the comma list; case-insensitive, substring, '*' wildcards. */
-	static boolean ignoredByList(String itemName, String ignore)
-	{
-		List<String> skip = new ArrayList<>();
-		for (String s : (ignore == null ? "" : ignore).split(","))
-		{
-			if (!s.trim().isEmpty())
-			{
-				skip.add(s.trim().toLowerCase(Locale.ROOT));
-			}
-		}
-		return itemName != null && ignored(itemName.toLowerCase(Locale.ROOT), skip);
-	}
-
-	/** '*' matches any run of characters; the pattern may match anywhere in the name. */
-	private static boolean wildcard(String name, String pattern)
-	{
-		int at = 0;
-		for (String part : pattern.split("\\*", -1))
-		{
-			if (part.isEmpty())
-			{
-				continue;
-			}
-			int found = name.indexOf(part, at);
-			if (found < 0)
-			{
-				return false;
-			}
-			at = found + part.length();
-		}
-		return true;
 	}
 }
