@@ -153,15 +153,18 @@ final class GroupSearch
 	static List<String> searchStyled(String query, List<Source> sources, ItemLookup items, long now, FindStyle style)
 	{
 		Map<String, List<String>> lines = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		Map<String, Integer> ids = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		for (Hit h : hits(query, sources, items))
 		{
 			String when = h.seenAt < 0 ? "" : " (" + BoostText.ago(now, h.seenAt) + ")";
 			lines.computeIfAbsent(h.name, k -> new ArrayList<>()).add(style.place(h) + when);
+			ids.putIfAbsent(h.name, h.itemId);
 		}
 		List<String> out = new ArrayList<>();
 		for (Map.Entry<String, List<String>> e : lines.entrySet())
 		{
-			out.add(FindStyle.paint(e.getKey(), style.item) + ": " + String.join(", ", e.getValue()));
+			out.add(style.icon(ids.get(e.getKey())) + FindStyle.paint(e.getKey(), style.item) + ": "
+				+ String.join(", ", e.getValue()));
 		}
 		return out;
 	}

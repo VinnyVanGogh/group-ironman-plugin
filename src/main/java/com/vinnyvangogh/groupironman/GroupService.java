@@ -177,6 +177,9 @@ class GroupService implements GroupIronmanPanel.Actions
 	private ChatMessageManager chatMessageManager;
 
 	@Inject
+	private net.runelite.client.game.ChatIconManager chatIconManager;
+
+	@Inject
 	private ScheduledExecutorService executor;
 
 	@Inject
@@ -1408,11 +1411,48 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 		resolveNow(roster.knownItemIds());
 		String query = String.join(" ", event.getArguments());
+		List<GroupSearch.Hit> hits = GroupSearch.hits(ItemQuery.normalize(query), roster.searchSources(), lookup);
+		boolean overlay = config.findOverlay() && !hits.isEmpty();
+		if (overlay)
+		{
+			findState.show(FindCommand.plain(query.trim()), hits, System.currentTimeMillis());
+		}
+		else
+		{
+			findState.dismiss();
+		}
+		// With the overlay up the chat lines are optional; with nothing to show them in, they always print.
+		if (overlay && !config.findKeepChat())
+		{
+			return;
+		}
+		FindStyle style = FindStyle.of(config, self);
+		if (config.findChatIcons() && chatIconManager != null)
+		{
+			style = style.withIcons(findIcons::tag);
+		}
 		for (String line : FindCommand.answer(query, roster.searchSources(), roster.log().entries(), lookup,
-			now(), FindStyle.of(config, self)))
+			now(), style))
 		{
 			tell(line);
 		}
+	}
+
+	/** The timed ::find overlay's answer; the plugin's overlay reads it. */
+	final FindOverlayState findState = new FindOverlayState();
+
+	/** Item pictures as chat icons, registered once each (client thread). */
+	private final FindChatIcons findIcons = new FindChatIcons(this::registerChatIcon, FindChatIcons.DEFAULT_CAP);
+
+	/** The chat icon index for the item's picture, or -1 while the picture has not loaded. Client thread. */
+	private int registerChatIcon(int itemId)
+	{
+		java.awt.image.BufferedImage image = itemManager.getImage(itemId);
+		if (!FindIconPixels.loaded(image))
+		{
+			return -1;
+		}
+		return chatIconManager.registerChatIcon(net.runelite.client.util.ImageUtil.resizeImage(image, 16, 14));
 	}
 
 	/**

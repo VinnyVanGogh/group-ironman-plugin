@@ -42,6 +42,22 @@ final class FindStyle
 			config.findMemberBankColour(), config.findStorageColour(), config.findCarriedColour());
 	}
 
+	/** The chat icon tag for an item id ("" for none); null-safe default adds no icons. */
+	private java.util.function.IntFunction<String> icons = id -> "";
+
+	/** This style with an icon tag in front of each item name in {@link GroupSearch#searchStyled}. */
+	FindStyle withIcons(java.util.function.IntFunction<String> tags)
+	{
+		FindStyle s = new FindStyle(self, query, item, yourBank, memberBank, storage, carried);
+		s.icons = tags;
+		return s;
+	}
+
+	String icon(int itemId)
+	{
+		return icons.apply(itemId);
+	}
+
 	boolean isYou(String member)
 	{
 		return !self.isEmpty() && self.equalsIgnoreCase(member);

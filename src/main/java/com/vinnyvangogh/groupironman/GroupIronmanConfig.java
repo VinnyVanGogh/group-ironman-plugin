@@ -761,6 +761,47 @@ public interface GroupIronmanConfig extends Config
 		return false;
 	}
 
+	@ConfigItem(keyName = "findChatIcons", name = "::find item icons in chat",
+		description = "Puts each item's picture in front of its name in the ::find chat lines. Falls back to text"
+			+ " for items past the first 200 pictures.", section = inGameSection, position = 61)
+	default boolean findChatIcons()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "findKeepChat", name = "::find chat lines",
+		description = "Keeps the ::find answer in the chatbox. Turn off to see it only in the overlay (needs the"
+			+ " ::find overlay on).", section = inGameSection, position = 62)
+	default boolean findKeepChat()
+	{
+		return true;
+	}
+
+	@ConfigItem(keyName = "findOverlay", name = "::find overlay",
+		description = "Also shows the ::find answer as a panel with item pictures. Shift + right-click it to"
+			+ " dismiss.", section = inGameSection, position = 63)
+	default boolean findOverlay()
+	{
+		return false;
+	}
+
+	@ConfigItem(keyName = "findOverlaySeconds", name = "::find overlay time (seconds)",
+		description = "How long the ::find overlay stays before it goes away.", section = inGameSection,
+		position = 64)
+	@Range(min = 5, max = 300)
+	default int findOverlaySeconds()
+	{
+		return 60;
+	}
+
+	@ConfigItem(keyName = "findOverlayRows", name = "::find overlay rows",
+		description = "The most items the ::find overlay lists.", section = inGameSection, position = 65)
+	@Range(min = 1, max = 20)
+	default int findOverlayRows()
+	{
+		return 8;
+	}
+
 	@ConfigItem(keyName = "overlayValuableDrop", name = "Banner: Valuable drop",
 		description = "Worth over the Thresholds value.", section = inGameSection, position = 7)
 	default boolean overlayValuableDrop()

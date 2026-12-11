@@ -93,6 +93,8 @@ public class GroupIronmanPlugin extends Plugin
 	private OverlayManager overlayManager;
 
 	SyncReminder syncReminder;
+	/** The timed ::find panel; its Shift + right-click Dismiss clears {@code group.findState}. */
+	private FindOverlay findOverlay;
 	/** The sync-off chat line goes out once per login, the banner stays until synced. */
 	private boolean syncRemindedThisLogin;
 
@@ -168,6 +170,8 @@ public class GroupIronmanPlugin extends Plugin
 		syncReminder = new SyncReminder(this);
 		syncRemindedThisLogin = false;
 		overlayManager.add(syncReminder);
+		findOverlay = new FindOverlay(group.findState, config, itemManager::getImage, group::self);
+		overlayManager.add(findOverlay);
 		for (MemberPlayerOverlay.Layer l : MemberPlayerOverlay.Layer.values())
 		{
 			MemberPlayerOverlay o = new MemberPlayerOverlay(config, () -> visibleMembers, l);
@@ -241,6 +245,12 @@ public class GroupIronmanPlugin extends Plugin
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{
+		if (findOverlay != null && click.getOverlay() == findOverlay
+			&& FindOverlay.DISMISS.equals(click.getEntry().getOption()))
+		{
+			group.findState.dismiss();
+			return;
+		}
 		if (syncReminder != null && click.getOverlay() == syncReminder
 			&& SyncReminder.JOIN.equals(click.getEntry().getOption()))
 		{
@@ -307,6 +317,12 @@ public class GroupIronmanPlugin extends Plugin
 			overlayManager.remove(syncReminder);
 			syncReminder = null;
 		}
+		if (findOverlay != null)
+		{
+			overlayManager.remove(findOverlay);
+			findOverlay = null;
+		}
+		group.findState.dismiss();
 		memberOverlays.forEach(overlayManager::remove);
 		memberOverlays.clear();
 		memberColours = Collections.emptyMap();
