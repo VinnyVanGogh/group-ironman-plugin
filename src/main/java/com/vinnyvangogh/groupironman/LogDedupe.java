@@ -6,56 +6,46 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 /** A first untradeable is a unique and a new log slot: keep the slot line, hold the unique {@link #WINDOW_MS}. */
 final class LogDedupe
 {
 	static final long WINDOW_MS = 3000;
 
-	private final List<Object[]> held = new ArrayList<>();
+	private final Map<GroupEvent, Long> held = new LinkedHashMap<>();
 	private final Map<String, Long> slots = new HashMap<>();
 
 	void unique(GroupEvent event, ItemLookup lookup, long now)
 	{
-		slots.values().removeIf(at -> now - at > WINDOW_MS);
-		GroupEvent rest = strip(event, lookup, now);
-		if (rest != null)
-		{
-			held.add(new Object[] {rest, now + WINDOW_MS});
-		}
+		held.put(event, now + WINDOW_MS);
+		slot(null, lookup, now);
 	}
 
 	void slot(String item, ItemLookup lookup, long now)
 	{
-		slots.put(item.toLowerCase(Locale.ROOT), now);
-		for (Object[] h : new ArrayList<>(held))
+		slots.values().removeIf(at -> now - at > WINDOW_MS);
+		if (item != null)
 		{
-			h[0] = strip((GroupEvent) h[0], lookup, now);
-			if (h[0] == null)
-			{
-				held.remove(h);
-			}
+			slots.put(item.toLowerCase(Locale.ROOT), now);
 		}
+		Map<GroupEvent, Long> old = new LinkedHashMap<>(held);
+		held.clear();
+		old.forEach((e, due) ->
+		{
+			Map<Integer, Integer> kept = new TreeMap<>(e.items);
+			kept.keySet().removeIf(id -> slots.containsKey(String.valueOf(lookup.name(id)).toLowerCase(Locale.ROOT)));
+			if (!kept.isEmpty())
+			{
+				held.put(kept.size() == e.items.size() ? e : e.toBuilder().items(kept).build(), due);
+			}
+		});
 	}
 
 	List<GroupEvent> due(long now)
 	{
 		List<GroupEvent> out = new ArrayList<>();
-		held.removeIf(h -> (long) h[1] <= now && out.add((GroupEvent) h[0]));
+		held.entrySet().removeIf(h -> h.getValue() <= now && out.add(h.getKey()));
 		return out;
-	}
-
-	private GroupEvent strip(GroupEvent event, ItemLookup lookup, long now)
-	{
-		Map<Integer, Integer> kept = new LinkedHashMap<>();
-		event.items.forEach((id, n) ->
-		{
-			Long at = slots.get(String.valueOf(lookup.name(id)).toLowerCase(Locale.ROOT));
-			if (at == null || now - at > WINDOW_MS)
-			{
-				kept.put(id, n);
-			}
-		});
-		return kept.isEmpty() ? null : kept.equals(event.items) ? event : event.toBuilder().items(kept).build();
 	}
 }

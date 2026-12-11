@@ -1,7 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -94,10 +93,9 @@ final class EventDetect
 	{
 		for (String entry : (ignore == null ? "" : ignore).split(","))
 		{
-			String[] parts = entry.trim().split("\\*", -1);
-			parts = Arrays.stream(parts).map(Pattern::quote).toArray(String[]::new);
-			if (!entry.trim().isEmpty() && Pattern.compile(String.join(".*", parts), Pattern.CASE_INSENSITIVE)
-				.matcher(name == null ? "" : name).find())
+			String e = entry.trim();
+			if (!e.isEmpty() && Pattern.compile(Pattern.quote(e).replace("*", "\\E.*\\Q"), Pattern.CASE_INSENSITIVE)
+				.matcher(String.valueOf(name)).find())
 			{
 				return true;
 			}
