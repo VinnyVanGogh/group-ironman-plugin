@@ -52,7 +52,7 @@ final class MemberPlayerOverlay extends Overlay
 		return inWilderness || WorldType.isPvpWorld(worldTypes);
 	}
 
-	private static Color colourForKey(Map<String, Color> roster, String name, String selfKey)
+	static Color colourForKey(Map<String, Color> roster, String name, String selfKey)
 	{
 		String key = GroupMembers.key(name);
 		return key.isEmpty() || key.equals(selfKey) ? null : roster.get(key);

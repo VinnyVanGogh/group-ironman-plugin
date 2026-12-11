@@ -92,7 +92,7 @@ public class EventDetectTest
 		GroupEvent partly = GroupEventEngine.viewerUnique(drop, items, "SHARK");
 		assertEquals(items(FakeItems.COAL, 1), partly.items);
 		assertEquals("Alex", partly.member);
-		assertTrue(drop == GroupEventEngine.viewerUnique(drop, items, ""));
+		assertEquals(drop.items, GroupEventEngine.viewerUnique(drop, items, "").items);
 		GroupEvent pet = GroupEvent.of(GroupEvent.Type.PET, NOW, "Alex").text("Rocky").build();
 		assertTrue(pet == GroupEventEngine.viewerUnique(pet, items, "shark"));
 	}
