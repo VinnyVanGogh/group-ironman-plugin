@@ -214,35 +214,7 @@ final class GroupSearch
 	 */
 	static List<String> history(String query, List<StorageChange> log, ItemLookup items, long now, int limit)
 	{
-		List<String> out = new ArrayList<>();
-		ItemQuery q = ItemQuery.parse(query);
-		if (q == null)
-		{
-			return out;
-		}
-		for (StorageChange c : log)
-		{
-			if (out.size() >= limit)
-			{
-				break;
-			}
-			Map<Integer, Integer> took = matching(c.took(), q, items);
-			Map<Integer, Integer> deposited = matching(c.deposited(), q, items);
-			List<String> parts = new ArrayList<>();
-			if (!took.isEmpty())
-			{
-				parts.add("took " + StorageLog.describe(took, items) + " from storage");
-			}
-			if (!deposited.isEmpty())
-			{
-				parts.add("deposited " + StorageLog.describe(deposited, items) + " into storage");
-			}
-			if (!parts.isEmpty())
-			{
-				out.add(c.member() + " " + String.join(", ", parts) + " (" + BoostText.ago(now, c.at()) + ")");
-			}
-		}
-		return out;
+		return historyStyled(query, log, items, now, limit, FindStyle.PLAIN);
 	}
 
 	private static Map<Integer, Integer> matching(Map<Integer, Integer> counts, ItemQuery q, ItemLookup items)
