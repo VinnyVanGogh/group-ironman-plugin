@@ -779,7 +779,7 @@ class GroupEventEngine
 			return event;
 		}
 		Map<Integer, Integer> kept = EventDetect.uniques(event.items, id -> false, lookup, ignore);
-		return kept.isEmpty() ? null : kept.equals(event.items) ? event : event.toBuilder().items(kept).build();
+		return kept.isEmpty() ? null : event.toBuilder().items(kept).build();
 	}
 
 	/** A member's earlier event, uploaded when they joined the sync: the Log only, no toast and no post. */
