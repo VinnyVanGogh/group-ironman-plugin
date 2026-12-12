@@ -45,6 +45,7 @@ final class GroupRoster
 	private final Map<String, MemberStats> stats = new ConcurrentHashMap<>();
 	private final Map<String, MemberExtras> extras = new ConcurrentHashMap<>();
 	private final Map<String, Long> heard = new ConcurrentHashMap<>();
+	private final Map<String, Long> onlineSince = new ConcurrentHashMap<>();
 	private final Map<String, LastSeen> seen = new ConcurrentHashMap<>();
 	private final Set<String> strangers = ConcurrentHashMap.newKeySet();
 	private final StorageLog log = new StorageLog();
@@ -96,7 +97,18 @@ final class GroupRoster
 	/** Something arrived from {@code member} at {@code at}. Only ever moves forward. */
 	void heard(String member, long at)
 	{
+		Long before = heard.get(member);
+		if (before == null || !Presence.online(before, at))
+		{
+			onlineSince.put(member, at);
+		}
 		heard.merge(member, at, Math::max);
+	}
+
+	/** When {@code member} came online after a gap, by this client's clock; 0 when never heard. */
+	long onlineSince(String member)
+	{
+		return onlineSince.getOrDefault(member, 0L);
 	}
 
 	Map<String, Long> lastHeard()
@@ -277,6 +289,7 @@ final class GroupRoster
 		storage = null;
 		extras.clear();
 		heard.clear();
+		onlineSince.clear();
 		seen.clear();
 		events.clear();
 		feed.clear();
@@ -294,7 +307,7 @@ final class GroupRoster
 		events.entries().forEach(e -> { if (drop.test(e.member)) hit.add(e.member); });
 		feed.entries().forEach(e -> { if (drop.test(e.member)) hit.add(e.member); });
 		log.entries().forEach(c -> { if (drop.test(c.member())) hit.add(c.member()); });
-		for (Map<String, ?> m : Arrays.asList(banks, carried, stats, extras, heard, seen, activities))
+		for (Map<String, ?> m : Arrays.asList(banks, carried, stats, extras, heard, onlineSince, seen, activities))
 		{
 			m.keySet().removeIf(n -> drop.test(n) && (hit.add(n) || true));
 		}

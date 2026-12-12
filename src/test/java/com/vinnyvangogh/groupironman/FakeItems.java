@@ -29,6 +29,7 @@ final class FakeItems implements ItemLookup
 	static final int LOGS = 1511;
 	static final int DRAGON_WARHAMMER = 13576;
 	static final int AIR_RUNE = 556;
+	static final int RING_OF_WEALTH_4 = 11980;
 
 	private final Map<Integer, String> names = new HashMap<>();
 	private final Map<Integer, Long> prices = new HashMap<>();
@@ -56,6 +57,7 @@ final class FakeItems implements ItemLookup
 		add(LOGS, "Logs", 50);
 		add(DRAGON_WARHAMMER, "Dragon warhammer", 0);
 		add(AIR_RUNE, "Air rune", 5);
+		add(RING_OF_WEALTH_4, "Ring of wealth (4)", 0);
 	}
 
 	/** The two melee weapons the table has, as RuneLite's item stats would class them. */

@@ -187,7 +187,24 @@ public class TooltipAndChargesTest
 			Collections.emptyMap(), charges("Ring of dueling(6)", "Games necklace(3)"));
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, GroupCodec.encodeCarried(GSON, sent));
 		assertEquals(sent.charges, d.carried.charges);
-		assertEquals("Games necklace 3, Ring of dueling 6", JewelleryCharges.text(d.carried.charges));
+		// Drawn on each item's own icon, matched by the item's name (RUNELITE-527).
+		assertEquals(6, JewelleryCharges.on("Ring of dueling(6)", d.carried.charges));
+		assertEquals(3, JewelleryCharges.on("Games necklace(3)", d.carried.charges));
+	}
+
+	@Test
+	public void chargesFindTheirIconByNameVariant()
+	{
+		Map<String, Integer> c = charges("Ring of wealth (i5)");
+		assertEquals(5, JewelleryCharges.on("Ring of wealth (i5)", c));
+		assertEquals(5, JewelleryCharges.on("RING OF WEALTH (I5)", c));
+		Map<String, Integer> binding = Collections.singletonMap("Binding necklace", 12);
+		assertEquals(12, JewelleryCharges.on("Binding necklace", binding));
+		// Not jewellery, a potion with doses, nothing shared, or no name: no number.
+		assertEquals(-1, JewelleryCharges.on("Abyssal whip", c));
+		assertEquals(-1, JewelleryCharges.on("Prayer potion(4)", c));
+		assertEquals(-1, JewelleryCharges.on("Ring of wealth (i5)", Collections.emptyMap()));
+		assertEquals(-1, JewelleryCharges.on(null, c));
 	}
 
 	@Test

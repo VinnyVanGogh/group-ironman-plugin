@@ -47,20 +47,23 @@ public class ProgressViewTest
 	}
 
 	@Test
-	public void cardLinesShowQuestsDiariesAndBests()
+	public void cardLinesShowBestsAndQuestsMoveToOrbTooltips()
 	{
 		List<String> lines = view().cardLines("GIM2", 5);
-		assertEquals("Quest points 200 · 2 quests done, 1 started", lines.get(0));
-		assertEquals("Achievement diaries 2/48", lines.get(1));
+		assertEquals(2, lines.size());
 		assertTrue(lines.contains("Zulrah best 1:05.0"));
 		assertTrue(lines.contains("Vorkath best 1:30.0"));
+		assertEquals("Quest points 200 · 2 quests done, 1 started", view().questTooltip("GIM2"));
+		assertEquals("Achievement diaries 2/48", view().diaryTooltip("GIM2"));
+		assertNull(view().questTooltip("Stranger"));
+		assertNull(view().diaryTooltip("Stranger"));
 	}
 
 	@Test
 	public void cardLinesCapTheBossesAndSayHowManyMoreAreElsewhere()
 	{
 		List<String> lines = view().cardLines("GIM2", 1);
-		assertEquals(3 + 1, lines.size());
+		assertEquals(1 + 1, lines.size());
 		assertTrue(lines.get(lines.size() - 1).startsWith("+1 more"));
 	}
 

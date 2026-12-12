@@ -225,8 +225,8 @@ final class PanelModel
 		 * or null for shared stats or nothing at all.
 		 */
 		final String source;
-		/** "Ring of dueling 6, Games necklace 3": jewellery charges the member shares, or null. */
-		final String charges;
+		/** Jewellery charges the member shares, by label ("Ring of dueling" to 6), drawn on the items' icons. */
+		final Map<String, Integer> charges;
 		/** Short chips for poison, venom and disease ("Poisoned ~2m10s"); empty when clear or not shared. */
 		List<String> effects = Collections.emptyList();
 		/** The chips' tooltip lines, with what the game does not say about time left. */
@@ -245,9 +245,9 @@ final class PanelModel
 		}
 
 		MemberCard(String name, boolean you, boolean online, String status, List<Bar> bars, List<SkillCell> skills,
-			List<ItemGroup> items, String seedVault, String source, String charges)
+			List<ItemGroup> items, String seedVault, String source, Map<String, Integer> charges)
 		{
-			this.charges = charges;
+			this.charges = charges == null ? Collections.emptyMap() : charges;
 			this.name = name;
 			this.you = you;
 			this.online = online;
@@ -433,7 +433,7 @@ final class PanelModel
 			List<ItemGroup> held = itemGroups(carried.get(name), extras.get(name), items);
 			String vault = seedVault(extras.get(name), now);
 			GroupCodec.Carried worn = carried.get(name);
-			String charges = worn == null || worn.charges.isEmpty() ? null : JewelleryCharges.text(worn.charges);
+			Map<String, Integer> charges = worn == null ? null : worn.charges;
 			MemberCard card = s != null
 				? new MemberCard(name, you, online, st, bars(s), skills(s), held, vault, null, charges)
 				: fromHiscores(name, you, online, st, held, vault, group.hiscores(), now, charges);
@@ -468,7 +468,7 @@ final class PanelModel
 	 * only. Items are whatever they shared before, or none: nothing is made up.
 	 */
 	private static MemberCard fromHiscores(String name, boolean you, boolean online, String status,
-		List<ItemGroup> held, String vault, HiscoreBook hiscores, long now, String charges)
+		List<ItemGroup> held, String vault, HiscoreBook hiscores, long now, Map<String, Integer> charges)
 	{
 		HiscoreBook.Entry h = hiscores.entry(name);
 		List<Bar> bars = h != null && online ? hiscoreBars(h) : new ArrayList<>();

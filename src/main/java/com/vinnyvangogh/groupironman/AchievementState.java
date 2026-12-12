@@ -33,12 +33,83 @@ final class AchievementState
 	private final Set<String> started;
 	private final Map<String, Integer> diaries;
 
+	/** Combat task points, tier (0 none, 1 easy up to 6 grandmaster), log slots and log size; -1 when not sent. */
+	private final int caPoints;
+	private final int caTier;
+	private final int clogSlots;
+	private final int clogTotal;
+
+	static final int MAX_COUNT = 100_000;
+	static final String[] CA_TIERS = {"None", "Easy", "Medium", "Hard", "Elite", "Master", "Grandmaster"};
+
 	private AchievementState(int qp, Set<String> finished, Set<String> started, Map<String, Integer> diaries)
+	{
+		this(qp, finished, started, diaries, -1, -1, -1, -1);
+	}
+
+	private AchievementState(int qp, Set<String> finished, Set<String> started, Map<String, Integer> diaries,
+		int caPoints, int caTier, int clogSlots, int clogTotal)
 	{
 		this.questPoints = qp;
 		this.finished = Collections.unmodifiableSet(finished);
 		this.started = Collections.unmodifiableSet(started);
 		this.diaries = Collections.unmodifiableMap(diaries);
+		this.caPoints = count(caPoints);
+		this.caTier = caTier < 0 || caTier >= CA_TIERS.length ? -1 : caTier;
+		this.clogSlots = count(clogSlots);
+		this.clogTotal = count(clogTotal);
+	}
+
+	private static int count(int n)
+	{
+		return n < 0 || n > MAX_COUNT ? -1 : n;
+	}
+
+	/** This state with combat task and collection log counts; -1 for any not known. */
+	AchievementState withTasks(int caPoints, int caTier, int clogSlots, int clogTotal)
+	{
+		return new AchievementState(questPoints, new TreeSet<>(finished), new TreeSet<>(started),
+			new TreeMap<>(diaries), caPoints, caTier, clogSlots, clogTotal);
+	}
+
+	/** Combat task points, -1 when not sent (an older client). */
+	int caPoints()
+	{
+		return caPoints;
+	}
+
+	/** 0 none, 1 easy up to 6 grandmaster; -1 when not sent. */
+	int caTier()
+	{
+		return caTier;
+	}
+
+	int clogSlots()
+	{
+		return clogSlots;
+	}
+
+	int clogTotal()
+	{
+		return clogTotal;
+	}
+
+	/** The tier reached with {@code points}, from the tier thresholds the game holds; -1 when they are not loaded. */
+	static int caTier(int points, int... thresholds)
+	{
+		if (points < 0 || thresholds.length == 0 || thresholds[0] <= 0)
+		{
+			return -1;
+		}
+		int tier = 0;
+		for (int t : thresholds)
+		{
+			if (t > 0 && points >= t)
+			{
+				tier++;
+			}
+		}
+		return tier;
 	}
 
 	static AchievementState of(int qp, Collection<String> finished, Collection<String> started,
@@ -141,12 +212,13 @@ final class AchievementState
 		}
 		AchievementState a = (AchievementState) o;
 		return questPoints == a.questPoints && finished.equals(a.finished) && started.equals(a.started)
-			&& diaries.equals(a.diaries);
+			&& diaries.equals(a.diaries) && caPoints == a.caPoints && caTier == a.caTier && clogSlots == a.clogSlots
+			&& clogTotal == a.clogTotal;
 	}
 
 	@Override
 	public int hashCode()
 	{
-		return Objects.hash(questPoints, finished, started, diaries);
+		return Objects.hash(questPoints, finished, started, diaries, caPoints, caTier, clogSlots, clogTotal);
 	}
 }

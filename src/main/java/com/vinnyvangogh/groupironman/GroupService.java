@@ -535,6 +535,41 @@ class GroupService implements GroupIronmanPanel.Actions
 		return compare.installed();
 	}
 
+	/** Location tab: where the world map centres when it is next open; null when nothing is asked. */
+	private volatile WorldPoint mapFocus;
+
+	/**
+	 * Location tab click: centres the world map on the member now if it is open, else when the player opens it.
+	 * The map is never opened for them: that would be input the game did not get from the player.
+	 */
+	@Override
+	public void showOnMap(String member, int x, int y, int plane)
+	{
+		mapFocus = new WorldPoint(x, y, plane);
+		clientThread.invokeLater(this::applyMapFocus);
+	}
+
+	/** Client thread: moves an open world map to the asked point, once. */
+	private void applyMapFocus()
+	{
+		WorldPoint at = mapFocus;
+		if (at == null || client.getWidget(InterfaceID.Worldmap.MAP_CONTAINER) == null || client.getWorldMap() == null)
+		{
+			return;
+		}
+		mapFocus = null;
+		client.getWorldMap().setWorldMapPositionTarget(at);
+	}
+
+	/** Location tab menu: asks the Shortest Path plugin, if installed, for a route; nothing happens without it. */
+	@Override
+	public void walkTo(int x, int y, int plane)
+	{
+		Map<String, Object> data = new HashMap<>();
+		data.put("target", new WorldPoint(x, y, plane));
+		post(new PluginMessage("shortestpath", "path", data));
+	}
+
 	/** Compare tab's button: hand Player Compare the group as it is now and ask it to show the group view. */
 	@Override
 	public void openCompare()
@@ -1155,6 +1190,11 @@ class GroupService implements GroupIronmanPanel.Actions
 			// The "before" is the first contents the server sends after opening,
 			// not whatever the container held from an earlier visit.
 			storage.open();
+		}
+		else if (event.getGroupId() == InterfaceID.WORLDMAP && mapFocus != null)
+		{
+			// Opened after a Location tab click: centre it once the map has laid itself out.
+			clientThread.invokeLater(this::applyMapFocus);
 		}
 	}
 
@@ -2953,8 +2993,17 @@ class GroupService implements GroupIronmanPanel.Actions
 				started.add(q.getName());
 			}
 		}
+		int ca = client.getVarbitValue(VarbitID.CA_POINTS);
+		int caTier = AchievementState.caTier(ca, client.getVarbitValue(VarbitID.CA_THRESHOLD_EASY),
+			client.getVarbitValue(VarbitID.CA_THRESHOLD_MEDIUM), client.getVarbitValue(VarbitID.CA_THRESHOLD_HARD),
+			client.getVarbitValue(VarbitID.CA_THRESHOLD_ELITE), client.getVarbitValue(VarbitID.CA_THRESHOLD_MASTER),
+			client.getVarbitValue(VarbitID.CA_THRESHOLD_GRANDMASTER));
+		// The log's size is only set once the collection log has been opened this session: 0 is "not read yet".
+		int clogTotal = client.getVarpValue(net.runelite.api.gameval.VarPlayerID.COLLECTION_COUNT_MAX);
+		int clogSlots = clogTotal > 0 ? client.getVarpValue(net.runelite.api.gameval.VarPlayerID.COLLECTION_COUNT) : -1;
 		return AchievementCapture.state(client.getVarpValue(net.runelite.api.gameval.VarPlayerID.QP), finished,
-			started, EventWatchers.diaryVarbits(), client::getVarbitValue);
+			started, EventWatchers.diaryVarbits(), client::getVarbitValue)
+			.withTasks(ca, caTier, clogSlots, clogTotal > 0 ? clogTotal : -1);
 	}
 
 	/** Kept for the panel: is any group feature on; false shows its "everything is off" notice. */

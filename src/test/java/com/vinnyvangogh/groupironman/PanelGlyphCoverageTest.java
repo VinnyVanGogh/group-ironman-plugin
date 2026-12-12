@@ -18,8 +18,8 @@ import static org.junit.Assert.assertTrue;
  */
 public class PanelGlyphCoverageTest
 {
-	private static final String[] TABS = {"Group", "Banks", "Storage", "Find", "Log", "Activities", "Compare",
-		"Shopping", "Gear", "Settings"};
+	private static final String[] TABS = {"Group", "Banks", "Storage", "Find", "Location", "Quests", "Log",
+		"Activities", "Gear", "Compare", "Shopping", "Settings"};
 
 	@Test
 	public void noLabelButtonOrTooltipHasACharacterTheRuneLiteFontCannotDraw()

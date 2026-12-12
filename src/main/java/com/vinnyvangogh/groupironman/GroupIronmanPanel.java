@@ -73,7 +73,7 @@ import net.runelite.client.ui.components.IconTextField;
 class GroupIronmanPanel extends PluginPanel
 {
 	/** What the buttons in the header, and in the Settings tab, do. */
-	interface Actions extends GroupSettingsTab.Actions, GearTab.Actions
+	interface Actions extends GroupSettingsTab.Actions, GearTab.Actions, LocationTab.Actions
 	{
 		/** Compare tab: hand the group to Player Compare and show its group view. */
 		default void openCompare()
@@ -175,6 +175,8 @@ class GroupIronmanPanel extends PluginPanel
 	private static final Color DISEASE = new Color(0xD8, 0xB0, 0x40);
 	private static final Color RUN = new Color(0xC8, 0xA0, 0x2A);
 	private static final Color SPEC = new Color(0x3A, 0x9A, 0x4A);
+	private static final Color QUEST_ORB = new Color(0x4A, 0x7A, 0xC8);
+	private static final Color DIARY_ORB = new Color(0x8A, 0x6A, 0x3A);
 	static final Color MUTED = ColorScheme.LIGHT_GRAY_COLOR.darker();
 	/** At most one data-driven redraw of the Banks or Storage tab per this long; a click or keystroke is never held. */
 	static final long GRID_REDRAW_GAP_MS = 1000;
@@ -197,6 +199,10 @@ class GroupIronmanPanel extends PluginPanel
 	private final Actions actions;
 	private final GroupSettingsTab settingsTab;
 	private final GearTab gearTab;
+	private final LocationTab locationTab;
+	private final QuestsTab questsTab;
+	/** Every quest the game knows, by name, for the Quests grid; read once (an enum, no client call). */
+	private static final List<String> QUESTS = questNames();
 
 	private final JPanel header = new Column();
 	private final CardLayout cards = new CardLayout();
@@ -206,6 +212,7 @@ class GroupIronmanPanel extends PluginPanel
 	private final IconTextField storageFilter = searchBar("Filter storage by item name");
 	private final IconTextField findQuery = searchBar("Item name, e.g. guam or ppot");
 	private final IconTextField logQuery = searchBar("Search the log: member, item, place or text");
+	private final IconTextField questQuery = searchBar("Find a quest or diary area");
 	/** Ticked category chips; none ticked shows every category. */
 	private final Set<GroupEvent.Category> logCategories = EnumSet.noneOf(GroupEvent.Category.class);
 	private final JComboBox<String> logMember = new JComboBox<>();
@@ -292,6 +299,8 @@ class GroupIronmanPanel extends PluginPanel
 		loadOrbIcon(sprites, "Prayer", SpriteID.MINIMAP_ORB_PRAYER_ICON);
 		loadOrbIcon(sprites, "Run", SpriteID.MINIMAP_ORB_RUN_ICON);
 		loadOrbIcon(sprites, "Spec", SpriteID.MINIMAP_ORB_SPECIAL_ICON);
+		loadOrbIcon(sprites, "Quests", net.runelite.api.gameval.SpriteID.SideiconsInterface.QUESTS);
+		loadOrbIcon(sprites, "Diaries", net.runelite.api.gameval.SpriteID.SideiconsInterface.ACHIEVEMENT_DIARIES);
 		for (Map.Entry<Integer, Integer> slot : WornSlotIcons.SPRITES.entrySet())
 		{
 			sprites.getSpriteAsync(slot.getValue(), 0, image ->
@@ -309,23 +318,33 @@ class GroupIronmanPanel extends PluginPanel
 		this.actions = actions;
 		this.settingsTab = new GroupSettingsTab(actions, this::redraw);
 		this.gearTab = new GearTab(actions, this::redraw);
+		this.locationTab = new LocationTab(actions);
+		this.questsTab = new QuestsTab(this::redraw);
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 
 		JPanel top = new Column();
 		top.add(header);
-		top.add(tabBar("Group", "Banks", "Storage", "Find", "Log", "Activities", "Compare", "Shopping", "Gear", "Settings"));
+		// Twelve tabs, four rows of three (RUNELITE-527): the everyday ones first, the doors to companions and
+		// Settings last.
+		top.add(tabBar("Group", "Banks", "Storage", "Find", "Location", "Quests", "Log", "Activities", "Gear",
+			"Compare", "Shopping", "Settings"));
 		add(top, BorderLayout.NORTH);
 
 		addTab("Group", null);
 		addTab("Banks", gridControls(bankFilter, c -> bankCategory = c, showAllToggle()));
 		addTab("Storage", gridControls(storageFilter, c -> storageCategory = c, null));
 		addTab("Find", findControls());
+		addTab("Location", null);
+		JPanel questControls = new Column();
+		questControls.add(questQuery);
+		questControls.add(questsTab.controls());
+		addTab("Quests", questControls);
 		addTab("Log", logControls());
 		addTab("Activities", activityFilters());
+		addTab("Gear", null);
 		addTab("Compare", null);
 		addTab("Shopping", null);
-		addTab("Gear", null);
 		addTab("Settings", null);
 		add(views, BorderLayout.CENTER);
 		banksView = new BanksTabView(tabs.get("Banks"), bankFolds, this::paintCell, GRID_COLUMNS, MAX_GRID_ITEMS,
@@ -547,6 +566,14 @@ class GroupIronmanPanel extends PluginPanel
 			case "Gear":
 				drawGear(tab, v);
 				break;
+			case "Location":
+				locationTab.draw(tab, LocationRows.rows(v.members.names(), v.group.allStats(), v.group.lastHeard(),
+					v.group::onlineSince, v.regions, v.self, now), now);
+				break;
+			case "Quests":
+				questsTab.draw(tab, v.progress, questMembers(v), QUESTS, v.group.feed().entries(),
+					questQuery.getText(), now);
+				break;
 			case "Settings":
 				drawSettings(tab, v, now);
 				break;
@@ -582,6 +609,52 @@ class GroupIronmanPanel extends PluginPanel
 		tab.add(heading("Compare"));
 		tab.add(text("Your group's levels, bosses, banked XP and gear open in Player Compare.", MUTED));
 		tab.add(compareButton());
+	}
+
+	/** The Quests grid's columns: you, then the roster and anyone who shared progress, by name. */
+	private static List<String> questMembers(View v)
+	{
+		java.util.Set<String> names = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		names.addAll(v.members.names());
+		names.addAll(v.progress.members());
+		List<String> out = new ArrayList<>();
+		for (String n : names)
+		{
+			if (n.equalsIgnoreCase(v.self))
+			{
+				out.add(0, n);
+			}
+			else
+			{
+				out.add(n);
+			}
+		}
+		return out;
+	}
+
+	private static List<String> questNames()
+	{
+		List<String> out = new ArrayList<>();
+		for (net.runelite.api.Quest q : net.runelite.api.Quest.values())
+		{
+			out.add(q.getName());
+		}
+		out.sort(String.CASE_INSENSITIVE_ORDER);
+		return out;
+	}
+
+	/** A quest or diary orb: the Quests tab on that section, with {@code member}'s column marked. */
+	private void openQuests(String member, String section)
+	{
+		questsTab.focus(member, section);
+		if ("Quests".equals(current))
+		{
+			redraw();
+		}
+		else
+		{
+			showTab("Quests");
+		}
 	}
 
 	private void drawGear(JPanel tab, View v)
@@ -1033,8 +1106,9 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 2));
 			row.setOpaque(false);
-			row.add(captioned("Worn", wornLayout(worn == null ? new ArrayList<>() : worn.items)));
-			row.add(captioned("Inventory", inventoryLayout(inventory == null ? new ArrayList<>() : inventory.items)));
+			row.add(captioned("Worn", wornLayout(worn == null ? new ArrayList<>() : worn.items, c.charges)));
+			row.add(captioned("Inventory", inventoryLayout(inventory == null ? new ArrayList<>() : inventory.items,
+				c.charges)));
 			body.add(row);
 		}
 		for (PanelModel.ItemGroup g : c.items)
@@ -1045,10 +1119,6 @@ class GroupIronmanPanel extends PluginPanel
 			}
 			body.add(text(g.title, MUTED));
 			body.add(itemGrid(g.items));
-		}
-		if (c.charges != null)
-		{
-			body.add(text("Charges: " + c.charges, MUTED));
 		}
 		if (c.seedVault != null)
 		{
@@ -1099,14 +1169,32 @@ class GroupIronmanPanel extends PluginPanel
 	private void addStats(JPanel body, PanelModel.MemberCard c)
 	{
 		boolean live = c.online || c.you;
-		if (!c.bars.isEmpty())
+		View v = view;
+		AchievementState ach = v == null ? null : v.progress.achievements(c.name);
+		if (!c.bars.isEmpty() || ach != null)
 		{
-			JPanel bars = new JPanel(new GridLayout(1, c.bars.size(), 2, 0));
+			// Four to a row: HP, prayer, run, spec, then quest points and diaries under them (RUNELITE-527).
+			JPanel bars = new JPanel(new GridLayout(0, 4, 2, 0));
 			bars.setOpaque(false);
 			for (PanelModel.Bar b : c.bars)
 			{
 				// An assumed number (run and spec for a member without the plugin) is drawn dimmed.
 				bars.add(new Orb(b, barColor(b.label), live && !b.assumed, orbIcons.get(b.label)));
+			}
+			if (ach != null)
+			{
+				// Filled by quests done of every quest; the number is quest points, as the quest tab shows.
+				Orb qp = new Orb(new PanelModel.Bar("Quests", ach.questPoints(), ach.questPoints()), QUEST_ORB, true,
+					orbIcons.get("Quests"));
+				qp.fill = QUESTS.isEmpty() ? 0 : Math.min(1.0, ach.finished().size() / (double) QUESTS.size());
+				qp.setToolTipText(v.progress.questTooltip(c.name) + " · click for the Quests tab");
+				Ui.clickable(qp, () -> openQuests(c.name, "Quests"));
+				bars.add(qp);
+				Orb diaries = new Orb(new PanelModel.Bar("Diaries", ach.diaryTiersDone(), ProgressView.DIARY_TIERS),
+					DIARY_ORB, true, orbIcons.get("Diaries"));
+				diaries.setToolTipText(v.progress.diaryTooltip(c.name) + " · click for the Quests tab");
+				Ui.clickable(diaries, () -> openQuests(c.name, "Diaries"));
+				bars.add(diaries);
 			}
 			body.add(bars);
 		}
@@ -1156,7 +1244,7 @@ class GroupIronmanPanel extends PluginPanel
 	 * The worn-equipment tab's layout, 3 x 5: head; cape, neck, ammo; weapon, body,
 	 * shield; legs; hands, feet, ring. Each item goes to the slot its stats name.
 	 */
-	private JComponent wornLayout(List<PanelModel.ItemCell> items)
+	private JComponent wornLayout(List<PanelModel.ItemCell> items, Map<String, Integer> charges)
 	{
 		JComponent[] cells = new JComponent[WORN_LAYOUT.length];
 		// Slots come from the client-thread cache: ItemManager's stats may not be read on the
@@ -1172,7 +1260,7 @@ class GroupIronmanPanel extends PluginPanel
 			}
 			if (at >= 0)
 			{
-				cells[at] = smallItem(item);
+				cells[at] = smallItem(item, charges);
 			}
 		}
 		JPanel grid = new JPanel(new GridLayout(5, 3, 1, 1));
@@ -1227,7 +1315,7 @@ class GroupIronmanPanel extends PluginPanel
 	 * The inventory tab's 4 x 7 grid. From a sender that shares slots each cell is that slot, empties included;
 	 * from an older sender, one cell per item in order.
 	 */
-	private JComponent inventoryLayout(List<PanelModel.ItemCell> items)
+	private JComponent inventoryLayout(List<PanelModel.ItemCell> items, Map<String, Integer> charges)
 	{
 		JPanel grid = new JPanel(new GridLayout(7, 4, 1, 1));
 		grid.setOpaque(false);
@@ -1238,7 +1326,7 @@ class GroupIronmanPanel extends PluginPanel
 			{
 				break;
 			}
-			grid.add(item.empty() ? emptySlot() : smallItem(item));
+			grid.add(item.empty() ? emptySlot() : smallItem(item, charges));
 			shown++;
 		}
 		for (; shown < GroupCodec.INVENTORY_SLOTS; shown++)
@@ -1248,9 +1336,14 @@ class GroupIronmanPanel extends PluginPanel
 		return grid;
 	}
 
-	private JComponent smallItem(PanelModel.ItemCell item)
+	/** An item cell; charged jewellery shows its charges on its own icon, as the game's charge overlays do. */
+	private JComponent smallItem(PanelModel.ItemCell item, Map<String, Integer> charges)
 	{
-		return new SmallItem(icon(item.id, item.quantity), item.tooltip(), item.inside, -1, null);
+		int left = JewelleryCharges.on(item.name, charges);
+		SmallItem cell = new SmallItem(icon(item.id, item.quantity), item.tooltip()
+			+ (left < 0 ? "" : " (" + left + (left == 1 ? " charge)" : " charges)")), item.inside, -1, null);
+		cell.charges = left;
+		return cell;
 	}
 
 	/**
@@ -1951,6 +2044,8 @@ class GroupIronmanPanel extends PluginPanel
 		private final Color color;
 		private final boolean live;
 		private final BufferedImage icon;
+		/** How full to draw it, 0 to 1, when not the bar's own share; -1 uses the bar. */
+		double fill = -1;
 
 		Orb(PanelModel.Bar bar, Color color, boolean live, BufferedImage icon)
 		{
@@ -1967,7 +2062,8 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			Graphics2D g2 = (Graphics2D) g.create();
 			g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-			double share = bar.max <= 0 ? 0 : Math.min(1.0, Math.max(0, bar.current) / (double) bar.max);
+			double share = fill >= 0 ? fill
+				: bar.max <= 0 ? 0 : Math.min(1.0, Math.max(0, bar.current) / (double) bar.max);
 			int x = getWidth() - SIZE - 1;
 			int y = 1;
 			g2.setFont(FontManager.getRunescapeSmallFont());
@@ -2066,6 +2162,8 @@ class GroupIronmanPanel extends PluginPanel
 		final int inside;
 		/** The equipment slot whose silhouette this empty cell draws, or -1. */
 		final int emptySlot;
+		/** Jewellery charges drawn bottom left, where the game's item-charge overlay puts them; -1 for none. */
+		int charges = -1;
 		private final BufferedImage silhouette;
 
 		SmallItem(AsyncBufferedImage image, String tooltip, int inside, int emptySlot, BufferedImage silhouette)
@@ -2100,15 +2198,19 @@ class GroupIronmanPanel extends PluginPanel
 			}
 			if (inside >= 0)
 			{
-				drawCount(g, String.valueOf(inside));
+				drawCount(g, String.valueOf(inside), -1);
+			}
+			if (charges >= 0)
+			{
+				drawCount(g, String.valueOf(charges), H - 1);
 			}
 		}
 
-		/** Top left with a black shadow, where the game draws a stack's number. */
-		private static void drawCount(Graphics g, String text)
+		/** With a black shadow: top left where the game draws a stack's number, or at baseline {@code at}. */
+		private static void drawCount(Graphics g, String text, int at)
 		{
 			g.setFont(FontManager.getRunescapeSmallFont());
-			int y = g.getFontMetrics().getAscent() - 2;
+			int y = at >= 0 ? at : g.getFontMetrics().getAscent() - 2;
 			g.setColor(Color.BLACK);
 			g.drawString(text, 1, y + 1);
 			g.setColor(COUNT);

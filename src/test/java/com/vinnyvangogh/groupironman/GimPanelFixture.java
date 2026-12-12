@@ -186,6 +186,18 @@ final class GimPanelFixture
 		{
 			calls.add("openCompare");
 		}
+
+		@Override
+		public void showOnMap(String member, int x, int y, int plane)
+		{
+			calls.add("showOnMap " + member + " " + x + "," + y + "," + plane);
+		}
+
+		@Override
+		public void walkTo(int x, int y, int plane)
+		{
+			calls.add("walkTo " + x + "," + y + "," + plane);
+		}
 	}
 
 	/** Everything the panel draws from; change a field, then {@link #show}. */
@@ -208,6 +220,7 @@ final class GimPanelFixture
 		boolean compareInstalled;
 		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
 		GearTab.View gear;
+		ProgressView progress = ProgressView.EMPTY;
 
 		GroupIronmanPanel.View view()
 		{
@@ -217,6 +230,7 @@ final class GimPanelFixture
 			v.compareInstalled = compareInstalled;
 			v.shoppingLists = shoppingLists;
 			v.gear = gear;
+			v.progress = progress;
 			return v;
 		}
 	}

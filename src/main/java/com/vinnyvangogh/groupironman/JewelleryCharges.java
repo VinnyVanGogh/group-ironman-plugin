@@ -88,15 +88,24 @@ final class JewelleryCharges
 			&& charges <= MAX_CHARGES;
 	}
 
-	/** "Ring of dueling 6, Games necklace 3". */
-	static String text(Map<String, Integer> charges)
+	/**
+	 * The charges to draw on one item's icon: its label's entry in {@code charges} (as {@link #of} built them), or
+	 * -1 when the item is not charged jewellery or its count was not shared.
+	 */
+	static int on(String itemName, Map<String, Integer> charges)
 	{
-		StringBuilder out = new StringBuilder();
-		for (Map.Entry<String, Integer> e : charges.entrySet())
+		if (itemName == null || charges == null || charges.isEmpty())
 		{
-			out.append(out.length() == 0 ? "" : ", ").append(e.getKey()).append(' ').append(e.getValue());
+			return -1;
 		}
-		return out.toString();
+		String lower = itemName.toLowerCase(Locale.ROOT).trim();
+		if (lower.isEmpty())
+		{
+			return -1;
+		}
+		Matcher m = DOSED.matcher(lower);
+		Integer n = charges.get(label(m.matches() && isDosed(m.group(1)) ? m.group(1) : lower));
+		return n == null ? -1 : n;
 	}
 
 	private static boolean isDosed(String base)
