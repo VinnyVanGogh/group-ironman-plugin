@@ -4,6 +4,7 @@ import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
@@ -34,8 +35,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import javax.swing.AbstractButton;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
+import javax.swing.DefaultButtonModel;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -49,6 +52,7 @@ import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
+import javax.swing.text.JTextComponent;
 import net.runelite.api.Skill;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
@@ -107,6 +111,9 @@ class GroupIronmanPanel extends PluginPanel
 
 		/** The quick-settings switches' values now, in {@link QuickSettings#ITEMS} order. */
 		boolean[] quickValues();
+
+		/** "Keep filters when switching tabs": false clears a tab's search and filters when the player leaves it. */
+		boolean keepFilters();
 
 		/** A quick-settings click: writes that config key, so RuneLite's settings list follows. */
 		void setQuick(String key, boolean on);
@@ -187,6 +194,10 @@ class GroupIronmanPanel extends PluginPanel
 	/** Lists named on the Group page; the rest are "and N more" (Shopping Run's panel has them all). */
 	private static final int MAX_LISTS = 4;
 	private final Map<String, JToggleButton> tabButtons = new java.util.HashMap<>();
+	/** Each tab's search box and filters, held above its content. */
+	private final Map<String, JComponent> tabControls = new java.util.HashMap<>();
+	/** Set while a tab's filters are reset, so each cleared field does not redraw on its own. */
+	private boolean resetting;
 
 	private final ItemManager itemManager;
 	private final SkillIconManager skillIcons;
@@ -340,6 +351,7 @@ class GroupIronmanPanel extends PluginPanel
 		if (searchBar != null)
 		{
 			wrap.add(searchBar, BorderLayout.NORTH);
+			tabControls.put(name, searchBar);
 		}
 		JPanel content = new Column();
 		// Held at the top: in CENTER a short tab (one filtered item) was stretched to the
@@ -383,7 +395,7 @@ class GroupIronmanPanel extends PluginPanel
 	private void redraw()
 	{
 		View v = view;
-		if (v == null)
+		if (v == null || resetting)
 		{
 			return;
 		}
@@ -631,6 +643,7 @@ class GroupIronmanPanel extends PluginPanel
 				if (!name.equals(current))
 				{
 					quickOpen = false;
+					resetFilters(current);
 					current = name;
 					cards.show(views, name);
 					redraw();
@@ -642,6 +655,59 @@ class GroupIronmanPanel extends PluginPanel
 			tabButtons.put(name, b);
 		}
 		return bar;
+	}
+
+	/**
+	 * Leaving Banks, Storage, Find or Log clears its search and filters, so coming back shows the full view (Board
+	 * 2026-11-21), unless "Keep filters when switching tabs" is on. Nothing redraws until the new tab is drawn.
+	 */
+	private void resetFilters(String tab)
+	{
+		JComponent c = tabControls.get(tab);
+		if (c != null && !"Activities".equals(tab) && !actions.keepFilters())
+		{
+			resetting = true;
+			try
+			{
+				clear(c);
+			}
+			finally
+			{
+				resetting = false;
+			}
+		}
+	}
+
+	/**
+	 * Empties each search box, picks each dropdown's first choice (none is ever empty) and each pill row's first pill,
+	 * and turns off a lone toggle. Clicks, not setSelected, so the controls' own listeners reset the filter state too.
+	 */
+	private static void clear(Component c)
+	{
+		if (c instanceof JTextComponent)
+		{
+			((JTextComponent) c).setText("");
+		}
+		else if (c instanceof JComboBox)
+		{
+			((JComboBox<?>) c).setSelectedIndex(0);
+		}
+		else if (c instanceof JToggleButton)
+		{
+			ButtonGroup g = ((DefaultButtonModel) ((AbstractButton) c).getModel()).getGroup();
+			AbstractButton b = g == null ? (AbstractButton) c : g.getElements().nextElement();
+			if (b.isSelected() == (g == null))
+			{
+				b.doClick(0);
+			}
+		}
+		else if (c instanceof Container)
+		{
+			for (Component k : ((Container) c).getComponents())
+			{
+				clear(k);
+			}
+		}
 	}
 
 	private JButton compareButton()
@@ -1385,7 +1451,7 @@ class GroupIronmanPanel extends PluginPanel
 		if (!typed && !filter.active())
 		{
 			empty(tab, "Who has it?", "Type at least " + GroupSearch.MIN_QUERY + " letters of an item name, or pick a"
-				+ " category above, or press Runes anywhere, Food or Teleports. Searches members' last banks,"
+				+ " category above, or press Runes, Food or Teleports. Searches members' last banks,"
 				+ " inventories, equipment, pouches and group storage. '::find guam' in the chatbox gives the same"
 				+ " answer.");
 			return;
@@ -1466,15 +1532,13 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel controls = new Column();
 		controls.add(findQuery);
-		// Runes anywhere gets a row of its own: three across cut it to "Runes anyw…".
-		JPanel presets = new Column();
+		// Short names, three across like the other pill rows: where to look is the holder dropdown's job, so
+		// "Runes anywhere" is just "Runes" (Board 2026-11-21).
+		JPanel presets = new JPanel(new GridLayout(1, 3, 2, 0));
 		presets.setBorder(new EmptyBorder(4, 0, 2, 0));
-		presets.add(Ui.wide(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE)));
-		JPanel pair = new JPanel(new GridLayout(1, 2, 2, 0));
-		pair.setBorder(new EmptyBorder(2, 0, 0, 0));
-		pair.add(presetButton("Food", FindQuick.FOOD));
-		pair.add(presetButton("Teleports", FindQuick.TELEPORTS));
-		presets.add(pair);
+		presets.add(presetButton("Runes", FindQuick.RUNES_ANYWHERE));
+		presets.add(presetButton("Food", FindQuick.FOOD));
+		presets.add(presetButton("Teleports", FindQuick.TELEPORTS));
 		controls.add(presets);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
 		stylePickers(findKind, findSub, findHolder);

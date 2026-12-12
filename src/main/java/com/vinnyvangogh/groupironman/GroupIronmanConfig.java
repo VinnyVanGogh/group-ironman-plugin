@@ -1282,4 +1282,13 @@ public interface GroupIronmanConfig extends Config
 	{
 		return "";
 	}
+
+	/** Off: leaving Banks, Storage, Find or Log clears that tab's search and filters (Board 2026-11-21). */
+	@ConfigItem(keyName = "panelKeepFilters", name = "Keep filters when switching tabs",
+		description = "Off: leaving a panel tab clears its search and filters.", section = advancedSection,
+		position = 11)
+	default boolean panelKeepFilters()
+	{
+		return false;
+	}
 }

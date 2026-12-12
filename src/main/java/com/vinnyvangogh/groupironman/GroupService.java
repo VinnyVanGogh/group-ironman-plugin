@@ -860,6 +860,12 @@ class GroupService implements GroupIronmanPanel.Actions
 	}
 
 	@Override
+	public boolean keepFilters()
+	{
+		return config.panelKeepFilters();
+	}
+
+	@Override
 	public void setQuick(String key, boolean on)
 	{
 		setConfigObject(key, on);

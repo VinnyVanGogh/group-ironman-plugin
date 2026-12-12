@@ -11,7 +11,7 @@ import static org.junit.Assert.assertTrue;
 /** Click through the Banks and Storage pills, the bank preview and the Find quick-find, as a player would. */
 public class BankFiltersUiTest
 {
-	private static GimPanelFixture.Scene scene()
+	static GimPanelFixture.Scene scene()
 	{
 		GimPanelFixture.Scene s = GimPanelFixture.bankScene();
 		// 30 more kinds of item beside the sharks and coal: well past the 20-stack preview.
@@ -80,10 +80,11 @@ public class BankFiltersUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture().show(scene()).tab("Find");
-			f.ui.assertShows("Runes anywhere");
+			f.ui.assertShows("Runes");
+			f.ui.assertHides("Runes anywhere");
 			f.ui.assertShows("Who has it?");
 
-			f.ui.click("Runes anywhere");
+			f.ui.click("Runes");
 			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			f.ui.assertShows("Air rune - 900");
 			f.ui.assertShows("Air rune - 400 in group storage");

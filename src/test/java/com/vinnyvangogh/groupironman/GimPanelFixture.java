@@ -106,6 +106,15 @@ final class GimPanelFixture
 			calls.add("turnOnSharing");
 		}
 
+		/** "Keep filters when switching tabs"; a test turns it on as the config would. */
+		boolean keepFilters;
+
+		@Override
+		public boolean keepFilters()
+		{
+			return keepFilters;
+		}
+
 		/** What the quick switches show now; a test flips them as a config change would. */
 		final boolean[] quick = new boolean[QuickSettings.ITEMS.size()];
 

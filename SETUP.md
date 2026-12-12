@@ -368,10 +368,12 @@ Core tabs and sharing (two or more members in group sync with matching switches 
    filter both the grid and the log, and walking away without saving records
    nothing. Set `Shark: 1000` in *Storage minimums* and save below that count:
    one desktop notification until restocked.
-5. **Find tab and `::find`.** Use the search bar, *Runes anywhere* / *Food* /
+5. **Find tab and `::find`.** Use the search bar, *Runes* / *Food* /
    *Teleports*, or the category/holder dropdowns, then enable *::find chat
    command* and run `::find shark`: local chat lines match the panel and nothing
-   appears in public chat.
+   appears in public chat. Switch to another tab and back: the search and
+   dropdowns are cleared (Banks, Storage and Log too), unless *Keep filters when
+   switching tabs* (Advanced) is on.
 6. **Log and backfill.** Record a drop or level while disconnected from sync,
    then click **Join group sync**: teammates' **Log** tabs receive the
    backfilled entry at its original time without firing banners or Discord
