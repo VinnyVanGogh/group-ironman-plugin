@@ -1040,6 +1040,7 @@ class GroupEventEngine
 		}
 	}
 
+	/** A kill or raid count line: the raid's name, a milestone, the week's count and the dry streak. */
 	private void counted(EventText.Count count, long now)
 	{
 		String me = group.localPlayer();
