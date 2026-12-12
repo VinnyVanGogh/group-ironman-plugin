@@ -8,6 +8,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.image.BufferedImage;
@@ -24,6 +25,7 @@ import java.awt.Toolkit;
 import java.awt.datatransfer.DataFlavor;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -41,6 +43,7 @@ import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
 import javax.swing.border.EmptyBorder;
@@ -70,8 +73,18 @@ import net.runelite.client.ui.components.IconTextField;
 class GroupIronmanPanel extends PluginPanel
 {
 	/** What the buttons in the header, and in the Settings tab, do. */
-	interface Actions extends GroupSettingsTab.Actions, ShoppingTab.Actions, CompareTab.Actions
+	interface Actions extends GroupSettingsTab.Actions, GearTab.Actions
 	{
+		/** Compare tab: hand the group to Player Compare and show its group view. */
+		default void openCompare()
+		{
+		}
+
+		/** Shopping tab: ask Shopping Run to show its panel. */
+		default void openShopping()
+		{
+		}
+
 		void join();
 
 		void switchParty();
@@ -92,8 +105,11 @@ class GroupIronmanPanel extends PluginPanel
 		/** Ticks Sync with my group and every Share switch ({@link SharingPrompt#SHARING_KEYS}). */
 		void turnOnSharing();
 
-		/** Ticks Post to Discord. */
-		void postToDiscord();
+		/** The quick-settings switches' values now, in {@link QuickSettings#ITEMS} order. */
+		boolean[] quickValues();
+
+		/** A quick-settings click: writes that config key, so RuneLite's settings list follows. */
+		void setQuick(String key, boolean on);
 	}
 
 	/** Everything a redraw needs, captured on the client side. */
@@ -116,21 +132,11 @@ class GroupIronmanPanel extends PluginPanel
 		final boolean anyOn;
 		/** What the "Turn on sharing" card reads. */
 		final SharingPrompt.Settings sharing;
-		/** The Shopping tab's view, or null before the plugin has started its lists. */
-		final ShoppingTab.View shopping;
 
 		View(GroupSync.State sync, GroupRoster group, GroupMembers members, ItemLookup items,
 			GroupOutbox.Switches switches, RegionNames regions, long since, String self, GamePresence presence,
 			GroupSettingsTab.View settings, boolean anyOn, SharingPrompt.Settings sharing)
 		{
-			this(sync, group, members, items, switches, regions, since, self, presence, settings, anyOn, sharing, null);
-		}
-
-		View(GroupSync.State sync, GroupRoster group, GroupMembers members, ItemLookup items,
-			GroupOutbox.Switches switches, RegionNames regions, long since, String self, GamePresence presence,
-			GroupSettingsTab.View settings, boolean anyOn, SharingPrompt.Settings sharing, ShoppingTab.View shopping)
-		{
-			this.shopping = shopping;
 			this.anyOn = anyOn;
 			this.sharing = sharing;
 			this.presence = presence;
@@ -147,8 +153,14 @@ class GroupIronmanPanel extends PluginPanel
 
 		/** Members' shared boss bests, quests and diaries; set by the plugin, empty until it does. */
 		ProgressView progress = ProgressView.EMPTY;
-		/** The Compare tab's view, or null before the plugin has started. */
-		CompareTab.View compare;
+		/** Player Compare has answered: the Compare tab opens its group view, else it shows the install card. */
+		boolean compareInstalled;
+		/** Shopping Run has said started: the Shopping tab shows its open button, else the install hint. */
+		boolean shoppingInstalled;
+		/** The lists Shopping Run has announced; the Group page lists them read-only. */
+		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
+		/** The Gear tab's view, or null before the plugin has started. */
+		GearTab.View gear;
 	}
 
 	private static final int GRID_COLUMNS = 5;
@@ -170,7 +182,11 @@ class GroupIronmanPanel extends PluginPanel
 	private static final int MAX_LOG_ROWS = 200;
 	/** A row's text width, leaving room for its item or skill icon. */
 	private static final int LOG_TEXT_WIDTH = 140;
+	static final int TEXT_WRAP_WIDTH = 150;
 	private static final String ALL_MEMBERS = "All members";
+	/** Lists named on the Group page; the rest are "and N more" (Shopping Run's panel has them all). */
+	private static final int MAX_LISTS = 4;
+	private final Map<String, JToggleButton> tabButtons = new java.util.HashMap<>();
 
 	private final ItemManager itemManager;
 	private final SkillIconManager skillIcons;
@@ -180,8 +196,7 @@ class GroupIronmanPanel extends PluginPanel
 	private final Map<Integer, BufferedImage> slotIcons = new ConcurrentHashMap<>();
 	private final Actions actions;
 	private final GroupSettingsTab settingsTab;
-	private final ShoppingTab shoppingTab;
-	private final CompareTab compareTab;
+	private final GearTab gearTab;
 
 	private final JPanel header = new Column();
 	private final CardLayout cards = new CardLayout();
@@ -196,15 +211,23 @@ class GroupIronmanPanel extends PluginPanel
 	private final JComboBox<String> logMember = new JComboBox<>();
 	private final JComboBox<ActivityLog.Range> logRange = new JComboBox<>(ActivityLog.Range.values());
 	private List<String> logMembers = Collections.emptyList();
+	/** Whether the Log shows members' online/offline lines. */
+	private boolean logPresence;
 	/** Set while the member picker is rebuilt, so its own events do not redraw mid-draw. */
 	private boolean updatingMembers;
+	/** Whether the header's quick-settings card is unfolded. */
+	private boolean quickOpen;
 	/** Member cards the player collapsed, by name. */
 	private final Set<String> collapsed = new HashSet<>();
+	/** Members whose run detail (wave-by-wave splits) is open on the Activities tab; closed by default. */
+	private final Set<String> splitsOpen = new HashSet<>();
 	/** Bank cards folded in the Banks tab, kept apart from the Group tab's. */
 	private final BankFolds bankFolds = new BankFolds();
 	private String current = "Group";
 	/** The Activities tab's All / Bossing / Minigames pill. */
 	private ActivityRows.Filter activityFilter = ActivityRows.Filter.ALL;
+	private static final String[] ACTIVITY_SECTIONS = {"Live", "Personal bests", "Recent runs"};
+	private String activitySection = ACTIVITY_SECTIONS[0];
 	/** A live activity's line on its member's card, in the soft gold the plugin uses for live status. */
 	private static final Color ACTIVITY = new Color(0xE0, 0xB0, 0x40);
 	/** What the last Copy/Paste key press did, shown under the buttons for a while. */
@@ -285,14 +308,13 @@ class GroupIronmanPanel extends PluginPanel
 		this.skillIcons = skillIcons;
 		this.actions = actions;
 		this.settingsTab = new GroupSettingsTab(actions, this::redraw);
-		this.shoppingTab = new ShoppingTab(actions, itemManager, this::redraw);
-		this.compareTab = new CompareTab(actions, skillIcons, this::redraw);
+		this.gearTab = new GearTab(actions, this::redraw);
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 
 		JPanel top = new Column();
 		top.add(header);
-		top.add(tabBar("Group", "Banks", "Storage", "Find", "Log", "Activities", "Compare", "Shopping", "Settings"));
+		top.add(tabBar("Group", "Banks", "Storage", "Find", "Log", "Activities", "Compare", "Shopping", "Gear", "Settings"));
 		add(top, BorderLayout.NORTH);
 
 		addTab("Group", null);
@@ -303,6 +325,7 @@ class GroupIronmanPanel extends PluginPanel
 		addTab("Activities", activityFilters());
 		addTab("Compare", null);
 		addTab("Shopping", null);
+		addTab("Gear", null);
 		addTab("Settings", null);
 		add(views, BorderLayout.CENTER);
 		banksView = new BanksTabView(tabs.get("Banks"), bankFolds, this::paintCell, GRID_COLUMNS, MAX_GRID_ITEMS,
@@ -326,6 +349,17 @@ class GroupIronmanPanel extends PluginPanel
 		wrap.add(top, BorderLayout.CENTER);
 		tabs.put(name, content);
 		views.add(wrap, name);
+	}
+
+	@Override
+	public void onActivate()
+	{
+		super.onActivate();
+		if (quickOpen)
+		{
+			quickOpen = false;
+			redraw();
+		}
 	}
 
 	/** Must be called on the Swing thread. */
@@ -510,11 +544,15 @@ class GroupIronmanPanel extends PluginPanel
 			case "Shopping":
 				drawShopping(tab, v);
 				break;
+			case "Gear":
+				drawGear(tab, v);
+				break;
 			case "Settings":
 				drawSettings(tab, v, now);
 				break;
 			default:
 				drawGroup(tab, v, now);
+				drawCompanions(tab, v);
 				break;
 		}
 	}
@@ -526,11 +564,6 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			return false;
 		}
-		if ("Shopping".equals(current))
-		{
-			// The same for the Shopping tab: its form keeps a half-typed name or search.
-			return v.shopping != null && !shoppingTab.changed(v.shopping);
-		}
 		if (!"Settings".equals(current))
 		{
 			return false;
@@ -540,22 +573,38 @@ class GroupIronmanPanel extends PluginPanel
 
 	private void drawCompare(JPanel tab, View v)
 	{
-		if (v.compare == null)
+		// Leaderboard, Players, Banked, Group vs group and Item are drawn by Player Compare's "Group" source.
+		if (!v.compareInstalled)
 		{
-			empty(tab, "Compare is starting.", "Open this tab again in a moment.");
+			empty(tab, "Compare", hubHint(PlayerCompare.INSTALL_HINT));
 			return;
 		}
-		compareTab.draw(tab, v.compare);
+		tab.add(heading("Compare"));
+		tab.add(text("Your group's levels, bosses, banked XP and gear open in Player Compare.", MUTED));
+		tab.add(compareButton());
+	}
+
+	private void drawGear(JPanel tab, View v)
+	{
+		if (v.gear == null)
+		{
+			empty(tab, "Gear checks are starting.", "Open this tab again in a moment.");
+			return;
+		}
+		gearTab.draw(tab, v.gear);
 	}
 
 	private void drawShopping(JPanel tab, View v)
 	{
-		if (v.shopping == null)
+		// Lists, presets, requests and "Path to" are drawn by the Shopping Run plugin; this is only a door to it.
+		if (!v.shoppingInstalled)
 		{
-			empty(tab, "Shopping lists are starting.", "Open this tab again in a moment.");
+			empty(tab, "Shopping", hubHint(ShoppingRun.INSTALL_HINT));
 			return;
 		}
-		shoppingTab.draw(tab, v.shopping);
+		tab.add(heading("Shopping"));
+		tab.add(text("Your shopping lists and your group's requests live in Shopping Run.", MUTED));
+		tab.add(shoppingButton());
 	}
 
 	private void drawSettings(JPanel tab, View v, long now)
@@ -579,14 +628,103 @@ class GroupIronmanPanel extends PluginPanel
 			JToggleButton b = Ui.toggle(name, name.equals(current), 2);
 			b.addActionListener(e ->
 			{
-				current = name;
-				cards.show(views, name);
-				redraw();
+				if (!name.equals(current))
+				{
+					quickOpen = false;
+					current = name;
+					cards.show(views, name);
+					redraw();
+				}
+				scrollTop();
 			});
 			group.add(b);
 			bar.add(b);
+			tabButtons.put(name, b);
 		}
 		return bar;
+	}
+
+	private JButton compareButton()
+	{
+		return Ui.button("Open group compare", "Show the group in Player Compare's panel", () ->
+		{
+			scrollTop();
+			actions.openCompare();
+		});
+	}
+
+	private JButton shoppingButton()
+	{
+		return Ui.button("Open Shopping Run", "Show Shopping Run's panel", actions::openShopping);
+	}
+
+	/** Scrolls the sidebar viewport back to the top after Swing finishes laying out the new view. */
+	private void scrollTop()
+	{
+		JScrollPane sp = getScrollPane();
+		if (sp != null && sp.getViewport() != null)
+		{
+			SwingUtilities.invokeLater(() -> sp.getViewport().setViewPosition(new Point()));
+		}
+	}
+
+	/** Group page's "Open" for a tab of our own: presses that tab's button, so the bar and the view follow. */
+	private void showTab(String name)
+	{
+		JToggleButton b = tabButtons.get(name);
+		if (b != null)
+		{
+			b.doClick();
+		}
+	}
+
+	private static String hubHint(String hint)
+	{
+		return hint + " (from the Plugin Hub).";
+	}
+
+	/** Group page, under the member cards: a read-only look at what the companions hold, each with an Open button.
+	 * Shopping Run and Player Compare own their data and logic; this only shows what they announced.
+	 */
+	private void drawCompanions(JPanel tab, View v)
+	{
+		tab.add(heading("Shopping lists"));
+		if (!v.shoppingInstalled)
+		{
+			tab.add(text(hubHint(ShoppingRun.INSTALL_HINT), MUTED));
+		}
+		else
+		{
+			if (v.shoppingLists.isEmpty())
+			{
+				tab.add(text("No active lists.", MUTED));
+			}
+			for (ShoppingRun.ListInfo l : v.shoppingLists.subList(0, Math.min(MAX_LISTS, v.shoppingLists.size())))
+			{
+				tab.add(text(l.name + " (" + l.items + (l.items == 1 ? " item)" : " items)"), ACTIVITY));
+			}
+			if (v.shoppingLists.size() > MAX_LISTS)
+			{
+				tab.add(text("and " + (v.shoppingLists.size() - MAX_LISTS) + " more", MUTED));
+			}
+			tab.add(shoppingButton());
+		}
+		if (v.gear != null)
+		{
+			tab.add(heading("Bring this"));
+			tab.add(text(gearTab.summary(v.gear), MUTED));
+			tab.add(Ui.button("Open Gear tab", "Show the full Bring this list", () -> showTab("Gear")));
+		}
+		tab.add(heading("Group compare"));
+		if (!v.compareInstalled)
+		{
+			tab.add(text(hubHint(PlayerCompare.INSTALL_HINT), MUTED));
+		}
+		else
+		{
+			tab.add(text("Levels, bosses, banked XP and gear open in Player Compare.", MUTED));
+			tab.add(compareButton());
+		}
 	}
 
 	private IconTextField searchBar(String tooltip)
@@ -627,12 +765,14 @@ class GroupIronmanPanel extends PluginPanel
 		SyncHeader h = SyncHeader.of(v.sync, v.group.othersOnline(v.self, now), v.members);
 		String note = keyNote != null && now - keyNoteAt < 30_000 ? keyNote : null;
 		SharingPrompt.Card card = v.sharing == null ? null : sharing.card(v.sharing);
+		boolean[] quick = actions.quickValues();
+		// Quick settings take half the panel, so only the Group tab shows them.
+		boolean quickShown = "Group".equals(current);
 		// A header that would read the same is left alone: rebuilding its buttons on every member update was
 		// the lag with the Settings tab open (that tab is skipped when unchanged, the header was not).
-		String signature = String.join("|", String.valueOf(SidebarButton.offNotice(v.anyOn)), h.title,
-			String.valueOf(h.detail), String.valueOf(h.ok), String.valueOf(h.buttons), String.valueOf(note),
-			card == null ? "-" : card.sharing + "," + card.discord + "," + v.sharing.key,
-			String.valueOf(v.group.strangers()));
+		String signature = SidebarButton.offNotice(v.anyOn) + "|" + h.title + "|" + h.detail + "|" + h.ok + "|"
+			+ h.buttons + "|" + note + "|" + (card == null ? "-" : card.sharing + "," + v.sharing.key) + "|"
+			+ v.group.strangers() + "|" + quickShown + "," + quickOpen + Arrays.toString(quick);
 		if (signature.equals(headerDrawn) && header.getComponentCount() > 0)
 		{
 			return;
@@ -649,12 +789,23 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			header.add(text(h.detail, MUTED));
 		}
-		// Two per row: a single FlowLayout row never wraps inside the BoxLayout header, so a
-		// third button (Leave) was cut off past the panel's edge.
-		JPanel buttons = new JPanel(new GridLayout(0, 2, 2, 2));
-		for (SyncHeader.Button b : h.buttons)
+		// Two per row; a last odd button gets a full-width row of its own (Leave sat half-width, alone).
+		JPanel buttons = new Column();
+		List<SyncHeader.Button> all = h.buttons;
+		for (int i = 0; i < all.size(); i += 2)
 		{
-			buttons.add(Ui.button(b.label, b.tooltip, () -> press(b)));
+			if (i + 1 < all.size())
+			{
+				JPanel row = new JPanel(new GridLayout(1, 2, 2, 2));
+				row.add(headerButton(all.get(i)));
+				row.add(headerButton(all.get(i + 1)));
+				row.setBorder(new EmptyBorder(0, 0, 2, 0));
+				buttons.add(row);
+			}
+			else
+			{
+				buttons.add(Ui.wide(headerButton(all.get(i))));
+			}
 		}
 		header.add(buttons);
 		if (note != null)
@@ -662,12 +813,38 @@ class GroupIronmanPanel extends PluginPanel
 			header.add(text(note, Color.WHITE));
 		}
 		drawSharingCard(v.sharing);
+		if (quickShown)
+		{
+			drawQuickSettings(quick);
+		}
 		for (String stranger : v.group.strangers())
 		{
 			header.add(text("Not in your group: " + stranger + " (ignored)", ColorScheme.PROGRESS_ERROR_COLOR));
 		}
 		header.revalidate();
 		header.repaint();
+	}
+
+	/** A foldable card of the most-used switches and "All settings"; each click writes the real config key. */
+	private void drawQuickSettings(boolean[] values)
+	{
+		JPanel box = Ui.card();
+		// A drawn arrow, not a ▾/▸ character: the RuneScape font has no glyph for them and showed a box.
+		JButton fold = Ui.button(QuickSettings.TITLE, "Show or hide the switches", () ->
+		{
+			quickOpen = !quickOpen;
+			redraw();
+		});
+		fold.setIcon(new Arrow(quickOpen));
+		fold.setIconTextGap(6);
+		box.add(Ui.wide(fold));
+		if (quickOpen)
+		{
+			QuickSettings.draw(box, values, actions::setQuick);
+			box.add(Ui.wide(Ui.button(QuickSettings.ALL, "Opens GIM Utilities' page in RuneLite's settings",
+				actions::openSettings)));
+		}
+		header.add(box);
 	}
 
 	/** Every switch is off: say so first, with a way to the settings, so the panel never looks broken. */
@@ -700,11 +877,6 @@ class GroupIronmanPanel extends PluginPanel
 			buttons.add(cardButton("Turn on sharing", "Ticks Sync with my group and every Share switch",
 				actions::turnOnSharing));
 		}
-		if (card.discord)
-		{
-			buttons.add(cardButton("Post my events to Discord", "Ticks Post to Discord, for your webhook",
-				actions::postToDiscord));
-		}
 		buttons.add(cardButton("Not now", "Hides this until the group key changes", () -> sharing.notNow(s.key)));
 		box.add(buttons);
 		header.add(box);
@@ -717,6 +889,11 @@ class GroupIronmanPanel extends PluginPanel
 			action.run();
 			redraw();
 		});
+	}
+
+	private JButton headerButton(SyncHeader.Button b)
+	{
+		return Ui.button(b.label, b.tooltip, () -> press(b));
 	}
 
 	private void press(SyncHeader.Button b)
@@ -824,7 +1001,12 @@ class GroupIronmanPanel extends PluginPanel
 				collapsed.add(c.name);
 			}
 		}));
-		card.add(text(c.status, c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		card.add(text((c.combat > 0 ? "Combat " + c.combat + " · " : "") + c.status,
+			c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
+		if (!c.task.isEmpty())
+		{
+			card.add(text(c.task, MUTED));
+		}
 		addActivity(card, activity);
 
 		addStats(body, c);
@@ -882,6 +1064,11 @@ class GroupIronmanPanel extends PluginPanel
 		if (activity != null)
 		{
 			card.add(text(activity.cardLine(), ACTIVITY));
+			String detail = activity.waveLine(System.currentTimeMillis());
+			if (!detail.isEmpty())
+			{
+				card.add(text(detail, ACTIVITY));
+			}
 		}
 	}
 
@@ -926,11 +1113,16 @@ class GroupIronmanPanel extends PluginPanel
 		for (int i = 0; i < c.effects.size(); i++)
 		{
 			String chip = c.effects.get(i);
-			JLabel label = new JLabel(chip);
-			label.setFont(FontManager.getRunescapeSmallFont());
-			label.setForeground(chip.startsWith("Venom") ? VENOM : chip.startsWith("Disease") ? DISEASE : POISON);
+			JLabel label = small(chip,
+				chip.startsWith("Venom") ? VENOM : chip.startsWith("Disease") ? DISEASE : POISON);
 			label.setToolTipText(i < c.effectNotes.size() ? c.effectNotes.get(i) : chip);
 			body.add(label);
+		}
+		if (!c.pet.isEmpty())
+		{
+			JLabel pet = small("Pet: " + c.pet, MUTED);
+			pet.setToolTipText(c.name + " has " + c.pet + " out");
+			body.add(pet);
 		}
 		if (c.source != null)
 		{
@@ -955,7 +1147,7 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel p = new Column();
 		p.setOpaque(false);
-		p.add(Ui.label(caption, FontManager.getRunescapeSmallFont(), MUTED));
+		p.add(small(caption, MUTED));
 		p.add(content);
 		return p;
 	}
@@ -1106,9 +1298,8 @@ class GroupIronmanPanel extends PluginPanel
 		grid.setOpaque(false);
 		for (PanelModel.SkillCell s : skills)
 		{
-			JLabel cell = new JLabel(s.text());
-			cell.setFont(FontManager.getRunescapeSmallFont());
-			cell.setForeground(!live ? MUTED : s.boosted > s.real ? ColorScheme.PROGRESS_COMPLETE_COLOR
+			JLabel cell = small(s.text(), !live ? MUTED
+				: s.boosted > s.real ? ColorScheme.PROGRESS_COMPLETE_COLOR
 				: s.boosted < s.real ? ColorScheme.PROGRESS_ERROR_COLOR : Color.WHITE);
 			cell.setToolTipText(s.tooltip());
 			cell.setIcon(skillIcon(s.skill));
@@ -1203,7 +1394,7 @@ class GroupIronmanPanel extends PluginPanel
 		if (rows.isEmpty())
 		{
 			empty(tab, "Nobody has it.", (typed ? "Nothing shared matches '" + ItemQuery.normalize(q) + "'"
-				: "Nothing shared matches " + filter.kind.label.toLowerCase(java.util.Locale.ROOT)) + ". Only members"
+				: "Nothing shared matches " + filter.kind.label.toLowerCase(Locale.ROOT)) + ". Only members"
 				+ " running GIM Utilities with sharing on are searched, as of their last sync.");
 		}
 		for (PanelModel.FindRow r : rows)
@@ -1232,13 +1423,14 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel controls = new Column();
 		controls.add(search);
-		JPanel pills = new JPanel(new GridLayout(0, 4, 2, 2));
+		// Three a row: four cut "Resources" to "Resourc…".
+		JPanel pills = new JPanel(new GridLayout(0, 3, 2, 2));
 		pills.setBorder(new EmptyBorder(4, 0, 2, 0));
 		ButtonGroup group = new ButtonGroup();
 		for (ItemCategory c : ItemCategory.values())
 		{
 			JToggleButton b = Ui.toggle(c.label, c == ItemCategory.ALL, 1);
-			b.setToolTipText(c == ItemCategory.ALL ? "Every item" : "Only " + c.label.toLowerCase(java.util.Locale.ROOT));
+			b.setToolTipText(c == ItemCategory.ALL ? "Every item" : "Only " + c.label.toLowerCase(Locale.ROOT));
 			b.addActionListener(e ->
 			{
 				pick.accept(c);
@@ -1274,18 +1466,18 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel controls = new Column();
 		controls.add(findQuery);
-		JPanel presets = new JPanel(new GridLayout(1, 3, 2, 0));
+		// Runes anywhere gets a row of its own: three across cut it to "Runes anyw…".
+		JPanel presets = new Column();
 		presets.setBorder(new EmptyBorder(4, 0, 2, 0));
-		presets.add(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE));
-		presets.add(presetButton("Food", FindQuick.FOOD));
-		presets.add(presetButton("Teleports", FindQuick.TELEPORTS));
+		presets.add(Ui.wide(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE)));
+		JPanel pair = new JPanel(new GridLayout(1, 2, 2, 0));
+		pair.setBorder(new EmptyBorder(2, 0, 0, 0));
+		pair.add(presetButton("Food", FindQuick.FOOD));
+		pair.add(presetButton("Teleports", FindQuick.TELEPORTS));
+		presets.add(pair);
 		controls.add(presets);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
-		for (JComboBox<?> box : new JComboBox<?>[]{findKind, findSub, findHolder})
-		{
-			box.setFont(FontManager.getRunescapeSmallFont());
-			box.setFocusable(false);
-		}
+		stylePickers(findKind, findSub, findHolder);
 		fillSubtypes(FindQuick.Kind.ANYTHING);
 		findHolder.addItem(FindQuick.ANYWHERE);
 		findKind.addActionListener(e ->
@@ -1318,7 +1510,7 @@ class GroupIronmanPanel extends PluginPanel
 
 	private JButton presetButton(String label, FindFilter preset)
 	{
-		JButton b = Ui.button(label, "Search the group for " + label.toLowerCase(java.util.Locale.ROOT), () ->
+		JButton b = Ui.button(label, "Search the group for " + label.toLowerCase(Locale.ROOT), () ->
 		{
 			updatingFind = true;
 			try
@@ -1398,11 +1590,18 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			chips.add(chip(c));
 		}
+		JToggleButton presence = Ui.toggle("On/offline", false, 1);
+		presence.setToolTipText("Also show each member's \"is online\" and \"is offline\" lines (hidden by default).");
+		presence.addActionListener(e ->
+		{
+			logPresence = presence.isSelected();
+			redraw();
+		});
+		chips.add(presence);
 		controls.add(chips);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
 		logMember.addItem(ALL_MEMBERS);
-		logMember.setFont(FontManager.getRunescapeSmallFont());
-		logMember.setFocusable(false);
+		stylePickers(logMember, logRange);
 		logMember.addActionListener(e ->
 		{
 			if (!updatingMembers)
@@ -1410,13 +1609,20 @@ class GroupIronmanPanel extends PluginPanel
 				redraw();
 			}
 		});
-		logRange.setFont(FontManager.getRunescapeSmallFont());
-		logRange.setFocusable(false);
 		logRange.addActionListener(e -> redraw());
 		pickers.add(logMember);
 		pickers.add(logRange);
 		controls.add(pickers);
 		return controls;
+	}
+
+	private static void stylePickers(JComboBox<?>... boxes)
+	{
+		for (JComboBox<?> box : boxes)
+		{
+			box.setFont(FontManager.getRunescapeSmallFont());
+			box.setFocusable(false);
+		}
 	}
 
 	private JToggleButton chip(GroupEvent.Category category)
@@ -1466,7 +1672,7 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		Object member = logMember.getSelectedIndex() > 0 ? logMember.getSelectedItem() : null;
 		return new ActivityLog.Filter(logQuery.getText(), logCategories, member == null ? "" : member.toString(),
-			(ActivityLog.Range) logRange.getSelectedItem());
+			(ActivityLog.Range) logRange.getSelectedItem(), logPresence);
 	}
 
 	// Activities tab: who is in a boss or minigame now, then recent completions and deaths.
@@ -1488,10 +1694,49 @@ class GroupIronmanPanel extends PluginPanel
 			group.add(b);
 			pills.add(b);
 		}
-		return pills;
+		JPanel sections = new JPanel(new GridLayout(1, ACTIVITY_SECTIONS.length, 2, 0));
+		sections.setBorder(new EmptyBorder(0, 0, 4, 0));
+		ButtonGroup sectionGroup = new ButtonGroup();
+		for (String s : ACTIVITY_SECTIONS)
+		{
+			JToggleButton b = Ui.toggle(s, s.equals(activitySection), 2);
+			b.addActionListener(e ->
+			{
+				activitySection = s;
+				redraw();
+			});
+			sectionGroup.add(b);
+			sections.add(b);
+		}
+		JPanel both = new JPanel(new GridLayout(2, 1, 0, 2));
+		both.add(sections);
+		both.add(pills);
+		return both;
 	}
 
 	private void drawActivities(JPanel tab, View v, long now)
+	{
+		if ("Personal bests".equals(activitySection))
+		{
+			drawPersonalBests(tab, v);
+			return;
+		}
+		if ("Live".equals(activitySection))
+		{
+			drawLive(tab, v, now);
+			return;
+		}
+		tab.add(heading("Recent runs"));
+		List<String> recent = ActivityRows.recent(v.group.feed().entries(), activityFilter, v.items, now);
+		if (recent.isEmpty())
+		{
+			tab.add(text("Completions and deaths in the Fight Caves, the Inferno and the Colosseum appear here.",
+				MUTED));
+		}
+		recent.forEach(line -> tab.add(text(line, Color.WHITE)));
+	}
+
+	private void drawLive(JPanel tab, View v, long now)
 	{
 		tab.add(heading("Live now"));
 		List<ActivityRows.Card> live = ActivityRows.live(v.group.activities(now), activityFilter, v.self, now);
@@ -1504,6 +1749,21 @@ class GroupIronmanPanel extends PluginPanel
 			JPanel card = Ui.card();
 			card.add(Ui.label(c.title, FontManager.getRunescapeBoldFont(), Color.WHITE));
 			c.lines.forEach(line -> card.add(text(line, ACTIVITY)));
+			if (!c.splits.isEmpty())
+			{
+				boolean open = splitsOpen.contains(c.member);
+				card.add(foldHeader("Wave splits", open, Color.WHITE, () ->
+				{
+					if (!splitsOpen.remove(c.member))
+					{
+						splitsOpen.add(c.member);
+					}
+				}));
+				if (open)
+				{
+					c.splits.forEach(line -> card.add(text(line, MUTED)));
+				}
+			}
 			tab.add(card);
 		}
 		if (v.sharing != null && !v.sharing.allSharing)
@@ -1511,19 +1771,10 @@ class GroupIronmanPanel extends PluginPanel
 			tab.add(text("Your own activity shows here either way; members see it only with 'Share group events'"
 				+ " on.", MUTED));
 		}
-		drawPersonalBests(tab, v);
-		tab.add(heading("Recent runs"));
-		List<String> recent = ActivityRows.recent(v.group.feed().entries(), activityFilter, v.items, now);
-		if (recent.isEmpty())
-		{
-			tab.add(text("Completions and deaths in the Fight Caves, the Inferno and the Colosseum appear here.",
-				MUTED));
-		}
-		recent.forEach(line -> tab.add(text(line, Color.WHITE)));
 	}
 
 	/**
-	 * Its own section, above Recent runs: the newest bests first, in gold, then each boss any member has shared a
+	 * Its own sub-tab: the newest bests first, in gold, then each boss any member has shared a
 	 * best for with every member's time and the group best marked. A boss with a new best is in gold too.
 	 */
 	private void drawPersonalBests(JPanel tab, View v)
@@ -1629,11 +1880,16 @@ class GroupIronmanPanel extends PluginPanel
 		return label;
 	}
 
+	private static JLabel small(String text, Color color)
+	{
+		return Ui.label(text, FontManager.getRunescapeSmallFont(), color);
+	}
+
 	static JLabel text(String text, Color color)
 	{
 		// The html wrapper makes long lines wrap at the panel width. Text from
 		// peers is escaped first: a display name or item name is data, not markup.
-		JLabel label = Ui.label(html(text), FontManager.getRunescapeSmallFont(), color);
+		JLabel label = small(html(text), color);
 		label.setBorder(new EmptyBorder(1, 0, 1, 0));
 		return label;
 	}
@@ -1641,7 +1897,9 @@ class GroupIronmanPanel extends PluginPanel
 	/** {@link #text}'s label text: escaped, wrapping at the panel width. */
 	static String html(String text)
 	{
-		return "<html><body style='width:175px'>" + escape(text) + "</body></html>";
+		// 150, not the 175 the panel has room for: Swing measures the wrap with a narrower font than the
+		// RuneScape one it paints with, so lines wrapped at 175 ran past the right edge ("597 more: searc").
+		return "<html><body style='width:" + TEXT_WRAP_WIDTH + "px'>" + escape(text) + "</body></html>";
 	}
 
 	/** {@code label} with the exact amounts in its tooltip; the label shows the game's short ones. */

@@ -4,8 +4,11 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 /**
  * The in-game group roster, the allow-list for party data.
@@ -99,10 +102,28 @@ final class GroupMembers
 		return display;
 	}
 
+	private static final Pattern TAG = Pattern.compile("<[^>]*>");
+	private static final Map<String, String> KEYS = new ConcurrentHashMap<>();
+
 	/** Jagex names compare case-insensitively, and a space may arrive as a no-break space, '_' or '-'. */
 	static String key(String name)
 	{
-		return clean(name).replace('_', ' ').replace('-', ' ').toLowerCase(Locale.ROOT);
+		if (name == null)
+		{
+			return "";
+		}
+		String k = KEYS.get(name);
+		if (k != null)
+		{
+			return k;
+		}
+		k = clean(name).replace('_', ' ').replace('-', ' ').toLowerCase(Locale.ROOT);
+		if (KEYS.size() >= 512)
+		{
+			KEYS.clear();
+		}
+		KEYS.put(name, k);
+		return k;
 	}
 
 	/** A name as the game spells it, without chat icon tags. */
@@ -117,6 +138,6 @@ final class GroupMembers
 		{
 			return "";
 		}
-		return name.replaceAll("<[^>]*>", "").replace(' ', ' ').trim();
+		return (name.indexOf('<') < 0 ? name : TAG.matcher(name).replaceAll("")).replace('\u00A0', ' ').trim();
 	}
 }

@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import org.junit.Test;
@@ -209,6 +210,24 @@ public class GroupBroadcastsTest
 	}
 
 	@Test
+	public void aLineOnTheMinuteEdgeIsStillPostedOnceNotByEachClient()
+	{
+		// One client hears the line at 1:59.9, the other at 2:00.4: two minutes' keys, one broadcast.
+		GroupEvent early = GroupBroadcasts.parse("Ott has reached Herblore level 21.", 119_900, ITEMS);
+		GroupEvent late = GroupBroadcasts.parse("Ott has reached Herblore level 21.", 120_400, ITEMS);
+		assertFalse(GroupBroadcasts.key(early).equals(GroupBroadcasts.key(late)));
+		GroupBroadcasts.Seen first = new GroupBroadcasts.Seen();
+		assertEquals(GroupBroadcasts.Action.POST, GroupBroadcasts.decide(early, NOBODY, true, first, 119_900));
+		// The poster's claim reaches the other client after its own line.
+		GroupBroadcasts.Seen second = new GroupBroadcasts.Seen();
+		second.add(GroupBroadcasts.key(early), 120_100);
+		assertEquals(GroupBroadcasts.Action.SHOW, GroupBroadcasts.decide(late, NOBODY, true, second, 120_400));
+		// The same drop a full minute later is a new broadcast.
+		GroupEvent again = GroupBroadcasts.parse("Ott has reached Herblore level 21.", 181_000, ITEMS);
+		assertEquals(GroupBroadcasts.Action.POST, GroupBroadcasts.decide(again, NOBODY, true, first, 181_000));
+	}
+
+	@Test
 	public void aClaimIsCappedAndReadOnlyAsStrings()
 	{
 		Gson gson = new Gson();
@@ -251,23 +270,17 @@ public class GroupBroadcastsTest
 	}
 
 	@Test
-	public void theFooterSaysWhereThePostCameFrom()
+	public void discordRunnerIsToldWhereThePostCameFrom()
 	{
-		Gson gson = new Gson();
 		FakeItems items = new FakeItems();
 		GroupEvent e = parse("Ott has completed a quest: Cook's Assistant");
-		// Gson writes the apostrophe as ', so the check is on the words after it.
-		String marker = "group broadcast";
-		String embed = DiscordWebhook.payload(gson, DiscordMerge.single(e, items), items, DiscordStyle.EMBED, "",
-			false, null);
-		assertTrue(embed, embed.contains(marker));
-		String plain = DiscordWebhook.payload(gson, DiscordMerge.single(e, items), items, DiscordStyle.PLAIN, "",
-			false, null);
-		assertTrue(plain, plain.contains(marker));
-
+		// Discord Runner writes the "group broadcast" footer from this flag, and never screenshots this screen for it.
+		@SuppressWarnings("unchecked")
+		Map<String, Object> sent = (Map<String, Object>) DiscordRunner.event(e, items, true, false, false).get("event");
+		assertEquals(true, sent.get("broadcast"));
+		assertEquals(DiscordRunner.SHOT_NONE, DiscordRunner.screenshot(e));
 		GroupEvent own = GroupEvent.of(GroupEvent.Type.QUEST, NOW, "Alex").text("Cook's Assistant").build();
-		assertFalse(DiscordWebhook.payload(gson, DiscordMerge.single(own, items), items, DiscordStyle.EMBED, "",
-			false, null).contains(marker));
+		assertEquals(false, DiscordRunner.eventData(own, items).get("broadcast"));
 		String drop = EventText.describe(parse("Ott received a drop: Abyssal whip (1,500,000 coins)."), items);
 		assertTrue(drop, drop.startsWith("received a drop: 1 x Abyssal whip"));
 	}

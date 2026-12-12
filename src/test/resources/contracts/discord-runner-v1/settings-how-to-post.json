@@ -1,0 +1,29 @@
+{
+  "namespace": "discord-runner",
+  "name": "settings",
+  "data": {
+    "v": 1,
+    "source": "gim-utilities",
+    "discordTypes": ["DROP"],
+    "digestCategories": [],
+    "digestHour": 20,
+    "quietStart": 0,
+    "quietEnd": 0,
+    "offlineGraceMinutes": 2,
+    "onlineStatus": "POSTS",
+    "dropMin": 100000,
+    "storageMin": 50000,
+    "clueMin": 0,
+    "easterEggs": {"on": false, "legendAt": 1000000, "freeloaderAt": 1000000},
+    "shared": null,
+    "howToPost": {
+      "combineLevelsMinutes": 90,
+      "groupPostsMinutes": 0,
+      "screenshot": true,
+      "pickupShot": false,
+      "pickupMinutes": 10,
+      "graveScreenshot": "CURRENT",
+      "repostBoard": false
+    }
+  }
+}

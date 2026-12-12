@@ -1,6 +1,8 @@
 package com.vinnyvangogh.groupironman;
 
+import com.vinnyvangogh.groupironman.GroupSearch.Source;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -9,6 +11,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Everything the group panel shows beyond builds: each member's last bank,
@@ -285,40 +288,15 @@ final class GroupRoster
 	 * Removes everything filed under a member name {@code drop} accepts: their events, storage visits, banks and
 	 * live data. Returns the names that had anything, for the one log line.
 	 */
-	Set<String> purge(java.util.function.Predicate<String> drop)
+	Set<String> purge(Predicate<String> drop)
 	{
 		Set<String> hit = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
-		for (GroupEvent e : events.entries())
+		events.entries().forEach(e -> { if (drop.test(e.member)) hit.add(e.member); });
+		feed.entries().forEach(e -> { if (drop.test(e.member)) hit.add(e.member); });
+		log.entries().forEach(c -> { if (drop.test(c.member())) hit.add(c.member()); });
+		for (Map<String, ?> m : Arrays.asList(banks, carried, stats, extras, heard, seen, activities))
 		{
-			if (drop.test(e.member))
-			{
-				hit.add(e.member);
-			}
-		}
-		for (GroupEvent e : feed.entries())
-		{
-			if (drop.test(e.member))
-			{
-				hit.add(e.member);
-			}
-		}
-		for (StorageChange c : log.entries())
-		{
-			if (drop.test(c.member()))
-			{
-				hit.add(c.member());
-			}
-		}
-		for (Map<String, ?> byMember : java.util.Arrays.asList(banks, carried, stats, extras, heard, seen, activities))
-		{
-			for (String name : new ArrayList<>(byMember.keySet()))
-			{
-				if (drop.test(name))
-				{
-					byMember.remove(name);
-					hit.add(name);
-				}
-			}
+			m.keySet().removeIf(n -> drop.test(n) && (hit.add(n) || true));
 		}
 		events.removeMembers(drop);
 		feed.removeMembers(drop);
@@ -367,39 +345,39 @@ final class GroupRoster
 	}
 
 	/** Everything "who has it?" searches. */
-	List<GroupSearch.Source> searchSources()
+	List<Source> searchSources()
 	{
-		List<GroupSearch.Source> out = new ArrayList<>();
+		List<Source> out = new ArrayList<>();
 		for (Map.Entry<String, BankSnapshot> e : banks().entrySet())
 		{
-			out.add(new GroupSearch.Source(e.getKey(), "bank", e.getValue().items(), e.getValue().takenAt()));
+			out.add(new Source(e.getKey(), "bank", e.getValue().items(), e.getValue().takenAt()));
 		}
 		for (Map.Entry<String, GroupCodec.Carried> e : new TreeMap<>(carried).entrySet())
 		{
-			out.add(new GroupSearch.Source(e.getKey(), "inventory", e.getValue().inventory, -1));
+			out.add(new Source(e.getKey(), "inventory", e.getValue().inventory, -1));
 			// Reads "GroupShip equipped 1" in ::find and the Find tab (Board 2026-11-04).
-			out.add(new GroupSearch.Source(e.getKey(), "equipped", e.getValue().worn, -1));
+			out.add(new Source(e.getKey(), "equipped", e.getValue().worn, -1));
 			// "Yew logs: Alex log basket 14" (Board 2026-11-14), only where every item inside is known.
 			for (Map.Entry<SkillingContainer, GroupCodec.Held> held : e.getValue().contents.entrySet())
 			{
-				out.add(new GroupSearch.Source(e.getKey(), held.getKey().label.toLowerCase(Locale.ROOT),
+				out.add(new Source(e.getKey(), held.getKey().label.toLowerCase(Locale.ROOT),
 					held.getValue().items, -1));
 			}
 		}
 		for (Map.Entry<String, MemberExtras> e : extras().entrySet())
 		{
-			out.add(new GroupSearch.Source(e.getKey(), "rune pouch", e.getValue().runePouch, -1));
-			out.add(new GroupSearch.Source(e.getKey(), "quiver", e.getValue().quiver, -1));
+			out.add(new Source(e.getKey(), "rune pouch", e.getValue().runePouch, -1));
+			out.add(new Source(e.getKey(), "quiver", e.getValue().quiver, -1));
 			if (e.getValue().seedVaultAt >= 0)
 			{
-				out.add(new GroupSearch.Source(e.getKey(), "seed vault", e.getValue().seedVault,
+				out.add(new Source(e.getKey(), "seed vault", e.getValue().seedVault,
 					e.getValue().seedVaultAt));
 			}
 		}
 		Storage s = storage;
 		if (s != null)
 		{
-			out.add(new GroupSearch.Source("Group", "storage", s.items, s.at));
+			out.add(new Source("Group", "storage", s.items, s.at));
 		}
 		return out;
 	}
@@ -408,7 +386,7 @@ final class GroupRoster
 	List<Integer> knownItemIds()
 	{
 		List<Integer> out = new ArrayList<>();
-		for (GroupSearch.Source s : searchSources())
+		for (Source s : searchSources())
 		{
 			out.addAll(s.items.keySet());
 		}
