@@ -123,6 +123,8 @@ final class QuestBoard
 		final int clogNew;
 		final int caPoints;
 		final int caTier;
+		/** When this member last opened a collection log page, 0 when never seen. */
+		long clogRead;
 
 		Totals(String member, int clogSlots, int clogTotal, int clogNew, int caPoints, int caTier)
 		{
@@ -154,8 +156,11 @@ final class QuestBoard
 					fresh++;
 				}
 			}
-			out.add(a == null ? new Totals(m, UNKNOWN, UNKNOWN, fresh, UNKNOWN, UNKNOWN)
-				: new Totals(m, a.clogSlots(), a.clogTotal(), fresh, a.caPoints(), a.caTier()));
+			Totals t = a == null ? new Totals(m, UNKNOWN, UNKNOWN, fresh, UNKNOWN, UNKNOWN)
+				: new Totals(m, a.clogSlots(), a.clogTotal(), fresh, a.caPoints(), a.caTier());
+			ClogPages pages = p.clog(m);
+			t.clogRead = pages == null ? 0 : pages.lastRead();
+			out.add(t);
 		}
 		return out;
 	}

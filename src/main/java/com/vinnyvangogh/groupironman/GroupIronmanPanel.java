@@ -1045,6 +1045,17 @@ class GroupIronmanPanel extends PluginPanel
 				+ " settings, then press 'Join group sync' above. Members appear once they do the same.");
 			return;
 		}
+		BankSnapshot ownBank = v.group.banks().get(v.self);
+		ClogPages ownClog = v.progress == null ? null : v.progress.clog(v.self);
+		List<String> due = CatchUp.due(now, ownBank == null ? 0 : ownBank.takenAt(), v.group.storageAt(),
+			ownClog == null ? 0 : ownClog.lastRead());
+		if (!due.isEmpty())
+		{
+			JPanel todo = Ui.card();
+			todo.add(text("Catch up:", Color.WHITE));
+			due.forEach(d -> todo.add(text("- " + d, MUTED)));
+			tab.add(todo);
+		}
 		boolean anyOffline = false;
 		Map<String, ActivityState> activities = v.group.activities(now);
 		for (PanelModel.MemberCard c : cardsList)

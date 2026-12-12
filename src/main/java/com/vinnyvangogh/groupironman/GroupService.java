@@ -234,6 +234,8 @@ class GroupService implements GroupIronmanPanel.Actions
 	private volatile boolean pbDirty;
 	/** This player's quests, quest points and diaries, read with their quest progress; null until read. */
 	private volatile AchievementState ownAchievements;
+	/** Collection log pages this player has opened, with the items held on each. */
+	private volatile ClogPages ownClog = ClogPages.EMPTY;
 	private int ticksSinceQuests = QUEST_INTERVAL_TICKS;
 	/** Numbers the {@code ref} of each request GIM makes of Shopping Run. */
 	private final java.util.concurrent.atomic.AtomicInteger gearRef = new java.util.concurrent.atomic.AtomicInteger();
@@ -1148,6 +1150,26 @@ class GroupService implements GroupIronmanPanel.Actions
 		{
 			commitStorage(storage.save(now(), localName()));
 		}
+	}
+
+	/** A collection log page was drawn: items not greyed out (opacity 0) are the ones this player holds. */
+	@Subscribe
+	public void onScriptPostFired(net.runelite.api.events.ScriptPostFired event)
+	{
+		if (event.getScriptId() != net.runelite.api.ScriptID.COLLECTION_DRAW_LIST)
+		{
+			return;
+		}
+		Widget items = client.getWidget(InterfaceID.Collection.ITEMS_CONTENTS);
+		Widget head = client.getWidget(InterfaceID.Collection.HEADER_TEXT);
+		Widget[] kids = items == null ? null : items.getDynamicChildren();
+		if (kids == null || head == null || head.getText() == null)
+		{
+			return;
+		}
+		int[] held = java.util.Arrays.stream(kids).filter(w -> w.getItemId() > 0 && w.getOpacity() == 0)
+			.mapToInt(Widget::getItemId).toArray();
+		ownClog = ownClog.with(net.runelite.client.util.Text.removeTags(head.getText()), held, now());
 	}
 
 	@Subscribe
@@ -2180,6 +2202,11 @@ class GroupService implements GroupIronmanPanel.Actions
 		{
 			ifSet(progress, book -> book.publish(null, ach));
 		}
+		ClogPages pages = ownClog;
+		if (!pages.isEmpty() && config.groupShareEvents())
+		{
+			ifSet(progress, book -> book.publishClog(pages));
+		}
 	}
 
 	/** A member's events: drops and log slots under the drops switch, the rest under "Share group events". False when none are taken. */
@@ -2778,7 +2805,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	ProgressView progressView()
 	{
 		return ProgressView.of(progress, self, member() && config.groupShareEvents() ? pbCapture.bests() : null,
-			config.groupShareEvents() ? ownAchievements : null);
+			config.groupShareEvents() ? ownAchievements : null, ownClog);
 	}
 
 	/**

@@ -174,6 +174,13 @@ final class AchievementState
 		return diaries;
 	}
 
+	/** The tier mask for an area, 0 when unknown. */
+	int diaryTiers(String area)
+	{
+		Integer m = diaries.get(area);
+		return m == null ? 0 : m;
+	}
+
 	/** Tiers done across every area, for a one-number comparison. */
 	int diaryTiersDone()
 	{

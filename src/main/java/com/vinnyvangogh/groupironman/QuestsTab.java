@@ -202,6 +202,9 @@ final class QuestsTab
 					known ? t.clogSlots + "/" + t.clogTotal : "Not read yet"));
 				card.add(GroupIronmanPanel.text(t.clogNew == 1 ? "1 new slot this week" : t.clogNew
 					+ " new slots this week", t.clogNew > 0 ? DONE : GroupIronmanPanel.MUTED));
+				card.add(GroupIronmanPanel.text(t.clogRead <= 0 ? "Last read: never" : "Last read "
+					+ new java.text.SimpleDateFormat("d MMM").format(new java.util.Date(t.clogRead)),
+					GroupIronmanPanel.MUTED));
 			}
 			else
 			{

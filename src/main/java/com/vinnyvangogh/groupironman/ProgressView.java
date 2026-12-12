@@ -17,15 +17,37 @@ final class ProgressView
 	private final Map<String, PersonalBests> bests;
 	private final Map<String, AchievementState> achievements;
 
+	private final Map<String, ClogPages> clogs;
+
 	ProgressView(Map<String, PersonalBests> bests, Map<String, AchievementState> achievements)
+	{
+		this(bests, achievements, Collections.emptyMap());
+	}
+
+	ProgressView(Map<String, PersonalBests> bests, Map<String, AchievementState> achievements,
+		Map<String, ClogPages> clogs)
 	{
 		this.bests = bests;
 		this.achievements = achievements;
+		this.clogs = clogs;
+	}
+
+	/** Null when this member has read no collection log page. */
+	ClogPages clog(String member)
+	{
+		return clogs.get(member);
 	}
 
 	/** A snapshot of the book, with this player's own figures added (a member is not sent their own). */
 	static ProgressView of(MemberProgressBook book, String self, PersonalBests ownBests, AchievementState ownAch)
 	{
+		return of(book, self, ownBests, ownAch, null);
+	}
+
+	static ProgressView of(MemberProgressBook book, String self, PersonalBests ownBests, AchievementState ownAch,
+		ClogPages ownClog)
+	{
+		Map<String, ClogPages> c = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		Map<String, PersonalBests> b = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		Map<String, AchievementState> a = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		if (book != null)
@@ -35,6 +57,10 @@ final class ProgressView
 			{
 				put(a, name, book.achievements(name));
 			}
+			for (String name : book.clogMembers())
+			{
+				c.put(name, book.clog(name));
+			}
 		}
 		if (self != null && !self.isEmpty())
 		{
@@ -43,8 +69,12 @@ final class ProgressView
 				b.put(self, ownBests);
 			}
 			put(a, self, ownAch);
+			if (ownClog != null && !ownClog.isEmpty())
+			{
+				c.put(self, ownClog);
+			}
 		}
-		return new ProgressView(b, a);
+		return new ProgressView(b, a, c);
 	}
 
 	private static void put(Map<String, AchievementState> to, String name, AchievementState s)

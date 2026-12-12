@@ -18,6 +18,8 @@ final class MemberProgressBook
 	private final Consumer<String> send;
 	private final Map<String, PersonalBests> bests = new HashMap<>();
 	private final Map<String, AchievementState> achievements = new HashMap<>();
+	private final Map<String, ClogPages> clogs = new HashMap<>();
+	private final Map<String, int[]> sentPages = new HashMap<>();
 	private PersonalBests sentBests;
 	private AchievementState sentAchievements;
 
@@ -45,6 +47,12 @@ final class MemberProgressBook
 			PersonalBests earlier = bests.put(from, b);
 			// A first sight of a member is a sync, not a beaten best.
 			return earlier == null ? new ArrayList<>() : b.beaten(earlier);
+		}
+		ClogPages pages = MemberProgressCodec.decodePage(gson, payload, clogs.getOrDefault(from, ClogPages.EMPTY));
+		if (pages != null && room(from, clogs))
+		{
+			clogs.put(from, pages);
+			return new ArrayList<>();
 		}
 		AchievementState a = MemberProgressCodec.decodeAchievements(gson, payload);
 		if (a != null && room(from, achievements))
@@ -75,9 +83,33 @@ final class MemberProgressBook
 		}
 	}
 
+	/** This member's own collection log pages: sends each page that differs from what was last sent. */
+	synchronized void publishClog(ClogPages mine)
+	{
+		for (Map.Entry<String, int[]> e : mine.pages().entrySet())
+		{
+			if (!Arrays.equals(e.getValue(), sentPages.get(e.getKey())))
+			{
+				sentPages.put(e.getKey(), e.getValue());
+				send.accept(MemberProgressCodec.encodePage(gson, e.getKey(), e.getValue(), mine.lastRead()));
+			}
+		}
+	}
+
+	synchronized ClogPages clog(String member)
+	{
+		return clogs.get(member);
+	}
+
+	synchronized java.util.Set<String> clogMembers()
+	{
+		return new java.util.TreeSet<>(clogs.keySet());
+	}
+
 	/** A new party member or a rejoin: send everything again. */
 	synchronized void resendAll()
 	{
+		sentPages.clear();
 		sentBests = null;
 		sentAchievements = null;
 	}
@@ -106,12 +138,14 @@ final class MemberProgressBook
 	{
 		bests.remove(member);
 		achievements.remove(member);
+		clogs.remove(member);
 	}
 
 	synchronized void clear()
 	{
 		bests.clear();
 		achievements.clear();
+		clogs.clear();
 		resendAll();
 	}
 }

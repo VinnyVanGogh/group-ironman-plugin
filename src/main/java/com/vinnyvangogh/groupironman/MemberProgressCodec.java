@@ -19,6 +19,8 @@ final class MemberProgressCodec
 {
 	static final String BESTS = "pbs";
 	static final String ACHIEVEMENTS = "ach";
+	/** One collection log page: name {@code n}, obtained item ids {@code i}, read-at millis {@code t}. */
+	static final String CLOG_PAGE = "clg";
 	static final int MAX_CHARS = GroupCodec.MAX_PAYLOAD_CHARS * 2;
 
 	private MemberProgressCodec()
@@ -29,7 +31,7 @@ final class MemberProgressCodec
 	static boolean isProgress(String payload)
 	{
 		return payload != null && (payload.contains("\"k\":\"" + BESTS + "\"")
-			|| payload.contains("\"k\":\"" + ACHIEVEMENTS + "\""));
+			|| payload.contains("\"k\":\"" + ACHIEVEMENTS + "\"") || payload.contains("\"k\":\"" + CLOG_PAGE + "\""));
 	}
 
 	static String encode(Gson gson, PersonalBests p)
@@ -56,6 +58,41 @@ final class MemberProgressCodec
 		optional(o, "co", a.clogSlots());
 		optional(o, "cm", a.clogTotal());
 		return gson.toJson(o);
+	}
+
+	static String encodePage(Gson gson, String page, int[] ids, long at)
+	{
+		JsonObject o = GroupCodec.header(CLOG_PAGE);
+		o.addProperty("n", page);
+		o.addProperty("t", at);
+		JsonArray a = new JsonArray();
+		Arrays.stream(ids).forEach(a::add);
+		o.add("i", a);
+		return gson.toJson(o);
+	}
+
+	/** One page merged into {@code into}; null when unreadable or not a page. */
+	static ClogPages decodePage(Gson gson, String json, ClogPages into)
+	{
+		JsonObject in = GroupCodec.object(gson, json, MAX_CHARS);
+		try
+		{
+			if (in == null || !CLOG_PAGE.equals(in.get("k").getAsString()) || !in.get("i").isJsonArray())
+			{
+				return null;
+			}
+			JsonArray a = in.getAsJsonArray("i");
+			int[] ids = new int[Math.min(a.size(), ClogPages.MAX_IDS)];
+			for (int i = 0; i < ids.length; i++)
+			{
+				ids[i] = a.get(i).getAsInt();
+			}
+			return into.with(in.get("n").getAsString(), ids, in.get("t").getAsLong());
+		}
+		catch (RuntimeException e)
+		{
+			return null;
+		}
 	}
 
 	private static void optional(JsonObject o, String key, int value)
