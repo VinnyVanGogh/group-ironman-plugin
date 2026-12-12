@@ -67,9 +67,9 @@ setting shows a single line naming the plugin to install.
 
 | Plugin | What it adds | Without it |
 | --- | --- | --- |
-| Discord Runner | Every Discord post: webhooks, poster names, embeds or plain text, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
+| Discord Runner | Every Discord post: webhooks, poster names, embeds, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
 | Player Compare | The **Compare** tab's leaderboard, side-by-side members, group against typed players, *Who benefits most?* and banked XP, using your group's shared stats. | **Compare** shows *Install Player Compare to compare your group*. |
-| Group Shopping | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Group Shopping for shared shopping lists*. |
+| Shopping Run | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Shopping Run for shared shopping lists*. |
 
 ### 1. Group
 
@@ -170,7 +170,7 @@ posts).
 ### 5. In-game
 
 Controls in-game banners, the on-screen Group box, world map markers and
-`::find`. The path stop card and shop alert are Group Shopping's settings.
+`::find`. The path stop card and shop alert are Shopping Run's settings.
 
 <details><summary>Screenshot: In-game</summary>
 
@@ -188,7 +188,7 @@ Controls in-game banners, the on-screen Group box, world map markers and
 | Show members on world map | Off | Marks online teammates on the world map (requires *Share stats* on both sides). |
 | ::find chat command | Off | Enables `::find <item>` in the chatbox (local output only). |
 | *Banner:* event switches (42 switches) | Off *(except two)* | One *Banner:* toggle per event: *Banner: Valuable drop*, *Banner: Pet*, *Banner: New collection log slot*, *Banner: Untradeable unique*, *Banner: Raid unique*, *Banner: Clue reward*, *Banner: Dry streak*, *Banner: Death*, *Banner: Value lost on death*, *Banner: Gravestone expiring*, *Banner: Hardcore life lost*, *Banner: Wilderness and skull*, *Banner: Big storage deposit*, *Banner: Big storage withdrawal*, *Banner: Storage visit summary*, *Banner: Storage minimum hit*, *Banner: Took the last one*, *Banner: Level up*, *Banner: 99s and max total*, *Banner: XP milestones*, *Banner: Combat level up*, *Banner: Total level milestones*, *Banner: Quest complete*, *Banner: Quest point milestones*, *Banner: Achievement diary tier*, *Banner: Combat achievement*, *Banner: Kill count milestone*, *Banner: New personal best*, *Banner: Slayer task*, *Banner: Farming runs ready*, *Banner: Bird houses, Hespori*, *Banner: Online*, *Banner: Back after a break*, *Banner: Weekly recap*, *Banner: Barrows chest*, *Banner: Shopping requests*, *Banner: Activity started* (**On** by default), *Banner: Activity wave*, *Banner: Activity completed*, *Banner: Activity death*, *Banner: Announcement* (**On** by default), *Banner: Everyone online*. |
-| Dismiss banners key | Not set | Keybind to clear all active banners (right-clicking a banner and choosing *Dismiss* does the same). |
+| Dismiss banners key | Not set | Keybind to clear all active banners (Shift + right-clicking a banner and choosing *Dismiss* does the same). |
 | Banner quiet from / Banner quiet until | `0` / `0` | Hours (`0-23`) during which banners stay hidden (the **Log** tab still records them). Same hour twice means none. |
 | Group box size | Medium | Width, font scale and text detail for the Group box: *Compact*, *Small*, *Medium*, *Wide*, or *Large*. |
 | Group box icons | On | Draws skill and item icons on Group box event lines (off shows short text only). |
@@ -301,7 +301,7 @@ plugins preserved.
    (**Not now** hides the card until the key changes; **New key** rotates a
    leaked key).
 4. **Join each session.** Click **Join group sync** in the panel header once per
-   login (or right-click the *Group sync is off - click to join* banner and pick
+   login (or Shift + right-click the *Group sync is off* banner and pick
    **Join group sync**). The header switches to *Connected, N online*. If you are already in
    another RuneLite party (such as a raid party), GIM sync pauses (*In another
    party; GIM sync paused*) so nothing leaks to outsiders; **Switch to group
@@ -382,17 +382,17 @@ Core tabs and sharing (two or more members in group sync with matching switches 
 8. **Compare tab.** Without Player Compare it shows *Install Player Compare to
    compare your group*; with it, **Open group compare** shows your group in
    Player Compare's panel.
-9. **Shopping tab.** Without Group Shopping it shows *Install Group Shopping for
+9. **Shopping tab.** Without Shopping Run it shows *Install Shopping Run for
    shared shopping lists*; with it, **Open shopping lists** shows the group's
-   lists in Group Shopping's panel.
+   lists in Shopping Run's panel.
 10. **Discord.** Without Discord Runner the panel's **Settings** tab shows
     *Install Discord Runner to post to Discord* and nothing posts. With it, your
     old webhooks appear in Discord Runner's settings and a ticked event posts
     there.
 11. **Sync reminder.** With *Sync with my group* on and a key set, log in
-    without joining: the *Group sync is off - click to join* banner and one chat
-    line appear. Right-click the banner, pick **Join group sync**, and the
-    banner goes away. Nothing joins on its own.
+    without joining: the *Group sync is off* banner and one chat line appear.
+    Shift + right-click the banner, pick **Join group sync**, and the banner
+    goes away. Nothing joins on its own.
 12. **Gear tab.** Walk into Barrows, Vorkath, Zulrah, a raid lobby or Revenant
     Caves (or pick a rule): **Bring this** marks items *OK*, *Equip* or
     *Missing*, naming teammates who hold missing items with **Request from

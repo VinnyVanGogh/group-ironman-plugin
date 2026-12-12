@@ -22,11 +22,15 @@ final class Webhooks
 {
 	/** Discord's limit on a webhook username. */
 	static final int MAX_NAME = 80;
-	/** discord.com (and the old discordapp.com, and the ptb/canary clients' hosts), /api/webhooks/id/token. */
+	private static final String QP = "(?:thread_id=\\d+|wait=(?:true|false)|with_components=(?:true|false))";
+	/** discord.com (and discordapp.com, ptb/canary), /api[/vN]/webhooks/id/token, optional thread_id/wait query. */
 	private static final Pattern URL = Pattern.compile(
-		"^https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com/api/webhooks/\\d+/[A-Za-z0-9_-]+/?$");
+		"^(?i)https://(?:(?:ptb|canary)\\.)?discord(?:app)?\\.com(?-i)/api/(?:v\\d+/)?webhooks/\\d+/[A-Za-z0-9_-]+/?(?:\\?"
+			+ QP + "(?:&" + QP + ")*)?$");
 	/** Quotes a pasted link may come wrapped in: straight, backtick and curly. */
 	private static final String QUOTES = "\"'`“”‘’";
+	private static final String WS = "[\\u0000-\\u0020\\s\\u00A0\\u200B-\\u200F\\uFEFF]+";
+	private static final Pattern EDGE = Pattern.compile("^" + WS + "|" + WS + "$");
 
 	/** One webhook's three settings, as typed. */
 	static final class Setting
@@ -69,13 +73,14 @@ final class Webhooks
 		return URL.matcher(clean(url)).matches();
 	}
 
-	/** The field as typed, without surrounding whitespace or quotes. Empty for null. */
+	/** The field as typed, without surrounding whitespace, quotes or angle brackets. Empty for null. */
 	static String clean(String url)
 	{
-		String s = url == null ? "" : url.trim();
-		while (s.length() >= 2 && QUOTES.indexOf(s.charAt(0)) >= 0 && QUOTES.indexOf(s.charAt(s.length() - 1)) >= 0)
+		String s = url == null ? "" : EDGE.matcher(url).replaceAll("");
+		while (s.length() >= 2 && (QUOTES.indexOf(s.charAt(0)) >= 0 && QUOTES.indexOf(s.charAt(s.length() - 1)) >= 0
+			|| s.charAt(0) == '<' && s.charAt(s.length() - 1) == '>'))
 		{
-			s = s.substring(1, s.length() - 1).trim();
+			s = EDGE.matcher(s.substring(1, s.length() - 1)).replaceAll("");
 		}
 		return s;
 	}
@@ -94,7 +99,7 @@ final class Webhooks
 
 	/**
 	 * These (a member's own) with the leader's shared webhooks filling in: per webhook, the member's own setting
-	 * when its URL field is not empty, else the group's. Unchanged when the group shares none.
+	 * when its URL field is a valid Discord webhook link, else the group's. Unchanged when the group shares none.
 	 */
 	Webhooks withGroup(GroupWebhooks group)
 	{
@@ -106,7 +111,7 @@ final class Webhooks
 		Set<Webhook> borrowed = EnumSet.noneOf(Webhook.class);
 		for (Map.Entry<Webhook, Setting> e : group.settings.entrySet())
 		{
-			if (clean(setting(e.getKey()).url).isEmpty())
+			if (!valid(setting(e.getKey()).url))
 			{
 				merged.put(e.getKey(), e.getValue());
 				borrowed.add(e.getKey());

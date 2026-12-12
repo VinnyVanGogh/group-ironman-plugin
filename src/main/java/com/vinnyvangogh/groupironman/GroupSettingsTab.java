@@ -14,6 +14,7 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -407,7 +408,7 @@ final class GroupSettingsTab
 
 	private JComponent input(GroupSettingsSchema.Setting s, boolean editable)
 	{
-		long value = draft.values().getOrDefault(s.key, 0L);
+		long value = draft.values().getOrDefault(s.key, s.min == GroupSettingsSchema.OWN ? GroupSettingsSchema.OWN : 0L);
 		if (s.flag)
 		{
 			JCheckBox box = new JCheckBox(s.label, value != 0);
@@ -418,7 +419,19 @@ final class GroupSettingsTab
 		}
 		JPanel row = new JPanel(new BorderLayout());
 		// The label wraps above the field: beside it, "Big storage move at least (gp)" was cut to "Big storage m".
-		row.add(text(s.label, Color.WHITE), BorderLayout.NORTH);
+		if (s.choices != null)
+		{
+			row.add(text(s.label, Color.WHITE), BorderLayout.NORTH);
+			JComboBox<String> pick = new JComboBox<>(s.choices.toArray(new String[0]));
+			pick.setSelectedIndex((int) (s.clamp(value) - s.min));
+			pick.setEnabled(editable);
+			pick.addActionListener(e -> draft.put(s.key, s.min + pick.getSelectedIndex()));
+			row.add(pick, BorderLayout.CENTER);
+			return row;
+		}
+		// A how-to-post number reads -1 as "each member's own".
+		row.add(text(s.min == GroupSettingsSchema.OWN ? s.label + " (-1: each member's own)" : s.label, Color.WHITE),
+			BorderLayout.NORTH);
 		JSpinner spinner = new JSpinner(new SpinnerNumberModel(Long.valueOf(value), Long.valueOf(s.min),
 			Long.valueOf(s.max), Long.valueOf(1)));
 		spinner.setEnabled(editable);

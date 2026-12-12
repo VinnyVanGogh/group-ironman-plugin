@@ -180,6 +180,12 @@ final class GimPanelFixture
 		{
 			calls.add("openShopping");
 		}
+
+		@Override
+		public void openCompare()
+		{
+			calls.add("openCompare");
+		}
 	}
 
 	/** Everything the panel draws from; change a field, then {@link #show}. */
@@ -196,14 +202,21 @@ final class GimPanelFixture
 		GroupSettingsTab.View settings;
 		boolean anyOn = true;
 		SharingPrompt.Settings sharing = new SharingPrompt.Settings(KEY, true, true, true);
-		/** Group Shopping has answered: the Shopping tab shows its open button. */
+		/** Shopping Run has answered: the Shopping tab shows its open button. */
 		boolean shoppingInstalled;
+		/** Player Compare has answered: the Group page shows its open button. */
+		boolean compareInstalled;
+		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
+		GearTab.View gear;
 
 		GroupIronmanPanel.View view()
 		{
 			GroupIronmanPanel.View v = new GroupIronmanPanel.View(sync, roster, GroupMembers.of(GROUP, members),
 				new FakeItems(), switches, REGIONS, since, self, presence, settings, anyOn, sharing);
 			v.shoppingInstalled = shoppingInstalled;
+			v.compareInstalled = compareInstalled;
+			v.shoppingLists = shoppingLists;
+			v.gear = gear;
 			return v;
 		}
 	}

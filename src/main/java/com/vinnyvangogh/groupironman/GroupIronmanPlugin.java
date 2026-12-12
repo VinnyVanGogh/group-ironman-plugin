@@ -1,15 +1,19 @@
 package com.vinnyvangogh.groupironman;
 
 import com.google.inject.Provides;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
-import java.util.function.Consumer;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
@@ -17,11 +21,11 @@ import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.MenuAction;
-import net.runelite.api.Point;
+import net.runelite.api.Player;
 import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
-import net.runelite.api.events.MenuOpened;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
 import net.runelite.client.chat.ChatColorType;
 import net.runelite.client.chat.ChatMessageBuilder;
@@ -46,8 +50,6 @@ import net.runelite.client.ui.NavigationButton;
 import net.runelite.client.ui.overlay.Overlay;
 import net.runelite.client.ui.overlay.OverlayManager;
 import net.runelite.client.ui.overlay.OverlayMenuEntry;
-import net.runelite.client.ui.JagexColors;
-import net.runelite.client.util.ColorUtil;
 import net.runelite.client.util.ImageUtil;
 
 /**
@@ -90,9 +92,14 @@ public class GroupIronmanPlugin extends Plugin
 	@Inject
 	private OverlayManager overlayManager;
 
-	private SyncReminder syncReminder;
+	SyncReminder syncReminder;
 	/** The sync-off chat line goes out once per login, the banner stays until synced. */
 	private boolean syncRemindedThisLogin;
+
+	/** The scene and minimap overlays for group members, and the Compare colours they read (refreshed each redraw). */
+	private final List<MemberPlayerOverlay> memberOverlays = new ArrayList<>();
+	private volatile Map<String, Color> memberColours = Collections.emptyMap();
+	private volatile Map<Player, Color> visibleMembers = Collections.emptyMap();
 
 	@Inject
 	private WSClient wsClient;
@@ -104,7 +111,7 @@ public class GroupIronmanPlugin extends Plugin
 	private GroupIronmanConfig config;
 
 	@Inject
-	private GroupService group;
+	GroupService group;
 
 	@Inject
 	private GroupEventEngine events;
@@ -161,136 +168,14 @@ public class GroupIronmanPlugin extends Plugin
 		syncReminder = new SyncReminder(this);
 		syncRemindedThisLogin = false;
 		overlayManager.add(syncReminder);
-		panel =new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, new GroupIronmanPanel.Actions()
+		for (MemberPlayerOverlay.Layer l : MemberPlayerOverlay.Layer.values())
 		{
-			@Override
-			public void join()
-			{
-				clientThread.invokeLater(group::joinGroup);
-			}
-
-			@Override
-			public void switchParty()
-			{
-				clientThread.invokeLater(group::switchToGroup);
-			}
-
-			@Override
-			public void leave()
-			{
-				clientThread.invokeLater(group::leaveGroup);
-			}
-
-			@Override
-			public void newKey()
-			{
-				group.newKey();
-			}
-
-			@Override
-			public String groupKey()
-			{
-				return group.groupKey();
-			}
-
-			@Override
-			public boolean pasteKey(String text)
-			{
-				// Pasting is the player's own click, so it joins once, right away.
-				boolean saved = group.pasteKey(text);
-				if (saved)
-				{
-					clientThread.invokeLater(group::joinGroup);
-				}
-				return saved;
-			}
-
-			@Override
-			public void openSettings()
-			{
-				openOwnSettings();
-			}
-
-			@Override
-			public void turnOnSharing()
-			{
-				group.turnOnSharing();
-				// The player's own click, as Paste is: joins once, right away, now that sync is on.
-				clientThread.invokeLater(group::joinGroup);
-			}
-
-			@Override
-			public boolean[] quickValues()
-			{
-				return QuickSettings.read(config);
-			}
-
-			@Override
-			public void setQuick(String key, boolean on)
-			{
-				configManager.setConfiguration(GroupIronmanConfig.GROUP, key, on);
-			}
-
-			@Override
-			public boolean claim()
-			{
-				return group.claimLeadership();
-			}
-
-			@Override
-			public boolean setEditor(String name, boolean editor)
-			{
-				return group.setEditor(name, editor);
-			}
-
-			@Override
-			public GovernanceSync.SaveResult save(Map<String, Long> values)
-			{
-				return group.saveGroupSettings(values);
-			}
-
-			@Override
-			public boolean shareWebhooks(boolean share)
-			{
-				return group.shareWebhooks(share);
-			}
-
-			@Override
-			public void forgetLeader()
-			{
-				group.forgetLeader();
-			}
-
-			@Override
-			public void optOut(GroupEvent.Type type, boolean overlay, boolean out)
-			{
-				group.optOut(type, overlay, out);
-			}
-
-			@Override
-			public void optOutAll(boolean out)
-			{
-				group.optOutAll(out);
-			}
-
-			@Override
-			public void openCompare()
-			{
-				group.openCompare();
-			}
-
-			@Override
-			public void openShopping()
-			{
-				group.openShopping();
-			}
-
-			@Override
-			public void gearItem(String itemName, boolean shopping, Consumer<String> done)
-			{
-				group.gearItem(itemName, shopping, done);
-			}
-		},(task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
+			MemberPlayerOverlay o = new MemberPlayerOverlay(config, () -> visibleMembers, l);
+			memberOverlays.add(o);
+			overlayManager.add(o);
+		}
+		panel = new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, group,
+			(task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
 		navButton = NavigationButton.builder()
 			.tooltip(NAME)
 			.icon(icon())
@@ -300,7 +185,7 @@ public class GroupIronmanPlugin extends Plugin
 		final NavigationButton button = navButton;
 		sidebar = new SidebarButton(() -> clientToolbar.addNavigation(button),
 			() -> clientToolbar.removeNavigation(button));
-		group.startUp(this::redraw, this::getPluginDirectory);
+		group.startUp(this::redraw, this::getPluginDirectory, this::openOwnSettings);
 		events.startUp(group);
 		eventBus.register(events);
 		events.greetRunner();
@@ -321,9 +206,13 @@ public class GroupIronmanPlugin extends Plugin
 		{
 			postUpdateNotes();
 		}
-		else if (event.getGameState() == GameState.LOGIN_SCREEN)
+		else
 		{
-			syncRemindedThisLogin = false;
+			visibleMembers = Collections.emptyMap();
+			if (event.getGameState() == GameState.LOGIN_SCREEN)
+			{
+				syncRemindedThisLogin = false;
+			}
 		}
 	}
 
@@ -331,6 +220,7 @@ public class GroupIronmanPlugin extends Plugin
 	@Subscribe
 	public void onGameTick(GameTick tick)
 	{
+		visibleMembers = MemberPlayerOverlay.snapshot(client, config, memberColours);
 		SyncReminder reminder = syncReminder;
 		if (reminder == null)
 		{
@@ -338,46 +228,29 @@ public class GroupIronmanPlugin extends Plugin
 		}
 		boolean due = group.member() && SyncReminder.due(group.syncState());
 		reminder.show(due);
-		if (due && !syncRemindedThisLogin)
+		// The line points at the banner, so it waits until the banner is on screen, past "Click here to play".
+		if (due && !syncRemindedThisLogin && reminder.drawn() && client.getWidget(InterfaceID.WELCOME_SCREEN, 0) == null)
 		{
 			syncRemindedThisLogin = true;
-			chatMessageManager.queue(QueuedMessage.builder()
-				.type(ChatMessageType.CONSOLE)
-				.runeLiteFormattedMessage(new ChatMessageBuilder().append(ChatColorType.HIGHLIGHT)
-					.append(NAME + ": ").append(ChatColorType.NORMAL).append(SyncReminder.CHAT).build())
-				.build());
+			queueConsole(new ChatMessageBuilder().append(ChatColorType.HIGHLIGHT)
+				.append(NAME + ": ").append(ChatColorType.NORMAL).append(SyncReminder.CHAT).build());
 		}
 	}
 
-	/** The banner's "Join group sync": the player's own click, the same as the panel button. */
+	/** The banner's Shift + right-click "Join group sync": the player's own click, the same as the panel button. */
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{
 		if (syncReminder != null && click.getOverlay() == syncReminder
 			&& SyncReminder.JOIN.equals(click.getEntry().getOption()))
 		{
-			clientThread.invokeLater(group::joinGroup);
+			runOnClientThread(group::joinGroup);
 		}
 	}
 
-	/**
-	 * Plain right-click on the sync-off banner: RuneLite shows overlay entries only with Shift held, so add
-	 * "Join group sync" to the menu here whenever the mouse is over the banner. Client thread.
-	 */
-	@Subscribe
-	public void onMenuOpened(MenuOpened event)
+	void runOnClientThread(Runnable task)
 	{
-		SyncReminder reminder = syncReminder;
-		Point mouse = client.getMouseCanvasPosition();
-		if (reminder == null || mouse == null || !reminder.offersJoinAt(mouse.getX(), mouse.getY()))
-		{
-			return;
-		}
-		client.getMenu().createMenuEntry(-1)
-			.setOption(SyncReminder.JOIN)
-			.setTarget(ColorUtil.wrapWithColorTag(NAME, JagexColors.MENU_TARGET))
-			.setType(MenuAction.RUNELITE)
-			.onClick(e -> clientThread.invokeLater(group::joinGroup));
+		clientThread.invokeLater(task);
 	}
 
 	/**
@@ -411,15 +284,19 @@ public class GroupIronmanPlugin extends Plugin
 	{
 		for (int i = 0; i < lines.size(); i++)
 		{
-			final String message = new ChatMessageBuilder()
+			queueConsole(new ChatMessageBuilder()
 				.append(i == 0 ? ChatColorType.HIGHLIGHT : ChatColorType.NORMAL)
 				.append(lines.get(i))
-				.build();
-			chatMessageManager.queue(QueuedMessage.builder()
-				.type(ChatMessageType.CONSOLE)
-				.runeLiteFormattedMessage(message)
 				.build());
 		}
+	}
+
+	private void queueConsole(String message)
+	{
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(message)
+			.build());
 	}
 
 	@Override
@@ -430,6 +307,10 @@ public class GroupIronmanPlugin extends Plugin
 			overlayManager.remove(syncReminder);
 			syncReminder = null;
 		}
+		memberOverlays.forEach(overlayManager::remove);
+		memberOverlays.clear();
+		memberColours = Collections.emptyMap();
+		visibleMembers = Collections.emptyMap();
 		wsClient.unregisterMessage(VvgGroupIronmanMessage.class);
 		eventBus.unregister(events);
 		events.shutDown();
@@ -487,7 +368,7 @@ public class GroupIronmanPlugin extends Plugin
 	}
 
 	/** True while a redraw is already scheduled; further requests fold into it. */
-	private final java.util.concurrent.atomic.AtomicBoolean redrawQueued = new java.util.concurrent.atomic.AtomicBoolean();
+	private final AtomicBoolean redrawQueued = new AtomicBoolean();
 
 	/**
 	 * Coalesces redraw requests: a burst of group events yields one render about 100 ms later, built from the
@@ -507,7 +388,7 @@ public class GroupIronmanPlugin extends Plugin
 				buildAndRender();
 			}, 100, TimeUnit.MILLISECONDS);
 		}
-		catch (java.util.concurrent.RejectedExecutionException e)
+		catch (RejectedExecutionException e)
 		{
 			redrawQueued.set(false);
 		}
@@ -526,6 +407,7 @@ public class GroupIronmanPlugin extends Plugin
 		view.progress = group.progressView();
 		view.compareInstalled = group.compareInstalled();
 		view.shoppingInstalled = group.shoppingInstalled();
+		view.shoppingLists = group.shoppingLists();
 		view.gear = group.gearView();
 		SwingUtilities.invokeLater(() -> p.render(view));
 		updateMarkers();
@@ -553,9 +435,10 @@ public class GroupIronmanPlugin extends Plugin
 	/** Markers only add points to the world map; they never open it (that stays the player's click). */
 	private void updateMarkers()
 	{
+		memberColours = MemberColors.byKey(group.colourOrder());
 		if (config.groupWorldMap() && config.groupShareStats() && group.syncing())
 		{
-			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self());
+			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self(), memberColours);
 		}
 		else
 		{

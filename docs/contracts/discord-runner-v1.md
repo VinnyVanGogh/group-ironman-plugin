@@ -1,4 +1,6 @@
-# Discord Runner contract, v1
+# Discord Runner contract, v1 (v1.1)
+
+v1.1 (additive, `v` stays `1`): `settings.howToPost`, the leader's how-to-post choices for the group.
 
 GIM Utilities no longer posts to Discord. Every Discord post is made by the separate **Discord Runner** plugin
 (repo `VinnyVanGogh/discord-relay-plugin`). GIM detects events, decides which client is responsible for each
@@ -119,6 +121,33 @@ leader's shared webhooks arriving over the party are passed on too). Fixture: `s
 | `dropMin`, `storageMin`, `clueMin` | number | thresholds (gp) |
 | `easterEggs` | `{on, legendAt, freeloaderAt}` | |
 | `shared` | object or null | the leader's shared webhooks, or null when the leader shares none: `{by, channels: {NAME: {url, poster, name}}}`. A member's own webhook (in Runner) wins per channel; an empty own URL takes the group's |
+| `howToPost` | object, optional (v1.1) | the how-to-post choices the leader made for the group, below. Absent when the leader made none |
+
+#### `howToPost` (v1.1)
+
+Added in v1.1, Board card 3026 (RUNELITE-210): the leader may choose Runner's how-to-post settings for the whole
+group. They are GIM group settings (section "Discord: how to post", keys `post.*` in `GroupSettingsSchema`), each
+starting at "Each member's own" (`-1`). GIM sends a field only when the leader chose a value; a missing field (or a
+missing `howToPost`) means Runner uses that member's own setting. Additive: `v` stays `1`, the v1 fixture
+`settings.json` is unchanged, and an older Runner ignores the field. Fixture: `settings-how-to-post.json`.
+
+There is no `style` field: Runner posts embeds only (the old `PLAIN` "Plain text" is gone), so GIM neither offers
+a group Post style nor sends one. Runner ignores a `style` it still receives from an older GIM.
+
+| Field | Type | Runner setting it overrides | GIM group key |
+|---|---|---|---|
+| `combineLevelsMinutes` | number, 0-240 | 'Combine level-ups' (was `discordCombineLevels`) | `post.combineLevels` |
+| `groupPostsMinutes` | number, 0-240 | 'Group posts' (was `discordGroupPosts`) | `post.groupPosts` |
+| `screenshot` | boolean | 'Attach a screenshot' (was `discordScreenshot`) | `post.screenshot` |
+| `pickupShot` | boolean | 'Add picked-up screenshot' (was `discordPickupShot`) | `post.pickupShot` |
+| `pickupMinutes` | number, 1-30 | 'Pickup wait' (was `discordPickupMinutes`) | `post.pickupMinutes` |
+| `graveScreenshot` | string, `DEATH`, `CURRENT` or `NONE` | 'Grave picture' (was `discordGravestoneScreenshot`) | `post.graveShot` (0-2) |
+| `repostBoard` | boolean | 'Repost board daily' (was `discordRepostBoard`) | `post.repostBoard` |
+
+Runner side: apply each present field over the member's own value while it is present, never write it into the
+member's own config (so a member's value comes back when the leader returns the setting to "Each member's own"),
+and show in Runner's settings which of these the group's leader sets. "Post to Discord" off, and GIM's "Don't post
+my events", still win: `howToPost` only shapes posts that are sent.
 
 ### `capture` and `release`
 
@@ -209,7 +238,7 @@ own key is unset, then marks the migration done in its own group.
 | `discordRepostBoard` | boolean | true | 'Repost board daily' |
 | `discordCombineLevels` | int (minutes, 0-240) | 60 | 'Combine level-ups'. Installs from before 30 kept 30: when `combineLevelsChosen` is unset, apply `LevelPosts.windowToKeep(upgrading = onlineStatusChosen is set, stored value)` once, as GIM did |
 | `discordGroupPosts` | int (minutes, 0-240) | 30 | 'Group posts' |
-| `discordStyle` | `DiscordStyle` | `EMBED` | `EMBED` ("Rich embed"), `PLAIN` ("Plain text") |
+| `discordStyle` | `DiscordStyle` | `EMBED` | `EMBED` ("Rich embed"); the old `PLAIN` ("Plain text") is gone, Runner posts embeds only |
 | `discordScreenshot` | boolean | false | 'Attach a screenshot' |
 | `discordPickupShot` | boolean | false | 'Add picked-up screenshot' |
 | `discordPickupMinutes` | int (1-30) | 5 | 'Pickup wait' |

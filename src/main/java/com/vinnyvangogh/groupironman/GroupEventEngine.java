@@ -1,5 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
+import com.vinnyvangogh.groupironman.GroupEvent.Type;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -48,8 +49,6 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 import net.runelite.api.widgets.Widget;
-import net.runelite.client.chat.ChatMessageManager;
-import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.EventBus;
 import net.runelite.client.eventbus.Subscribe;
@@ -124,8 +123,8 @@ class GroupEventEngine
 	static final long ANNOUNCE_COOLDOWN_MS = TimeUnit.SECONDS.toMillis(5);
 	/** The posting ability is shared again this often, unchanged, so a member who joins hears it. */
 	static final long CAN_POST_EVERY_MS = TimeUnit.MINUTES.toMillis(2);
-	private static final EnumSet<GroupEvent.Type> POLLED = EnumSet.of(GroupEvent.Type.DIARY,
-		GroupEvent.Type.WILDERNESS, GroupEvent.Type.HC_LIFE_LOST);
+	private static final EnumSet<GroupEvent.Type> POLLED = EnumSet.of(Type.DIARY,
+		Type.WILDERNESS, Type.HC_LIFE_LOST);
 
 	@Inject
 	private Client client;
@@ -158,12 +157,11 @@ class GroupEventEngine
 	private OverlayManager overlayManager;
 
 	@Inject
-	private ChatMessageManager chatMessageManager;
-
-	@Inject
 	private KeyManager keyManager;
 
 	private final ToastQueue toasts = new ToastQueue();
+	/** Skip reasons already shown in chat this session, so missing setup is named once without spamming. */
+	private final Set<String> skipWarned = ConcurrentHashMap.newKeySet();
 	/** Every Discord post goes out through the Discord Runner plugin; set in {@link #startUp}. */
 	private DiscordRunner runner = new DiscordRunner(m ->
 	{
@@ -186,7 +184,7 @@ class GroupEventEngine
 	private long everyoneAt;
 	/** Client thread: when this player last announced, so one cannot flood the group. */
 	private long announcedAt;
-	/** Clears every banner on screen: the dismiss key, and the banner's right-click Dismiss. */
+	/** Clears every banner on screen: the dismiss key, and the banner's Shift + right-click Dismiss. */
 	private final HotkeyListener dismissKey = new HotkeyListener(() -> config.overlayDismissKey())
 	{
 		@Override
@@ -301,6 +299,10 @@ class GroupEventEngine
 		}
 		if (runner.installed())
 		{
+			if (runner.posting())
+			{
+				skipWarned.clear();
+			}
 			// What Runner holds was forgotten with the ready: the settings and board go again on the next tick.
 			reloadConfig();
 		}
@@ -320,7 +322,7 @@ class GroupEventEngine
 			// The client closing (or the plugin stopping) while logged in: the one moment its logout time is known.
 			if (client.getGameState() == GameState.LOGGED_IN)
 			{
-				presence.logout(System.currentTimeMillis());
+				presence.logout(now());
 			}
 			savePresence();
 		}
@@ -344,6 +346,7 @@ class GroupEventEngine
 		graveHeld = false;
 		// Discord Runner stops keeping the board for GIM and drops what it held for it.
 		runner.send(DiscordRunner.BYE, DiscordRunner.bye());
+		skipWarned.clear();
 		toasts.clear();
 		// Held login events are dropped with the rest of the unsent posts.
 		gate.startOver();
@@ -367,6 +370,10 @@ class GroupEventEngine
 		{
 			toastOverlay.reposition();
 		}
+		if (boxOverlay != null)
+		{
+			boxOverlay.invalidate();
+		}
 		sendSettings();
 	}
 
@@ -382,7 +389,7 @@ class GroupEventEngine
 		runner.sendIfChanged(DiscordRunner.SETTINGS, DiscordRunner.settings(settings, v.intValue("discordQuietStart"),
 			v.intValue("discordQuietEnd"), offlineGrace(), eggSettings(),
 			BoardLines.effective(config.discordOnlineStatus(), v, webhooks()),
-			g == null ? null : g.sharedWebhooks()));
+			g == null ? null : g.sharedWebhooks(), DiscordRunner.howToPost(v)));
 	}
 
 	/** The shared values now; this member's own config until the first {@link #reloadConfig}. */
@@ -408,9 +415,9 @@ class GroupEventEngine
 			synchronized (presenceLock)
 			{
 				// The name is the one the login gave: after a logout localPlayer() is "You".
-				offline = presence.poll(System.currentTimeMillis(), offlineGrace());
+				offline = presence.poll(now(), offlineGrace());
 				savePresence();
-				others = channelPosts.poll(System.currentTimeMillis(), offlineGrace());
+				others = channelPosts.poll(now(), offlineGrace());
 			}
 			if (offline != null)
 			{
@@ -418,8 +425,8 @@ class GroupEventEngine
 				router.route(offline, true, settings, group.lookup);
 			}
 			routeChannelPosts(others);
-			everyoneTick(System.currentTimeMillis());
-			boardTick(System.currentTimeMillis());
+			everyoneTick(now());
+			boardTick(now());
 			// The leader's shared webhooks can change with no config change: sent only when they differ.
 			sendSettings();
 		}
@@ -447,7 +454,7 @@ class GroupEventEngine
 			everyoneAt = now;
 			String group = this.group.members().group();
 			// The leader's client alone posts it to Discord; every client shows it, so each is told once.
-			router.route(GroupEvent.of(GroupEvent.Type.EVERYONE_ONLINE, now, group.isEmpty() ? "Group" : group)
+			router.route(GroupEvent.of(Type.EVERYONE_ONLINE, now, group.isEmpty() ? "Group" : group)
 				.number(count).build(), this.group.isLeader(), settings, this.group.lookup);
 		}
 	}
@@ -476,7 +483,7 @@ class GroupEventEngine
 	/** One banner for a repeat, and none in the banner quiet hours (the Log still records the event). */
 	private void toast(GroupEvent event)
 	{
-		long now = System.currentTimeMillis();
+		long now = now();
 		if (alertDedup.fresh(event, now)
 			&& !ToastQueue.quiet(LocalTime.now().getHour(), config.overlayQuietStart(), config.overlayQuietEnd()))
 		{
@@ -484,7 +491,7 @@ class GroupEventEngine
 		}
 	}
 
-	/** Right-click Dismiss on a banner. */
+	/** Shift + right-click Dismiss on a banner. */
 	@Subscribe
 	public void onOverlayMenuClicked(OverlayMenuClicked click)
 	{
@@ -501,7 +508,7 @@ class GroupEventEngine
 	String announce(String text)
 	{
 		String note = text == null ? "" : text.trim();
-		long now = System.currentTimeMillis();
+		long now = now();
 		if (note.isEmpty())
 		{
 			return "Type a note, e.g. ::announce Raid at 8pm";
@@ -511,7 +518,7 @@ class GroupEventEngine
 			return "Wait a few seconds between announcements.";
 		}
 		announcedAt = now;
-		own(GroupEvent.of(GroupEvent.Type.ANNOUNCEMENT, now, group.localPlayer()).text(note).build());
+		own(GroupEvent.of(Type.ANNOUNCEMENT, now, group.localPlayer()).text(note).build());
 		if (!settings.share)
 		{
 			return "Shown to you only. Turn on 'Share group events' to send announcements to the group.";
@@ -620,9 +627,8 @@ class GroupEventEngine
 		Predicate<String> plugin = pluginUser();
 		List<GroupEvent> posts;
 		List<GroupEvent> shows;
-		Player me = client.getLocalPlayer();
-		String self = me == null || me.getName() == null ? "" : GroupMembers.key(me.getName());
-		long now = System.currentTimeMillis();
+		String self = selfKey();
+		long now = now();
 		synchronized (presenceLock)
 		{
 			shows = channelPosts.shows(game, self, now);
@@ -636,14 +642,19 @@ class GroupEventEngine
 		routeChannelPosts(posts);
 	}
 
+	private String selfKey()
+	{
+		Player me = client.getLocalPlayer();
+		return me == null ? "" : GroupMembers.key(me.getName());
+	}
+
 	/**
 	 * Client thread. Who posts their own events: this player, and every member whose client was ever heard from over
 	 * the group sync (the board's "(no plugin)" rule). Everyone else is read from the game's Group channel.
 	 */
 	private Predicate<String> pluginUser()
 	{
-		Player me = client.getLocalPlayer();
-		String self = me == null || me.getName() == null ? "" : GroupMembers.key(me.getName());
+		String self = selfKey();
 		Set<String> plugin = new HashSet<>();
 		group.roster().lastHeard().keySet().forEach(n -> plugin.add(GroupMembers.key(n)));
 		group.roster().allStats().keySet().forEach(n -> plugin.add(GroupMembers.key(n)));
@@ -691,7 +702,7 @@ class GroupEventEngine
 	/** Any thread. Game broadcasts another plugin user's client posted: never posted here as well. */
 	void claimed(List<String> keys)
 	{
-		long now = System.currentTimeMillis();
+		long now = now();
 		synchronized (seenLock)
 		{
 			keys.forEach(k -> seen.add(k, now));
@@ -721,7 +732,7 @@ class GroupEventEngine
 		{
 			return;
 		}
-		boolean leads = leadsChannelPosts(System.currentTimeMillis());
+		boolean leads = leadsChannelPosts(now());
 		for (GroupEvent e : posts)
 		{
 			// Shown already, the moment the game's channel changed ({@link ChannelPosts#shows}): this is Discord's.
@@ -753,7 +764,7 @@ class GroupEventEngine
 	/** A member's event from the party, already filed under their name. */
 	void member(GroupEvent event)
 	{
-		if (event.type == GroupEvent.Type.ONLINE
+		if (event.type == Type.ONLINE
 			&& group.presence().state(event.member) != GamePresence.State.UNKNOWN)
 		{
 			// Their login or logout was shown when the game's Group channel changed; their client's, held by the
@@ -776,7 +787,7 @@ class GroupEventEngine
 		group.resolveItems(change.took().keySet());
 		group.resolveItems(change.deposited().keySet());
 		// A member's visit that arrives late (a reconnect, a queued resend) is history: the Log only (RUNELITE-510).
-		boolean late = !own && EventBackfill.late(change.at(), System.currentTimeMillis());
+		boolean late = !own && EventBackfill.late(change.at(), now());
 		for (GroupEvent e : EventDetect.storage(change, group.lookup))
 		{
 			if (late)
@@ -785,13 +796,13 @@ class GroupEventEngine
 				continue;
 			}
 			router.route(e, own, settings, group.lookup);
-			if (own && e.type == GroupEvent.Type.STORAGE_SUMMARY && runner.installed())
+			if (own && e.type == Type.STORAGE_SUMMARY && runner.installed())
 			{
 				// A big move's post lists the whole visit, whether or not the summary is switched on.
 				runner.send(DiscordRunner.EVENT, DiscordRunner.event(e, group.lookup, false, false, true));
 			}
 		}
-		if (own && wanted(GroupEvent.Type.WEEKLY_RECAP))
+		if (own && wanted(Type.WEEKLY_RECAP))
 		{
 			if (!change.deposited().isEmpty())
 			{
@@ -819,7 +830,7 @@ class GroupEventEngine
 	void minimum(LowStock.Alert alert, boolean own)
 	{
 		String by = own ? group.localPlayer() : "Group storage";
-		router.route(EventDetect.minimum(System.currentTimeMillis(), by, alert), own, settings, group.lookup);
+		router.route(EventDetect.minimum(now(), by, alert), own, settings, group.lookup);
 	}
 
 	// ---- This player's own events ----
@@ -841,7 +852,7 @@ class GroupEventEngine
 			// A drop with no untradeable in it, for one: nothing to show, nothing to send.
 			return;
 		}
-		if (!ownBurst.hold(event, System.currentTimeMillis()))
+		if (!ownBurst.hold(event, now()))
 		{
 			ownNow(event);
 		}
@@ -881,7 +892,7 @@ class GroupEventEngine
 		WorldPoint at = npc.getLocalLocation() == null ? null : WorldPoint.fromLocalInstance(client, npc.getLocalLocation());
 		if (at != null)
 		{
-			waves.spawn(FightCaveRotation.point(at.getX() & 63, at.getY() & 63), System.currentTimeMillis());
+			waves.spawn(FightCaveRotation.point(at.getX() & 63, at.getY() & 63), now());
 		}
 	}
 
@@ -893,7 +904,7 @@ class GroupEventEngine
 			return;
 		}
 		tallyDrop(event);
-		if (!wanted(GroupEvent.Type.DROP) && !wanted(GroupEvent.Type.UNIQUE))
+		if (!wanted(Type.DROP) && !wanted(Type.UNIQUE))
 		{
 			return;
 		}
@@ -903,37 +914,37 @@ class GroupEventEngine
 			ItemCounts.add(items, stack.getId(), stack.getQuantity(), itemManager::canonicalize);
 		}
 		group.resolveItems(items.keySet());
-		long now = System.currentTimeMillis();
+		long now = now();
 		String npc = event.getNpc().getName();
-		if (wanted(GroupEvent.Type.DROP))
+		if (wanted(Type.DROP))
 		{
-			own(GroupEvent.of(GroupEvent.Type.DROP, now, group.localPlayer()).text(npc).items(items)
+			own(GroupEvent.of(Type.DROP, now, group.localPlayer()).text(npc).items(items)
 				.number(kc(npc, now)).build());
 		}
-		if (wanted(GroupEvent.Type.UNIQUE))
+		if (wanted(Type.UNIQUE))
 		{
 			Map<Integer, Integer> uniques = EventDetect.uniques(items, this::tradeable, group.lookup,
 				config.eventUntradeableIgnore());
-			own(GroupEvent.of(GroupEvent.Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build());
+			own(GroupEvent.of(Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build());
 		}
 	}
 
 	/** The week's drop count, and whether this drop ends a dry streak. */
 	private void tallyDrop(NpcLootReceived event)
 	{
-		if (wanted(GroupEvent.Type.WEEKLY_RECAP))
+		if (wanted(Type.WEEKLY_RECAP))
 		{
 			week.drop();
 			saveProfile(WEEK_KEY, week.save());
 		}
-		if (wanted(GroupEvent.Type.DRY_STREAK))
+		if (wanted(Type.DRY_STREAK))
 		{
 			Set<String> names = new HashSet<>();
 			for (ItemStack stack : event.getItems())
 			{
 				names.add(itemManager.getItemComposition(stack.getId()).getName());
 			}
-			dry.drop(event.getNpc().getName(), names, System.currentTimeMillis());
+			dry.drop(event.getNpc().getName(), names, now());
 			saveProfile(DRY_KEY, dry.save());
 		}
 	}
@@ -959,7 +970,7 @@ class GroupEventEngine
 			// Board 2026-11-15: an account not in the group posts nothing, its own or its group's broadcasts.
 			return;
 		}
-		long now = System.currentTimeMillis();
+		long now = now();
 		String message = event.getMessage();
 		if (event.getType() == ChatMessageType.FRIENDSCHATNOTIFICATION)
 		{
@@ -1001,13 +1012,13 @@ class GroupEventEngine
 	private void gameMessage(String message, long now)
 	{
 		// A level-up line is Discord Runner's cue for the level-up's picture; it reads the chat itself.
-		if (EventText.isPet(message) && wanted(GroupEvent.Type.PET))
+		if (EventText.isPet(message) && wanted(Type.PET))
 		{
-			own(GroupEvent.of(GroupEvent.Type.PET, now, group.localPlayer()).build());
+			own(GroupEvent.of(Type.PET, now, group.localPlayer()).build());
 			return;
 		}
 		String clog = ClogMessage.parse(message);
-		if (clog != null && wanted(GroupEvent.Type.CLOG))
+		if (clog != null && wanted(Type.CLOG))
 		{
 			own(GroupEvent.clog(now, group.localPlayer(), clog));
 		}
@@ -1022,12 +1033,12 @@ class GroupEventEngine
 			watchers.raidCount(count.name, count.count);
 		}
 		watchers.kill(count.name, count.count, settings.kcEvery, now, me);
-		if (wanted(GroupEvent.Type.WEEKLY_RECAP))
+		if (wanted(Type.WEEKLY_RECAP))
 		{
 			week.kill();
 			saveProfile(WEEK_KEY, week.save());
 		}
-		if (wanted(GroupEvent.Type.DRY_STREAK))
+		if (wanted(Type.DRY_STREAK))
 		{
 			dry.kill(count.name, now, me);
 			saveProfile(DRY_KEY, dry.save());
@@ -1109,7 +1120,7 @@ class GroupEventEngine
 			return;
 		}
 		String where = whereIs(me);
-		if (wanted(GroupEvent.Type.DEATH_VALUE) || wanted(GroupEvent.Type.GRAVESTONE_EXPIRING))
+		if (wanted(Type.DEATH_VALUE) || wanted(Type.GRAVESTONE_EXPIRING))
 		{
 			Map<Integer, Integer> items = carried();
 			group.resolveItems(items.keySet());
@@ -1134,15 +1145,15 @@ class GroupEventEngine
 	 */
 	private boolean postsPlainDeath()
 	{
-		boolean inRun = waves.died(System.currentTimeMillis(), group.localPlayer());
-		return wanted(GroupEvent.Type.DEATH) && !(inRun && settings.discord.contains(GroupEvent.Type.ACTIVITY_DEATH));
+		boolean inRun = waves.died(now(), group.localPlayer());
+		return wanted(Type.DEATH) && !(inRun && settings.discord.contains(Type.ACTIVITY_DEATH));
 	}
 
 	private void deathPost(Player me, String where)
 	{
 		Actor killer = me.getInteracting();
 		boolean hardcore = client.getVarbitValue(VarbitID.IRONMAN) == EventDetect.HARDCORE_GROUP_IRONMAN;
-		own(GroupEvent.of(GroupEvent.Type.DEATH, System.currentTimeMillis(), group.localPlayer())
+		own(GroupEvent.of(Type.DEATH, now(), group.localPlayer())
 			.text(killer == null ? null : killer.getName())
 			.location(where)
 			.world(client.getWorld())
@@ -1153,8 +1164,8 @@ class GroupEventEngine
 	/** The gravestone warning posts to Discord, so its death frame may be wanted. */
 	private boolean wantsGraveFrame()
 	{
-		return runner.posting() && settings.discord.contains(GroupEvent.Type.GRAVESTONE_EXPIRING)
-			&& webhooks().url(Webhook.of(GroupEvent.Type.GRAVESTONE_EXPIRING)) != null;
+		return runner.posting() && settings.discord.contains(Type.GRAVESTONE_EXPIRING)
+			&& webhooks().url(Webhook.of(Type.GRAVESTONE_EXPIRING)) != null;
 	}
 
 	/** Client thread: the held death frame is no longer wanted (warned, looted, or a logout). */
@@ -1175,9 +1186,9 @@ class GroupEventEngine
 			return;
 		}
 		// Before the value is judged: another account's levels are never the baseline for this one's.
-		checkAccount(System.currentTimeMillis());
+		checkAccount(now());
 		List<GroupEvent> out = progress.skill(event.getSkill().getName(), event.getLevel(), event.getXp(),
-			System.currentTimeMillis(), group.localPlayer());
+			now(), group.localPlayer());
 		for (GroupEvent e : out)
 		{
 			if (wanted(e.type))
@@ -1192,12 +1203,12 @@ class GroupEventEngine
 	{
 		if (event.getVarpId() == VarPlayerID.QP)
 		{
-			checkAccount(System.currentTimeMillis());
+			checkAccount(now());
 			if (!group.member())
 			{
 				return;
 			}
-			GroupEvent e = progress.questPoints(client.getVarpValue(VarPlayerID.QP), System.currentTimeMillis(),
+			GroupEvent e = progress.questPoints(client.getVarpValue(VarPlayerID.QP), now(),
 				group.localPlayer());
 			if (e != null && wanted(e.type))
 			{
@@ -1230,7 +1241,7 @@ class GroupEventEngine
 
 	private void clueReward(long now)
 	{
-		Map<Integer, Integer> items = rewardChest(GroupEvent.Type.CLUE);
+		Map<Integer, Integer> items = rewardChest(Type.CLUE);
 		if (items != null)
 		{
 			watchers.clueReward(items, EventText.value(items, group.lookup), now, group.localPlayer());
@@ -1273,7 +1284,7 @@ class GroupEventEngine
 			// A world hop (HOPPING) is never a logout: it posts nothing, whatever the grace.
 			synchronized (presenceLock)
 			{
-				presence.logout(System.currentTimeMillis());
+				presence.logout(now());
 				savePresence();
 				// The channel goes with this player: the next login's channel is a new baseline.
 				channelPosts.reset();
@@ -1281,10 +1292,10 @@ class GroupEventEngine
 			BoardLines.Self was = boardSelf;
 			if (was != null && was.online)
 			{
-				boardSelf = new BoardLines.Self(was.name, false, was.world, System.currentTimeMillis());
+				boardSelf = new BoardLines.Self(was.name, false, was.world, now());
 			}
 			// A run stays in the profile, paused, for this account's next login; members see it end now.
-			long now = System.currentTimeMillis();
+			long now = now();
 			waves.pause(now);
 			if (waves.active())
 			{
@@ -1311,7 +1322,7 @@ class GroupEventEngine
 		{
 			return;
 		}
-		long now = System.currentTimeMillis();
+		long now = now();
 		gate.rebaseline(now);
 		seedProgress(now);
 	}
@@ -1370,7 +1381,7 @@ class GroupEventEngine
 	@Subscribe
 	public void onGameTick(GameTick tick)
 	{
-		long now = System.currentTimeMillis();
+		long now = now();
 		Player me = client.getLocalPlayer();
 		if (me == null || me.getName() == null)
 		{
@@ -1461,7 +1472,7 @@ class GroupEventEngine
 	 */
 	private void slayer(long now, String name)
 	{
-		if (!wanted(GroupEvent.Type.SLAYER))
+		if (!wanted(Type.SLAYER))
 		{
 			return;
 		}
@@ -1566,12 +1577,12 @@ class GroupEventEngine
 	/** After a death: its value once settled, then the gravestone's timer and the death frame it holds. */
 	private void deathTick(long now, String name)
 	{
-		if (wanted(GroupEvent.Type.DEATH_VALUE) || wanted(GroupEvent.Type.GRAVESTONE_EXPIRING))
+		if (wanted(Type.DEATH_VALUE) || wanted(Type.GRAVESTONE_EXPIRING))
 		{
 			// Also for the gravestone alone: its warning lists what the death left in it.
 			watchers.deathTick(carried(), group.lookup, now, name);
 		}
-		if (wanted(GroupEvent.Type.GRAVESTONE_EXPIRING))
+		if (wanted(Type.GRAVESTONE_EXPIRING))
 		{
 			watchers.graveTick(client.getVarbitValue(VarbitID.GRAVESTONE_VISIBLE), settings.graveWarnMinutes, now, name);
 		}
@@ -1585,7 +1596,7 @@ class GroupEventEngine
 	/** Reads the patches and bird houses where the player is standing, when either kind is switched on. */
 	private void farmTick(long now, Player me)
 	{
-		if (wanted(GroupEvent.Type.FARMING) || wanted(GroupEvent.Type.BIRDHOUSE))
+		if (wanted(Type.FARMING) || wanted(Type.BIRDHOUSE))
 		{
 			WorldPoint at = me.getWorldLocation();
 			farm.observe(at.getRegionID(), at.getX(), at.getY(), at.getPlane(), client::getVarbitValue,
@@ -1612,7 +1623,7 @@ class GroupEventEngine
 		saveFarm();
 		ZoneId zone = ZoneId.systemDefault();
 		int hour = settings.digestHour;
-		if (!wanted(GroupEvent.Type.WEEKLY_RECAP))
+		if (!wanted(Type.WEEKLY_RECAP))
 		{
 			return;
 		}
@@ -1727,7 +1738,7 @@ class GroupEventEngine
 			return;
 		}
 		backWait = 0;
-		if (wanted(GroupEvent.Type.BACK))
+		if (wanted(Type.BACK))
 		{
 			own(PresenceDebounce.back(since, now, settings.backAfterDays, group.localPlayer()));
 		}
@@ -1736,20 +1747,20 @@ class GroupEventEngine
 	private void quest(long now)
 	{
 		Widget title = client.getWidget(InterfaceID.Questscroll.QUEST_TITLE);
-		if (title == null || !wanted(GroupEvent.Type.QUEST) && !wanted(GroupEvent.Type.QUEST_POINTS))
+		if (title == null || !wanted(Type.QUEST) && !wanted(Type.QUEST_POINTS))
 		{
 			return;
 		}
 		int qp = client.getVarpValue(VarPlayerID.QP);
 		int gain = progress.takeQpGain();
-		if (wanted(GroupEvent.Type.QUEST))
+		if (wanted(Type.QUEST))
 		{
-			own(GroupEvent.of(GroupEvent.Type.QUEST, now, group.localPlayer()).text(EventText.questName(title.getText()))
+			own(GroupEvent.of(Type.QUEST, now, group.localPlayer()).text(EventText.questName(title.getText()))
 				.number(qp).detail(gain > 0 ? String.valueOf(gain) : "").build());
 		}
-		if (wanted(GroupEvent.Type.QUEST_POINTS) && everyQuestDone())
+		if (wanted(Type.QUEST_POINTS) && everyQuestDone())
 		{
-			own(GroupEvent.of(GroupEvent.Type.QUEST_POINTS, now, group.localPlayer()).text("every quest done")
+			own(GroupEvent.of(Type.QUEST_POINTS, now, group.localPlayer()).text("every quest done")
 				.number(qp).build());
 		}
 	}
@@ -1769,7 +1780,7 @@ class GroupEventEngine
 
 	private void barrows(long now)
 	{
-		Map<Integer, Integer> items = rewardChest(GroupEvent.Type.BARROWS);
+		Map<Integer, Integer> items = rewardChest(Type.BARROWS);
 		if (items == null)
 		{
 			return;
@@ -1777,7 +1788,7 @@ class GroupEventEngine
 		BarrowsProgress sets = BarrowsProgress.parse(profile(BARROWS_KEY));
 		String progressText = sets.add(items, group.lookup);
 		saveProfile(BARROWS_KEY, sets.save());
-		own(GroupEvent.of(GroupEvent.Type.BARROWS, now, group.localPlayer()).text("Barrows").items(items)
+		own(GroupEvent.of(Type.BARROWS, now, group.localPlayer()).text("Barrows").items(items)
 			.number(kc("Barrows", now)).detail(progressText.isEmpty() ? "" : progressText + " from the chest")
 			.build());
 	}
@@ -1819,22 +1830,47 @@ class GroupEventEngine
 	 */
 	private void toDiscord(GroupEvent event)
 	{
-		if (!runner.installed())
+		if (event.type == Type.ONLINE && group.boardKeptByOthers(now()))
 		{
+			log.debug("Discord post skipped (ONLINE): board kept by another member");
 			return;
 		}
-		if (event.type == GroupEvent.Type.ONLINE && group.boardKeptByOthers(System.currentTimeMillis()))
+		String skip = DiscordRunner.skipReason(runner.installed(), runner.posting(),
+			"true".equals(getConfig("discordEnabled")), webhooks(), event.type);
+		noteSkip(event.type, skip);
+		if (!runner.installed() || !runner.posting())
 		{
-			// Another member's client keeps the live board: it already shows who is online, so no separate post.
+			if (skip == null)
+			{
+				log.debug("Discord post skipped ({}): runner off", event.type);
+			}
 			return;
 		}
 		runner.send(DiscordRunner.EVENT, DiscordRunner.event(event, group.lookup, true, false, false));
+	}
+
+	private void noteSkip(Type type, String skip)
+	{
+		if (skip == null)
+		{
+			return;
+		}
+		log.debug("Discord post skipped ({}): {}", type, skip);
+		if (group != null && client != null && client.getGameState() == GameState.LOGGED_IN && skipWarned.add(skip))
+		{
+			group.tell("Discord post skipped: " + skip + ".");
+		}
 	}
 
 	/** The Easter egg settings now: the group's when it has them. Also read by the overlays for the 67/69 tag. */
 	private EasterEggs.Settings eggSettings()
 	{
 		return EasterEggs.Settings.of(resolved());
+	}
+
+	private static long now()
+	{
+		return System.currentTimeMillis();
 	}
 
 }

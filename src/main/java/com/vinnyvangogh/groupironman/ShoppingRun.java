@@ -7,43 +7,44 @@ import java.util.function.Consumer;
 import net.runelite.client.events.PluginMessage;
 
 /**
- * GIM's side of the Group Shopping contract, v2: Group Shopping owns the lists, the requests, their storage and their
+ * GIM's side of the Shopping Run contract, v2: Shopping Run owns the lists, the requests, their storage and their
  * party sync; GIM only calls it. The Shopping tab opens its panel, the Gear tab adds to its lists and asks it for
  * requests, and GIM turns this player's own request events into group events. No reflection, no shared classes.
  *
  * <p>Version 1 of the namespace was a bridge in which GIM kept the lists. GIM still answers that bridge once, so the
- * lists it holds reach Group Shopping ({@link #LEGACY_READY}, {@link #restore}); after Group Shopping's v1
+ * lists it holds reach Shopping Run ({@link #LEGACY_READY}, {@link #restore}); after Shopping Run's v1
  * {@code bye} the import is done and GIM keeps nothing.
  *
- * <p>The builders are pure and static, so {@code GroupShoppingContractTest} checks each message against the shared
+ * <p>The builders are pure and static, so {@code ShoppingRunContractTest} checks each message against the shared
  * fixtures. Any thread: the bus posts synchronously on the caller's thread, and every map sent is a fresh copy.
  */
-final class GroupShopping
+final class ShoppingRun
 {
-	static final String NAMESPACE = "group-shopping";
+	static final String NAMESPACE = "shopping-run";
 	static final int VERSION = 2;
 	static final String SOURCE = "gim-utilities";
-	/** What Group Shopping puts in {@code source} on the messages it sends. */
-	static final String COMPANION = "group-shopping";
+	/** What Shopping Run puts in {@code source} on the messages it sends. */
+	static final String COMPANION = "shopping-run";
 	/** The one card the Shopping tab shows while no {@code started} has been heard. */
-	static final String INSTALL_HINT = "Install Group Shopping for shared shopping lists";
+	static final String INSTALL_HINT = "Install Shopping Run for shared shopping lists";
 	/** The list the Gear tab's "Add to shopping" puts items on. */
 	static final String GEAR_LIST = "Shopping";
-	/** Longest {@code ref} Group Shopping echoes. */
+	/** Longest {@code ref} Shopping Run echoes. */
 	static final int MAX_REF = 64;
 
-	// GIM to Group Shopping (v2).
+	// GIM to Shopping Run (v2).
 	static final String HELLO = "hello";
 	static final String OPEN = "open";
 	static final String CREATE_LIST = "createList";
 	static final String ADD_ITEMS = "addItems";
 	static final String REQUEST = "request";
-	// Group Shopping to everyone (v2).
+	// Shopping Run to everyone (v2).
 	static final String STARTED = "started";
 	static final String STOPPING = "stopping";
 	static final String REQUEST_MADE = "requestMade";
 	static final String REQUEST_CLAIMED = "requestClaimed";
 	static final String REQUEST_DONE = "requestDone";
+	static final String LIST_CHANGED = "listChanged";
 	// The v1 bridge, spoken only for the one-time import.
 	static final int LEGACY_VERSION = 1;
 	static final String LEGACY_HELLO = "hello";
@@ -51,22 +52,36 @@ final class GroupShopping
 	static final String LEGACY_RESTORE = "restore";
 	static final String LEGACY_BYE = "bye";
 
-	/** What GIM does with one message from Group Shopping. */
+	/** What GIM does with one message from Shopping Run. */
 	enum Inbound
 	{
-		IGNORE, STARTED, STOPPING, IMPORT_DUE, IMPORT_DONE, REQUEST_EVENT
+		IGNORE, STARTED, STOPPING, IMPORT_DUE, IMPORT_DONE, REQUEST_EVENT, LIST_CHANGED
+	}
+
+	/** One active list as Shopping Run last announced it; shown read-only on the Group page. */
+	static final class ListInfo
+	{
+		final String name;
+		final int items;
+
+		ListInfo(String name, int items)
+		{
+			this.name = name;
+			this.items = items;
+		}
 	}
 
 	private final Consumer<Object> bus;
+	private final Map<String, ListInfo> lists = new java.util.concurrent.ConcurrentHashMap<>();
 	private volatile boolean installed;
 	private volatile String version = "";
 
-	GroupShopping(Consumer<Object> bus)
+	ShoppingRun(Consumer<Object> bus)
 	{
 		this.bus = bus;
 	}
 
-	/** Group Shopping has said {@code started} and has not said {@code stopping}. */
+	/** Shopping Run has said {@code started} and has not said {@code stopping}. */
 	boolean installed()
 	{
 		return installed;
@@ -77,12 +92,20 @@ final class GroupShopping
 		return version;
 	}
 
+	/** The lists Shopping Run has announced and not removed, by name. Empty until it says so. */
+	java.util.List<ListInfo> lists()
+	{
+		java.util.List<ListInfo> out = new java.util.ArrayList<>(lists.values());
+		out.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+		return out;
+	}
+
 	void send(String name, Map<String, Object> data)
 	{
 		bus.accept(new PluginMessage(NAMESPACE, name, data));
 	}
 
-	/** Sorts one message from Group Shopping. Anything not its own, ours included, is {@link Inbound#IGNORE}. */
+	/** Sorts one message from Shopping Run. Anything not its own, ours included, is {@link Inbound#IGNORE}. */
 	Inbound receive(PluginMessage m)
 	{
 		Map<String, Object> data = m.getData();
@@ -99,7 +122,10 @@ final class GroupShopping
 				return Inbound.STARTED;
 			case STOPPING:
 				installed = false;
+				lists.clear();
 				return Inbound.STOPPING;
+			case LIST_CHANGED:
+				return listChanged(data);
 			case LEGACY_READY:
 				return legacy ? Inbound.IMPORT_DUE : Inbound.IGNORE;
 			case LEGACY_BYE:
@@ -111,6 +137,25 @@ final class GroupShopping
 			default:
 				return Inbound.IGNORE;
 		}
+	}
+
+	private Inbound listChanged(Map<String, Object> data)
+	{
+		Object id = data.get("listId");
+		if (!(id instanceof String) || ((String) id).isEmpty())
+		{
+			return Inbound.IGNORE;
+		}
+		if (Boolean.TRUE.equals(data.get("removed")))
+		{
+			lists.remove(id);
+		}
+		else
+		{
+			Object items = data.get("items");
+			lists.put((String) id, new ListInfo(string(data.get("name"), 80), items instanceof Map ? ((Map<?, ?>) items).size() : 0));
+		}
+		return Inbound.LIST_CHANGED;
 	}
 
 	/**
@@ -169,13 +214,13 @@ final class GroupShopping
 		return m;
 	}
 
-	/** Asks whether Group Shopping is running; it answers {@code started}. */
+	/** Asks whether Shopping Run is running; it answers {@code started}. */
 	static Map<String, Object> hello()
 	{
 		return envelope(null);
 	}
 
-	/** Ask Group Shopping to show its side panel. */
+	/** Ask Shopping Run to show its side panel. */
 	static Map<String, Object> open()
 	{
 		return envelope(null);
@@ -205,7 +250,7 @@ final class GroupShopping
 		return m;
 	}
 
-	/** A request of this player's own for the party to fill; a blank {@code name} is left out for Group Shopping's. */
+	/** A request of this player's own for the party to fill; a blank {@code name} is left out for Shopping Run's. */
 	static Map<String, Object> request(String ref, String name, Map<Integer, Integer> items)
 	{
 		Map<String, Object> m = envelope(ref);
@@ -225,7 +270,7 @@ final class GroupShopping
 		return out;
 	}
 
-	/** The v1 hello: asks Group Shopping to run its one-time import of the lists GIM still holds. */
+	/** The v1 hello: asks Shopping Run to run its one-time import of the lists GIM still holds. */
 	static Map<String, Object> legacyHello(String version)
 	{
 		Map<String, Object> m = new LinkedHashMap<>();

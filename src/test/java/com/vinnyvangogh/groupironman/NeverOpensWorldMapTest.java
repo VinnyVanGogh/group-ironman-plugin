@@ -90,8 +90,8 @@ public class NeverOpensWorldMapTest
 	public void onlyTheCompanionBridgesSendPluginMessages() throws IOException
 	{
 		// Routes and every other hand-off to a companion plugin (Discord Runner, Player Compare,
-		// Group Shopping) leave through these three bridge classes only.
-		assertEquals(java.util.Arrays.asList("DiscordRunner.java", "GroupShopping.java", "PlayerCompare.java"),
+		// Shopping Run) leave through these three bridge classes only.
+		assertEquals(java.util.Arrays.asList("DiscordRunner.java", "PlayerCompare.java", "ShoppingRun.java"),
 			new ArrayList<String>(new java.util.TreeSet<String>(filesContaining("new PluginMessage("))));
 	}
 }
