@@ -204,7 +204,7 @@ class GroupEventEngine
 	/** The shared settings the event settings were built from: quiet hours, grace and Easter eggs read these. */
 	private volatile GroupSettingsSchema.Resolved values;
 	private final EventWatchers watchers = new EventWatchers(this::own, this::wanted);
-	private final LogDedupe logDedupe = new LogDedupe();
+	final LogDedupe logDedupe = new LogDedupe();
 	/** A login's first minute of this player's achievements, held; a burst of them is never posted. */
 	private final LoginBurst ownBurst = new LoginBurst(LoginBurst.ACHIEVEMENTS::contains);
 	/** The same for the Discord posts of members without the plugin, every kind. */
@@ -1021,7 +1021,7 @@ class GroupEventEngine
 	}
 
 	/** A game message that is not a count: a pet or a collection log slot. */
-	private void gameMessage(String message, long now)
+	void gameMessage(String message, long now)
 	{
 		// A level-up line is Discord Runner's cue for the level-up's picture; it reads the chat itself.
 		if (EventText.isPet(message) && wanted(Type.PET))

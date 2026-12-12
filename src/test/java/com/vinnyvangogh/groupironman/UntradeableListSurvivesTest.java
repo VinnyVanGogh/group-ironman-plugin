@@ -1,97 +1,147 @@
 package com.vinnyvangogh.groupironman;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import net.runelite.client.config.ConfigItem;
+import com.google.gson.Gson;
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ScheduledExecutorService;
+import net.runelite.api.Client;
+import net.runelite.client.Notifier;
+import net.runelite.client.callback.ClientThread;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.config.ConfigManager;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.hiscore.HiscoreClient;
+import net.runelite.client.party.PartyService;
+import net.runelite.client.eventbus.EventBus;
+import org.junit.Assume;
+import org.junit.Before;
 import org.junit.Test;
+import org.mockito.Mockito;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
- * "The list keeps resetting": the saved Untradeables-to-ignore text must survive a restart and the group's settings
- * sync. RuneLite keeps it in the plugin's config group under one key; the default is only what the getter returns when
- * the key was never saved. So nothing in the plugin may write, unset, migrate or overwrite that key, and no group
- * sync may carry it.
+ * "The list keeps resetting". The plugin's own code runs against a ConfigManager that stores what is written and
+ * records every call: a saved Untradeables-to-ignore list is still there after the plugin shuts down and starts again,
+ * after the group's settings change, and no call in between writes or unsets that key.
+ *
+ * <p>Not covered here, because RuneLite's own ConfigManager and profile code cannot run in a unit test: that the
+ * real ConfigManager writes the file, and a RuneLite profile switch (which swaps the whole config file).
  */
 public class UntradeableListSurvivesTest
 {
-	private static final Path SOURCES = Paths.get("src/main/java/com/vinnyvangogh/groupironman");
 	private static final String KEY = "eventUntradeableIgnore";
+	private static final String SAVED = "token, Warrior, Clue scroll";
 
-	@Test
-	public void theKeyIsNeverWrittenByThePlugin() throws IOException
-	{
-		for (Path file : sources())
-		{
-			String code = read(file);
-			String name = file.getFileName().toString();
-			if (name.equals("GroupIronmanConfig.java"))
-			{
-				continue;
-			}
-			assertFalse(name + " names the key as a string", code.contains("\"" + KEY + "\""));
-			assertFalse(name + " writes the list", code.contains("setEventUntradeableIgnore"));
-		}
-	}
+	private final Map<String, String> stored = new HashMap<>();
+	private final List<String> writes = new ArrayList<>();
+	private GroupService service;
 
-	@Test
-	public void onlyTheEventEngineReadsTheList() throws IOException
-	{
-		for (Path file : sources())
-		{
-			String name = file.getFileName().toString();
-			if (!name.equals("GroupIronmanConfig.java") && read(file).contains(KEY + "()"))
-			{
-				assertEquals("GroupEventEngine.java", name);
-			}
-		}
-	}
-
-	@Test
-	public void theSettingIsPlainGlobalConfigWithTheDefaultAsAGetterValue() throws Exception
-	{
-		ConfigItem item = GroupIronmanConfig.class.getMethod(KEY).getAnnotation(ConfigItem.class);
-		assertEquals(KEY, item.keyName());
-		assertFalse("not hidden, so the user's own text is what is saved", item.hidden());
-		assertFalse("not secret", item.secret());
-		GroupIronmanConfig defaults = new GroupIronmanConfig()
-		{
-		};
-		assertEquals(EventDetect.DEFAULT_UNTRADEABLE_IGNORE, defaults.eventUntradeableIgnore());
-	}
-
-	@Test
-	public void noCodePathRewritesConfigDefaults() throws IOException
-	{
-		String code = sources().stream().filter(p -> !p.getFileName().toString().equals("GroupIronmanConfig.java"))
-			.map(UntradeableListSurvivesTest::read).collect(Collectors.joining("\n"));
-		assertFalse(code.contains("setDefaultConfiguration"));
-		assertFalse(code.contains("ConfigProfile"));
-	}
-
-	private static java.util.List<Path> sources() throws IOException
-	{
-		try (Stream<Path> files = Files.list(SOURCES))
-		{
-			return files.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
-		}
-	}
-
-	private static String read(Path path)
+	@Before
+	public void wire() throws Exception
 	{
 		try
 		{
-			return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
+			Mockito.mock(Client.class);
 		}
-		catch (IOException e)
+		catch (Throwable t)
 		{
-			throw new IllegalStateException(e);
+			Assume.assumeNoException("Mockito inline mock maker unavailable", t);
 		}
+		ConfigManager configManager = Mockito.mock(ConfigManager.class, invocation ->
+		{
+			String name = invocation.getMethod().getName();
+			Object[] args = invocation.getArguments();
+			if (name.equals("setConfiguration") || name.equals("unsetConfiguration"))
+			{
+				writes.add(name + " " + args[1]);
+				if (name.equals("setConfiguration"))
+				{
+					stored.put(String.valueOf(args[1]), String.valueOf(args[2]));
+				}
+				else
+				{
+					stored.remove(String.valueOf(args[1]));
+				}
+				return null;
+			}
+			return name.equals("getConfiguration") && args.length == 2 ? stored.get(String.valueOf(args[1])) : null;
+		});
+		GroupIronmanConfig config = new GroupIronmanConfig()
+		{
+			@Override
+			public String eventUntradeableIgnore()
+			{
+				return stored.getOrDefault(KEY, EventDetect.DEFAULT_UNTRADEABLE_IGNORE);
+			}
+		};
+		service = new GroupService();
+		set("client", Mockito.mock(Client.class));
+		set("clientThread", Mockito.mock(ClientThread.class));
+		set("config", config);
+		set("gson", new Gson());
+		set("partyService", Mockito.mock(PartyService.class));
+		set("itemManager", Mockito.mock(ItemManager.class));
+		set("notifier", Mockito.mock(Notifier.class));
+		set("chatMessageManager", Mockito.mock(ChatMessageManager.class));
+		set("executor", Mockito.mock(ScheduledExecutorService.class));
+		set("configManager", configManager);
+		set("hiscoreClient", Mockito.mock(HiscoreClient.class));
+		set("containers", Mockito.mock(CarriedContainers.class));
+		set("eventBus", Mockito.mock(EventBus.class));
+	}
+
+	private void set(String name, Object value) throws Exception
+	{
+		Field f = GroupService.class.getDeclaredField(name);
+		f.setAccessible(true);
+		f.set(service, value);
+	}
+
+	/** One plugin run: start, a settings change and the group's settings sync, then shut down. */
+	private void run()
+	{
+		service.startUp(() ->
+		{
+		}, () -> null, () ->
+		{
+		});
+		service.reloadConfig();
+		service.governanceChanged();
+		service.shutDown();
+	}
+
+	private boolean ignoresWarriorToken()
+	{
+		return EventDetect.ignoredByList("Warrior guild token",
+			stored.getOrDefault(KEY, EventDetect.DEFAULT_UNTRADEABLE_IGNORE));
+	}
+
+	@Test
+	public void aSavedListSurvivesRestartsAndGroupSettingChanges()
+	{
+		assertFalse("the default list does not ignore tokens", ignoresWarriorToken());
+		// The player types the list into the setting.
+		stored.put(KEY, SAVED);
+		writes.clear();
+		assertTrue(ignoresWarriorToken());
+
+		run();
+		run();
+
+		assertEquals("the list is what the player saved", SAVED, stored.get(KEY));
+		assertTrue("and still ignores the Warrior guild token", ignoresWarriorToken());
+		assertFalse("no call wrote or unset the key: " + writes, writes.stream().anyMatch(w -> w.endsWith(" " + KEY)));
+	}
+
+	@Test
+	public void theSettingIsItsOwnKeyInThePluginsGroup() throws Exception
+	{
+		assertEquals(KEY, GroupIronmanConfig.class.getMethod(KEY)
+			.getAnnotation(net.runelite.client.config.ConfigItem.class).keyName());
 	}
 }
