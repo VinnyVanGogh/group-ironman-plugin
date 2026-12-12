@@ -81,17 +81,28 @@ final class ProgressView
 		return out;
 	}
 
-	/** The lines a member card adds: quest points, quests done and diaries, then the fastest bests. Empty if none. */
+	/** The quest points orb's tooltip: "Quest points 200 · 2 quests done, 1 started"; null when none shared. */
+	String questTooltip(String member)
+	{
+		AchievementState a = achievements.get(member);
+		return a == null ? null : "Quest points " + a.questPoints() + " · " + a.finished().size() + " quests done"
+			+ (a.inProgress().isEmpty() ? "" : ", " + a.inProgress().size() + " started");
+	}
+
+	/** The diaries orb's tooltip: "Achievement diaries 2/48"; null when none shared. */
+	String diaryTooltip(String member)
+	{
+		AchievementState a = achievements.get(member);
+		return a == null ? null : "Achievement diaries " + a.diaryTiersDone() + "/" + DIARY_TIERS;
+	}
+
+	/**
+	 * The lines a member card adds: the fastest bests. Empty if none. Quest points and diaries are orbs beside
+	 * the HP and prayer orbs ({@link #questTooltip}, {@link #diaryTooltip}), not lines (RUNELITE-527).
+	 */
 	List<String> cardLines(String member, int maxBosses)
 	{
 		List<String> out = new ArrayList<>();
-		AchievementState a = achievements.get(member);
-		if (a != null)
-		{
-			out.add("Quest points " + a.questPoints() + " · " + a.finished().size() + " quests done"
-				+ (a.inProgress().isEmpty() ? "" : ", " + a.inProgress().size() + " started"));
-			out.add("Achievement diaries " + a.diaryTiersDone() + "/" + DIARY_TIERS);
-		}
 		PersonalBests b = bests(member);
 		int shown = 0;
 		for (Map.Entry<String, Double> e : b.all().entrySet())

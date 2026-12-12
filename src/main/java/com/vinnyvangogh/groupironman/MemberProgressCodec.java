@@ -50,7 +50,26 @@ final class MemberProgressCodec
 		JsonObject d = new JsonObject();
 		a.diaries().forEach(d::addProperty);
 		o.add("d", d);
+		// Combat tasks and collection log: absent from an older sender, which a receiver shows as not shared.
+		optional(o, "cp", a.caPoints());
+		optional(o, "ct", a.caTier());
+		optional(o, "co", a.clogSlots());
+		optional(o, "cm", a.clogTotal());
 		return gson.toJson(o);
+	}
+
+	private static void optional(JsonObject o, String key, int value)
+	{
+		if (value >= 0)
+		{
+			o.addProperty(key, value);
+		}
+	}
+
+	private static int optional(JsonObject o, String key)
+	{
+		JsonElement e = o.get(key);
+		return e == null || !e.isJsonPrimitive() ? -1 : e.getAsInt();
 	}
 
 	static PersonalBests decodeBests(Gson gson, String json)
@@ -113,7 +132,8 @@ final class MemberProgressCodec
 			{
 				return null;
 			}
-			return AchievementState.of(qp == null ? 0 : qp.getAsInt(), f, s, diaries);
+			return AchievementState.of(qp == null ? 0 : qp.getAsInt(), f, s, diaries)
+				.withTasks(optional(in, "cp"), optional(in, "ct"), optional(in, "co"), optional(in, "cm"));
 		}
 		catch (RuntimeException e)
 		{
