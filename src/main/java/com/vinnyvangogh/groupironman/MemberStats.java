@@ -85,6 +85,12 @@ final class MemberStats
 		return status;
 	}
 
+	/** Combat level from the shared real levels; 0 when the combat skills are not all shared. */
+	int combatLevel()
+	{
+		return CombatLevel.of(skills);
+	}
+
 	int x()
 	{
 		return x;

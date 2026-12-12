@@ -123,21 +123,50 @@ tasks.register('printRuneLiteVersion') {
 	}
 }
 
+// Stamps the git commit into a resource so a dev build shows its update notes
+// again whenever the build changes (UpdateNotes.current). The Plugin Hub swaps
+// this file for its own, so a Hub build has no stamp and keys on the version only.
+def buildInfoDir = layout.buildDirectory.dir('generated/build-info')
+def gitCommit = { ->
+	try
+	{
+		def p = ['git', 'rev-parse', '--short', 'HEAD'].execute(null, projectDir)
+		def out = p.text.trim()
+		return p.waitFor() == 0 ? out : ''
+	}
+	catch (Exception e)
+	{
+		return ''
+	}
+}
+tasks.register('generateBuildInfo') {
+	def dir = buildInfoDir
+	outputs.dir(dir)
+	outputs.upToDateWhen { false }
+	doLast {
+		def f = dir.get().file('com/vinnyvangogh/groupironman/build-info.properties').asFile
+		f.parentFile.mkdirs()
+		f.text = "commit=${gitCommit()}\n"
+	}
+}
+sourceSets.main.resources.srcDir(buildInfoDir)
+tasks.named('processResources') {
+	dependsOn 'generateBuildInfo'
+}
+
 tasks.named('test') {
 	dependsOn 'printRuneLiteVersion'
 }
 
-// A ratchet, not the Hub limit: fails above 255,000 estimated Hub-bot tokens so
-// the plugin cannot grow unnoticed (measured 253,195 after merging main on
-// 2026-11-21). The Hub's automatic review reads 200,000; over that a human
-// reviews (Board 2026-11-20). The split that gets back under is RUNELITE-362.
-// Dev-only: the Hub replaces this file.
+// Fails above 200,000 estimated Hub-bot tokens, the limit of the Hub's automatic
+// review (over it a human reviews). Measured 196,618 after the v2 split and
+// merging main on 2026-12-11. Dev-only: the Hub replaces this file.
 tasks.register('tokenBudget', Exec) {
 	group = 'verification'
-	description = 'Fails when tools/tokens.py estimates more than 255,000 Plugin Hub tokens.'
+	description = 'Fails when tools/tokens.py estimates more than 200,000 Plugin Hub tokens.'
 	inputs.dir('src/main/java')
 	inputs.file('tools/tokens.py')
-	commandLine 'python3', 'tools/tokens.py', '--max', '255000'
+	commandLine 'python3', 'tools/tokens.py', '--max', '200000'
 }
 
 tasks.named('check') {

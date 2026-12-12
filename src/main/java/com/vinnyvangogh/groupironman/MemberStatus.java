@@ -29,9 +29,9 @@ final class MemberStatus
 	static final int MAX_POISON_HITS = 1000;
 
 	/** Not shared by this sender. */
-	static final MemberStatus UNKNOWN = new MemberStatus(false, false, 0, false, false, "");
+	static final MemberStatus UNKNOWN = new MemberStatus(false, false, 0, false, false, "", SlayerTask.UNKNOWN);
 	/** Shared: prayer off, nothing wrong. */
-	static final MemberStatus NONE = new MemberStatus(true, false, 0, false, false, "");
+	static final MemberStatus NONE = new MemberStatus(true, false, 0, false, false, "", SlayerTask.UNKNOWN);
 	/** Longest pet name kept; a decoded name past it is cut, not believed. */
 	static final int MAX_PET_NAME = 40;
 
@@ -43,8 +43,13 @@ final class MemberStatus
 	/** The member's follower pet by name, "" when none out or not shared. */
 	private final String pet;
 
-	private MemberStatus(boolean known, boolean prayerOn, int poisonHits, boolean venom, boolean disease, String pet)
+	/** The member's Slayer task; {@link SlayerTask#UNKNOWN} when the sender does not share it. */
+	private final SlayerTask task;
+
+	private MemberStatus(boolean known, boolean prayerOn, int poisonHits, boolean venom, boolean disease, String pet,
+		SlayerTask task)
 	{
+		this.task = task;
 		this.known = known;
 		this.prayerOn = prayerOn;
 		this.poisonHits = poisonHits;
@@ -61,7 +66,19 @@ final class MemberStatus
 		{
 			clean = clean.substring(0, MAX_PET_NAME);
 		}
-		return new MemberStatus(known, prayerOn, poisonHits, venom, disease, clean);
+		return new MemberStatus(known, prayerOn, poisonHits, venom, disease, clean, task);
+	}
+
+	/** This status with the Slayer task the member holds ({@link SlayerTask#NONE} for none). */
+	MemberStatus withTask(SlayerTask t)
+	{
+		return new MemberStatus(known, prayerOn, poisonHits, venom, disease, pet, t == null ? SlayerTask.UNKNOWN : t);
+	}
+
+	/** The member's Slayer task; {@link SlayerTask#UNKNOWN} from a sender that does not share it. */
+	SlayerTask task()
+	{
+		return task;
 	}
 
 	/** The pet's name, or "" when no pet is out (or the sender does not share it). */
@@ -74,7 +91,7 @@ final class MemberStatus
 	static MemberStatus of(boolean prayerOn, int poisonHits, boolean venom, boolean disease)
 	{
 		int hits = venom ? 0 : Math.max(0, Math.min(MAX_POISON_HITS, poisonHits));
-		return new MemberStatus(true, prayerOn, hits, venom, disease, "");
+		return new MemberStatus(true, prayerOn, hits, venom, disease, "", SlayerTask.UNKNOWN);
 	}
 
 	/** From the raw game values: the prayer bitmask, the poison varp and the disease varp. */
@@ -176,12 +193,13 @@ final class MemberStatus
 		}
 		MemberStatus m = (MemberStatus) o;
 		return known == m.known && prayerOn == m.prayerOn && poisonHits == m.poisonHits && venom == m.venom
-			&& disease == m.disease && pet.equals(m.pet);
+			&& disease == m.disease && pet.equals(m.pet) && task.equals(m.task);
 	}
 
 	@Override
 	public int hashCode()
 	{
-		return (known ? 1 : 0) + (prayerOn ? 2 : 0) + (venom ? 4 : 0) + (disease ? 8 : 0) + poisonHits * 16 + pet.hashCode() * 31;
+		return (known ? 1 : 0) + (prayerOn ? 2 : 0) + (venom ? 4 : 0) + (disease ? 8 : 0) + poisonHits * 16 + pet.hashCode() * 31
+			+ task.hashCode() * 37;
 	}
 }

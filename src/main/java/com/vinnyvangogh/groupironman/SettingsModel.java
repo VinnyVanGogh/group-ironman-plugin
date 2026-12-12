@@ -168,6 +168,6 @@ final class SettingsModel
 		{
 			return "turned " + (c.to != 0 ? "on" : "off") + " " + s.label + where;
 		}
-		return "changed " + s.label + " from " + c.from + " to " + c.to;
+		return "changed " + s.label + " from " + s.display(c.from) + " to " + s.display(c.to);
 	}
 }

@@ -74,9 +74,11 @@ final class SyncHeader
 					Button.SWITCH);
 			case CONNECTED:
 				// Counts you too (Board 2026-11-04: "zero members online, even though I'm online").
-				return new SyncHeader("Connected, " + (othersOnline + 1) + " online"
-					+ (othersOnline == 0 ? " (you)" : ""), "Synced with " + group + ". Only roster members are"
-					+ " shown.", true,
+				// "Syncing" is members sending to the group; a member's card also says who is on a world
+				// without syncing, so the two counts can differ (Board 2026-12-01).
+				return new SyncHeader("Connected, " + (othersOnline + 1) + " syncing"
+					+ (othersOnline == 0 ? " (you)" : ""), "Synced with " + group + ". Counts members sending"
+					+ " updates; cards also show who is on a world.", true,
 					Button.COPY_KEY, Button.NEW_KEY, Button.LEAVE);
 			default:
 				throw new IllegalArgumentException(String.valueOf(state));

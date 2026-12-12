@@ -2,7 +2,7 @@ package com.vinnyvangogh.groupironman;
 
 /**
  * How big the on-screen Group box is: its width, its font and how much each event line says. Public for the
- * config proxy (see {@link DiscordStyle}). {@link #MEDIUM} is the width the box has always had.
+ * config proxy (see {@link OnlineStatus}). {@link #MEDIUM} is the width the box has always had.
  */
 public enum BoxSize
 {
@@ -24,6 +24,12 @@ public enum BoxSize
 		this.width = width;
 		this.fontScale = fontScale;
 		this.tier = tier;
+	}
+
+	/** The widest the box grows to show a long line whole; past it the line wraps. */
+	int maxWidth()
+	{
+		return width * 3 / 2;
 	}
 
 	@Override

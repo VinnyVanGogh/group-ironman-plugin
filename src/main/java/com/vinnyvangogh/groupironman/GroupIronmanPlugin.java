@@ -1,27 +1,56 @@
 package com.vinnyvangogh.groupironman;
 
 import com.google.inject.Provides;
-import java.awt.*;
+import java.awt.Color;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.*;
-import java.util.function.Consumer;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.inject.Inject;
 import javax.swing.SwingUtilities;
 import lombok.extern.slf4j.Slf4j;
-import net.runelite.api.*;
+import net.runelite.api.ChatMessageType;
+import net.runelite.api.Client;
+import net.runelite.api.GameState;
+import net.runelite.api.MenuAction;
+import net.runelite.api.Player;
+import net.runelite.api.events.CommandExecuted;
 import net.runelite.api.events.GameStateChanged;
+import net.runelite.api.events.GameTick;
+import net.runelite.api.gameval.InterfaceID;
 import net.runelite.client.callback.ClientThread;
-import net.runelite.client.chat.*;
+import net.runelite.client.chat.ChatColorType;
+import net.runelite.client.chat.ChatMessageBuilder;
+import net.runelite.client.chat.ChatMessageManager;
+import net.runelite.client.chat.QueuedMessage;
 import net.runelite.client.config.ConfigManager;
-import net.runelite.client.eventbus.*;
-import net.runelite.client.events.*;
-import net.runelite.client.game.*;
-import net.runelite.client.party.*;
-import net.runelite.client.plugins.*;
-import net.runelite.client.ui.*;
-import net.runelite.client.ui.overlay.*;
+import net.runelite.client.eventbus.EventBus;
+import net.runelite.client.eventbus.Subscribe;
+import net.runelite.client.events.ConfigChanged;
+import net.runelite.client.events.OverlayMenuClicked;
+import net.runelite.client.events.PartyChanged;
+import net.runelite.client.game.ItemManager;
+import net.runelite.client.game.SkillIconManager;
+import net.runelite.client.game.SpriteManager;
+import net.runelite.client.party.PartyDataService;
+import net.runelite.client.party.PartyDataType;
+import net.runelite.client.party.WSClient;
+import net.runelite.client.plugins.Plugin;
+import net.runelite.client.plugins.PluginDescriptor;
+import net.runelite.client.ui.ClientToolbar;
+import net.runelite.client.ui.NavigationButton;
+import net.runelite.client.ui.overlay.Overlay;
+import net.runelite.client.ui.overlay.OverlayManager;
+import net.runelite.client.ui.overlay.OverlayMenuEntry;
+import net.runelite.client.util.ImageUtil;
 
 /**
  * GIM Utilities.
@@ -34,8 +63,9 @@ import net.runelite.client.ui.overlay.*;
  * registers on the event bus; this class owns the side panel and its button.
  *
  * <p>Party traffic goes only through RuneLite's own {@code PartyService}. The
- * plugin's only network call of its own is the optional Discord webhook the
- * player sets ({@link GroupEventEngine}); it runs no server. It joins the
+ * plugin makes no network call of its own and runs no server: Discord posts are
+ * the separate Discord Runner plugin's, handed over through RuneLite's
+ * {@code PluginMessage} ({@link DiscordRunner}). It joins the
  * group's party by itself once there is a group key, so the Party plugin can
  * stay off. The key travels outside the game: "Copy group key" puts it on the
  * computer's clipboard for the player to send (e.g. in Discord) and "Paste
@@ -62,9 +92,14 @@ public class GroupIronmanPlugin extends Plugin
 	@Inject
 	private OverlayManager overlayManager;
 
-	/** What the on-screen path card says; null while no path is in force. Built each redraw. */
-	private volatile PathStopPlan pathPlan;
-	private PathStopOverlay pathOverlay;
+	SyncReminder syncReminder;
+	/** The sync-off chat line goes out once per login, the banner stays until synced. */
+	private boolean syncRemindedThisLogin;
+
+	/** The scene and minimap overlays for group members, and the Compare colours they read (refreshed each redraw). */
+	private final List<MemberPlayerOverlay> memberOverlays = new ArrayList<>();
+	private volatile Map<String, Color> memberColours = Collections.emptyMap();
+	private volatile Map<Player, Color> visibleMembers = Collections.emptyMap();
 
 	@Inject
 	private WSClient wsClient;
@@ -76,7 +111,7 @@ public class GroupIronmanPlugin extends Plugin
 	private GroupIronmanConfig config;
 
 	@Inject
-	private GroupService group;
+	GroupService group;
 
 	@Inject
 	private GroupEventEngine events;
@@ -109,22 +144,9 @@ public class GroupIronmanPlugin extends Plugin
 	@Inject
 	private ConfigManager configManager;
 
-	/**
-	 * The Shopping tab's open lists and items ({@link ShopFolds}), in the logged-in character's RuneLite profile:
-	 * not a setting, never shown or sent. Frozen once published.
-	 */
-	static final String SHOPPING_OPEN_KEY = "shoppingOpen";
-
 	@Inject
 	private ChatMessageManager chatMessageManager;
 
-	@Inject
-	private PluginManager pluginManager;
-
-	/** Bank tiles for "Path to" an item in group storage; read once. */
-	private final List<ItemPaths.Stop> banks = ItemPaths.loadBanks();
-	/** The path handed to Shortest Path; null when not running. */
-	private volatile PathSession paths;
 	private GroupIronmanPanel panel;
 	private NavigationButton navButton;
 	private SidebarButton sidebar;
@@ -143,246 +165,17 @@ public class GroupIronmanPlugin extends Plugin
 		// CHARACTER_NAME only while subscribed). Without the Party plugin, that is us.
 		partyDataService.subscribe(this, PartyDataType.CHARACTER_NAME);
 		eventBus.register(group);
-		// Shortest Path is reached only through RuneLite's own PluginMessage: no reflection, no dependency.
-		paths = new PathSession(new ShortestPathBridge(pluginManager::getPlugins,
-			p -> p instanceof Plugin && pluginManager.isPluginEnabled((Plugin) p),
-			ShortestPathBridge.clientThreadEventPoster(clientThread::invoke, eventBus::post)));
-		pathOverlay = new PathStopOverlay(config, () -> pathPlan);
-		overlayManager.add(pathOverlay);
-		panel = new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, new GroupIronmanPanel.Actions()
+		syncReminder = new SyncReminder(this);
+		syncRemindedThisLogin = false;
+		overlayManager.add(syncReminder);
+		for (MemberPlayerOverlay.Layer l : MemberPlayerOverlay.Layer.values())
 		{
-			@Override
-			public void join()
-			{
-				clientThread.invokeLater(group::joinGroup);
-			}
-
-			@Override
-			public void switchParty()
-			{
-				clientThread.invokeLater(group::switchToGroup);
-			}
-
-			@Override
-			public void leave()
-			{
-				clientThread.invokeLater(group::leaveGroup);
-			}
-
-			@Override
-			public void newKey()
-			{
-				group.newKey();
-			}
-
-			@Override
-			public String groupKey()
-			{
-				return group.groupKey();
-			}
-
-			@Override
-			public boolean pasteKey(String text)
-			{
-				// Pasting is the player's own click, so it joins once, right away.
-				boolean saved = group.pasteKey(text);
-				if (saved)
-				{
-					clientThread.invokeLater(group::joinGroup);
-				}
-				return saved;
-			}
-
-			@Override
-			public void openSettings()
-			{
-				openOwnSettings();
-			}
-
-			@Override
-			public void turnOnSharing()
-			{
-				group.turnOnSharing();
-				// The player's own click, as Paste is: joins once, right away, now that sync is on.
-				clientThread.invokeLater(group::joinGroup);
-			}
-
-			@Override
-			public void postToDiscord()
-			{
-				group.postToDiscord();
-			}
-
-			@Override
-			public boolean[] quickValues()
-			{
-				return QuickSettings.read(config);
-			}
-
-			@Override
-			public void setQuick(String key, boolean on)
-			{
-				configManager.setConfiguration(GroupIronmanConfig.GROUP, key, on);
-			}
-
-			@Override
-			public boolean claim()
-			{
-				return group.claimLeadership();
-			}
-
-			@Override
-			public boolean setEditor(String name, boolean editor)
-			{
-				return group.setEditor(name, editor);
-			}
-
-			@Override
-			public GovernanceSync.SaveResult save(Map<String, Long> values)
-			{
-				return group.saveGroupSettings(values);
-			}
-
-			@Override
-			public boolean shareWebhooks(boolean share)
-			{
-				return group.shareWebhooks(share);
-			}
-
-			@Override
-			public void forgetLeader()
-			{
-				group.forgetLeader();
-			}
-
-			@Override
-			public void optOut(GroupEvent.Type type, boolean overlay, boolean out)
-			{
-				group.optOut(type, overlay, out);
-			}
-
-			@Override
-			public void optOutAll(boolean out)
-			{
-				group.optOutAll(out);
-			}
-
-			@Override
-			public boolean addList(String name, String preset, List<String> picks, List<String> members,
-				Map<Integer, Integer> items)
-			{
-				return group.addShoppingList(name, preset, picks, members, items);
-			}
-
-			@Override
-			public boolean renameList(String id, String name)
-			{
-				return group.renameShoppingList(id, name);
-			}
-
-			@Override
-			public boolean removeList(String id)
-			{
-				return group.removeShoppingList(id);
-			}
-
-			@Override
-			public void searchItems(String query, Consumer<List<ShoppingTab.Hit>> done)
-			{
-				group.searchItems(query, done);
-			}
-
-			@Override
-			public void benefit(int itemId, Consumer<BenefitFinder.Outcome> done)
-			{
-				group.benefit(itemId, done);
-			}
-
-			@Override
-			public void groupExperience(List<String> names, Consumer<Map<String, Long>> done)
-			{
-				group.groupExperience(names, done);
-			}
-
-			@Override
-			public void gearItem(String itemName, boolean shopping, Consumer<String> done)
-			{
-				group.gearItem(itemName, shopping, done);
-			}
-
-			@Override
-			public boolean addRequest(String name, Map<Integer, Integer> items)
-			{
-				return group.addRequest(name, items);
-			}
-
-			@Override
-			public boolean renameRequest(String id, String name)
-			{
-				return group.renameRequest(id, name);
-			}
-
-			@Override
-			public boolean removeRequest(String id)
-			{
-				return group.removeRequest(id);
-			}
-
-			@Override
-			public boolean closeRequest(String id)
-			{
-				return group.closeRequest(id);
-			}
-
-			@Override
-			public boolean closeRequestItem(String id, int itemId)
-			{
-				return group.closeRequestItem(id, itemId);
-			}
-
-			@Override
-			public boolean claimRequest(String id, int itemId, boolean claimed)
-			{
-				return group.claimRequest(id, itemId, claimed);
-			}
-
-			@Override
-			public String openLists()
-			{
-				return configManager.getRSProfileConfiguration(GroupIronmanConfig.GROUP, SHOPPING_OPEN_KEY);
-			}
-
-			@Override
-			public void saveOpenLists(String keys)
-			{
-				if (keys == null)
-				{
-					configManager.unsetRSProfileConfiguration(GroupIronmanConfig.GROUP, SHOPPING_OPEN_KEY);
-				}
-				else
-				{
-					configManager.setRSProfileConfiguration(GroupIronmanConfig.GROUP, SHOPPING_OPEN_KEY, keys);
-				}
-			}
-
-			@Override
-			public String pathTo(ItemPaths.Target why, ItemPaths.Stop to)
-			{
-				PathSession s = paths;
-				String said = s == null ? "" : s.go(why, to, group.here() != null);
-				redraw();
-				return said;
-			}
-
-			@Override
-			public String clearPath()
-			{
-				PathSession s = paths;
-				String said = s == null ? "" : s.stop();
-				redraw();
-				return said;
-			}
-		}, (task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
+			MemberPlayerOverlay o = new MemberPlayerOverlay(config, () -> visibleMembers, l);
+			memberOverlays.add(o);
+			overlayManager.add(o);
+		}
+		panel = new GroupIronmanPanel(itemManager, skillIconManager, spriteManager, group,
+			(task, delayMs) -> executor.schedule(task, delayMs, TimeUnit.MILLISECONDS), SwingUtilities::invokeLater);
 		navButton = NavigationButton.builder()
 			.tooltip(NAME)
 			.icon(icon())
@@ -392,9 +185,10 @@ public class GroupIronmanPlugin extends Plugin
 		final NavigationButton button = navButton;
 		sidebar = new SidebarButton(() -> clientToolbar.addNavigation(button),
 			() -> clientToolbar.removeNavigation(button));
-		group.startUp(this::redraw, this::getPluginDirectory);
+		group.startUp(this::redraw, this::getPluginDirectory, this::openOwnSettings);
 		events.startUp(group);
 		eventBus.register(events);
+		events.greetRunner();
 		sidebar.startUp();
 		redraw();
 
@@ -412,6 +206,51 @@ public class GroupIronmanPlugin extends Plugin
 		{
 			postUpdateNotes();
 		}
+		else
+		{
+			visibleMembers = Collections.emptyMap();
+			if (event.getGameState() == GameState.LOGIN_SCREEN)
+			{
+				syncRemindedThisLogin = false;
+			}
+		}
+	}
+
+	/** Shows the sync-off banner while this member could join but has not, and says so in chat once per login. */
+	@Subscribe
+	public void onGameTick(GameTick tick)
+	{
+		visibleMembers = MemberPlayerOverlay.snapshot(client, config, memberColours);
+		SyncReminder reminder = syncReminder;
+		if (reminder == null)
+		{
+			return;
+		}
+		boolean due = group.member() && SyncReminder.due(group.syncState());
+		reminder.show(due);
+		// The line points at the banner, so it waits until the banner is on screen, past "Click here to play".
+		if (due && !syncRemindedThisLogin && reminder.drawn() && client.getWidget(InterfaceID.WELCOME_SCREEN, 0) == null)
+		{
+			syncRemindedThisLogin = true;
+			queueConsole(new ChatMessageBuilder().append(ChatColorType.HIGHLIGHT)
+				.append(NAME + ": ").append(ChatColorType.NORMAL).append(SyncReminder.CHAT).build());
+		}
+	}
+
+	/** The banner's Shift + right-click "Join group sync": the player's own click, the same as the panel button. */
+	@Subscribe
+	public void onOverlayMenuClicked(OverlayMenuClicked click)
+	{
+		if (syncReminder != null && click.getOverlay() == syncReminder
+			&& SyncReminder.JOIN.equals(click.getEntry().getOption()))
+		{
+			runOnClientThread(group::joinGroup);
+		}
+	}
+
+	void runOnClientThread(Runnable task)
+	{
+		clientThread.invokeLater(task);
 	}
 
 	/**
@@ -422,42 +261,56 @@ public class GroupIronmanPlugin extends Plugin
 	private void postUpdateNotes()
 	{
 		final String lastSeen = config.lastSeenVersion();
-		if (!UpdateNotes.needsRecord(lastSeen))
+		final String current = UpdateNotes.current();
+		if (!UpdateNotes.needsRecord(lastSeen, current))
 		{
 			return;
 		}
-		configManager.setConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_LAST_SEEN_VERSION,
-			UpdateNotes.VERSION);
-		final List<String> lines = UpdateNotes.toShow(lastSeen, config.showUpdateNotes());
+		configManager.setConfiguration(GroupIronmanConfig.GROUP, GroupIronmanConfig.KEY_LAST_SEEN_VERSION, current);
+		postLines(UpdateNotes.toShow(lastSeen, config.showUpdateNotes(), current));
+	}
+
+	/** {@code ::whatsnew}: the update notes again, whatever the setting. */
+	@Subscribe
+	public void onCommandExecuted(CommandExecuted event)
+	{
+		if ("whatsnew".equalsIgnoreCase(event.getCommand()))
+		{
+			postLines(UpdateNotes.replay());
+		}
+	}
+
+	private void postLines(List<String> lines)
+	{
 		for (int i = 0; i < lines.size(); i++)
 		{
-			final String message = new ChatMessageBuilder()
+			queueConsole(new ChatMessageBuilder()
 				.append(i == 0 ? ChatColorType.HIGHLIGHT : ChatColorType.NORMAL)
 				.append(lines.get(i))
-				.build();
-			chatMessageManager.queue(QueuedMessage.builder()
-				.type(ChatMessageType.CONSOLE)
-				.runeLiteFormattedMessage(message)
 				.build());
 		}
+	}
+
+	private void queueConsole(String message)
+	{
+		chatMessageManager.queue(QueuedMessage.builder()
+			.type(ChatMessageType.CONSOLE)
+			.runeLiteFormattedMessage(message)
+			.build());
 	}
 
 	@Override
 	protected void shutDown()
 	{
-		// Turning the plugin off takes its path with it.
-		PathSession s = paths;
-		paths = null;
-		pathPlan = null;
-		if (s != null)
+		if (syncReminder != null)
 		{
-			s.stop();
+			overlayManager.remove(syncReminder);
+			syncReminder = null;
 		}
-		if (pathOverlay != null)
-		{
-			overlayManager.remove(pathOverlay);
-			pathOverlay = null;
-		}
+		memberOverlays.forEach(overlayManager::remove);
+		memberOverlays.clear();
+		memberColours = Collections.emptyMap();
+		visibleMembers = Collections.emptyMap();
 		wsClient.unregisterMessage(VvgGroupIronmanMessage.class);
 		eventBus.unregister(events);
 		events.shutDown();
@@ -515,7 +368,7 @@ public class GroupIronmanPlugin extends Plugin
 	}
 
 	/** True while a redraw is already scheduled; further requests fold into it. */
-	private final java.util.concurrent.atomic.AtomicBoolean redrawQueued = new java.util.concurrent.atomic.AtomicBoolean();
+	private final AtomicBoolean redrawQueued = new AtomicBoolean();
 
 	/**
 	 * Coalesces redraw requests: a burst of group events yields one render about 100 ms later, built from the
@@ -535,7 +388,7 @@ public class GroupIronmanPlugin extends Plugin
 				buildAndRender();
 			}, 100, TimeUnit.MILLISECONDS);
 		}
-		catch (java.util.concurrent.RejectedExecutionException e)
+		catch (RejectedExecutionException e)
 		{
 			redrawQueued.set(false);
 		}
@@ -550,42 +403,14 @@ public class GroupIronmanPlugin extends Plugin
 		}
 		GroupIronmanPanel.View view = new GroupIronmanPanel.View(group.syncState(), group.roster(), group.members(),
 			group.lookup, group.switches(), group.regions(), group.since(), group.self(),
-			group.presence(), settingsView(), group.anyOn(), group.sharingSettings(), shoppingView());
+			group.presence(), settingsView(), group.anyOn(), group.sharingSettings());
 		view.progress = group.progressView();
-		view.compare = group.compareView(view.progress);
+		view.compareInstalled = group.compareInstalled();
+		view.shoppingInstalled = group.shoppingInstalled();
+		view.shoppingLists = group.shoppingLists();
 		view.gear = group.gearView();
 		SwingUtilities.invokeLater(() -> p.render(view));
 		updateMarkers();
-	}
-
-	/** The Shopping tab's view, or null before the lists have started. */
-	private ShoppingTab.View shoppingView()
-	{
-		ShoppingSync shop = group.shopping();
-		if (shop == null)
-		{
-			return null;
-		}
-		List<ShoppingList> lists = shop.active();
-		List<String> roster = new ArrayList<>(group.members().names());
-		if (roster.isEmpty() && !group.self().isEmpty())
-		{
-			roster.add(group.self());
-		}
-		ShoppingBoard.Inputs in = group.shoppingInputs();
-		List<ShoppingBoard.Card> cards = ShoppingBoard.of(lists, in);
-		List<RequestBoard.Card> requests = group.requestCards();
-		ItemPaths.Planner planner = ItemPaths.Planner.of(in, banks, group.here());
-		// The path goes when its item is done, its list removed or its request closed.
-		PathSession s = paths;
-		if (s != null)
-		{
-			s.recheck(t -> ItemPaths.forTarget(t, cards, requests, planner));
-			pathPlan = PathStopPlan.of(s.activeTarget(), s.activeStop(), cards, requests, planner);
-		}
-		return new ShoppingTab.View(cards, group.presets().presets(), roster, shop.history(),
-			!group.self().isEmpty(), group.syncing(), requests, group.self(), planner,
-			s == null ? "" : s.active());
 	}
 
 	/** The Settings tab's view, or null before group settings have started. */
@@ -604,15 +429,16 @@ public class GroupIronmanPlugin extends Plugin
 			current.put(s.key, values.value(s.key));
 		}
 		return GroupSettingsTab.View.of(g, self, group.members().names(), current, MemberPrefs.of(config),
-			group.syncing());
+			group.syncing()).runnerMissing(!events.runnerInstalled());
 	}
 
 	/** Markers only add points to the world map; they never open it (that stays the player's click). */
 	private void updateMarkers()
 	{
+		memberColours = MemberColors.byKey(group.colourOrder());
 		if (config.groupWorldMap() && config.groupShareStats() && group.syncing())
 		{
-			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self());
+			markers.update(group.roster().onlineStats(System.currentTimeMillis()), group.self(), memberColours);
 		}
 		else
 		{
@@ -620,19 +446,13 @@ public class GroupIronmanPlugin extends Plugin
 		}
 	}
 
-	/** A plain 16x16 three-figure badge, drawn rather than shipped: icon.png is still the scaffold's placeholder. */
-	private static BufferedImage icon()
+	static final String ICON_RESOURCE = "icon.png";
+	static final int SIDEBAR_ICON_SIZE = 16;
+
+	/** The sidebar icon: the packaged icon.png, scaled down to the 16x16 the sidebar draws. */
+	static BufferedImage icon()
 	{
-		BufferedImage image = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-		Graphics2D g = image.createGraphics();
-		g.setColor(new Color(0x2E, 0x6B, 0x3A));
-		g.fillRoundRect(1, 1, 14, 14, 5, 5);
-		g.setColor(new Color(0xE8, 0xE0, 0xC8));
-		g.fillOval(2, 5, 4, 4);
-		g.fillOval(6, 3, 4, 4);
-		g.fillOval(10, 5, 4, 4);
-		g.fillRect(2, 10, 12, 3);
-		g.dispose();
-		return image;
+		return ImageUtil.resizeImage(ImageUtil.loadImageResource(GroupIronmanPlugin.class, ICON_RESOURCE),
+			SIDEBAR_ICON_SIZE, SIDEBAR_ICON_SIZE);
 	}
 }

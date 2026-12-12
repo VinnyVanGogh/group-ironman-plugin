@@ -26,6 +26,8 @@ final class ProgressTracker
 	private int total = -1;
 	private int combat = -1;
 	private int qp = -1;
+	/** The last rise in quest points seen, 0 when none yet: the quest that just finished gave this many. */
+	private int lastQpGain;
 	/** False while a login settles ({@link LoginGate}): every value only records. A new tracker counts. */
 	private boolean counting = true;
 
@@ -43,7 +45,16 @@ final class ProgressTracker
 		total = -1;
 		combat = -1;
 		qp = -1;
+		lastQpGain = 0;
 		counting = false;
+	}
+
+	/** Quest points the last finished quest gave (the rise seen on the quest points varp), 0 when unknown. */
+	int takeQpGain()
+	{
+		int gain = lastQpGain;
+		lastQpGain = 0;
+		return gain;
 	}
 
 	/** A login is settling: values only record until {@link #settle}. */
@@ -147,6 +158,10 @@ final class ProgressTracker
 	{
 		int before = qp;
 		qp = points;
+		if (before >= 0 && points > before)
+		{
+			lastQpGain = points - before;
+		}
 		return counting && before >= 0 && points / QP_STEP > before / QP_STEP
 			? GroupEvent.of(GroupEvent.Type.QUEST_POINTS, at, member).number(points / QP_STEP * QP_STEP).build()
 			: null;

@@ -1,12 +1,19 @@
 package com.vinnyvangogh.groupironman;
 
-import java.awt.*;
-import java.util.*;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
-import javax.swing.*;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
-import net.runelite.client.ui.*;
+import net.runelite.api.Skill;
+import net.runelite.client.ui.ColorScheme;
+import net.runelite.client.ui.FontManager;
 
 /**
  * The panel's Gear tab: "bring this" for the place the player is standing (picked from the region on entry) or one
@@ -41,10 +48,19 @@ final class GearTab
 		final Map<Integer, Integer> worn;
 		final List<GroupSearch.Source> sources;
 		final ItemLookup items;
+		/** This player's real skill levels; empty before they are known, which hides nothing. */
+		final Map<Skill, Integer> levels;
 
 		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
 			List<GroupSearch.Source> sources, ItemLookup items)
 		{
+			this(self, region, inventory, worn, sources, items, Collections.emptyMap());
+		}
+
+		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
+			List<GroupSearch.Source> sources, ItemLookup items, Map<Skill, Integer> levels)
+		{
+			this.levels = levels;
 			this.self = self;
 			this.region = region;
 			this.inventory = inventory;
@@ -112,10 +128,9 @@ final class GearTab
 		pick.add(picker, BorderLayout.CENTER);
 		tab.add(pick);
 
-		List<GearChecks.Line> lines = GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items);
-		int problems = GearChecks.problems(lines);
-		tab.add(GroupIronmanPanel.text(problems == 0 ? "All set for " + selected.title + "."
-			: problems + " to sort out for " + selected.title + ".", problems == 0 ? OK : EQUIP));
+		List<GearChecks.Line> lines = GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items,
+			v.levels);
+		tab.add(GroupIronmanPanel.text(headline(lines), GearChecks.problems(lines) == 0 ? OK : EQUIP));
 		for (GearChecks.Line line : lines)
 		{
 			tab.add(row(line));
@@ -124,6 +139,20 @@ final class GearTab
 		{
 			tab.add(GroupIronmanPanel.text(status, ColorScheme.LIGHT_GRAY_COLOR));
 		}
+	}
+
+	/** The one line the Group page shows: the same check the tab draws, for the same place. Swing thread. */
+	String summary(View v)
+	{
+		onRegion(v.region);
+		return headline(GearChecks.check(selected, v.inventory, v.worn, v.sources, v.self, v.items, v.levels));
+	}
+
+	private String headline(List<GearChecks.Line> lines)
+	{
+		int problems = GearChecks.problems(lines);
+		return problems == 0 ? "All set for " + selected.title + "."
+			: problems + " to sort out for " + selected.title + ".";
 	}
 
 	private JPanel row(GearChecks.Line line)
@@ -148,12 +177,17 @@ final class GearTab
 				break;
 		}
 		JLabel head = Ui.label(tag + "  " + line.req.label, FontManager.getRunescapeSmallFont(), color);
-		head.setToolTipText("<html>" + GroupIronmanPanel.escape("Any of: " + String.join(", ", line.req.names)
+		head.setToolTipText("<html>" + GroupIronmanPanel.escape("Any of: " + String.join(", ",
+			line.locked() ? line.req.names : line.options)
 			+ (line.req.need == GearChecks.Need.WORN ? " (worn)" : "")) + "</html>");
 		row.add(head);
 		if (line.state == GearChecks.State.EQUIP)
 		{
 			row.add(GroupIronmanPanel.text("In your inventory: wear it.", ColorScheme.LIGHT_GRAY_COLOR));
+		}
+		else if (line.locked())
+		{
+			row.add(GroupIronmanPanel.text("You need " + line.lockedBy + " to wear this.", ColorScheme.LIGHT_GRAY_COLOR));
 		}
 		else if (line.requestable())
 		{

@@ -6,7 +6,6 @@ import com.vinnyvangogh.testkit.ui.SwingDriver;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
-import javax.swing.JCheckBox;
 import javax.swing.JPasswordField;
 import org.junit.Before;
 import org.junit.Test;
@@ -21,7 +20,7 @@ import static org.junit.Assert.assertTrue;
  */
 public class GimConfigPanelUiTest
 {
-	static final List<String> SECTIONS = Arrays.asList("Group", "Discord: connection", "Discord: what to post",
+	static final List<String> SECTIONS = Arrays.asList("Group", "Discord: what to post",
 		"Discord: how to post", "Discord: daily digest", "In-game", "Thresholds", "Advanced");
 
 	@Before
@@ -56,35 +55,21 @@ public class GimConfigPanelUiTest
 		});
 	}
 
+	/** Webhooks are Discord Runner's settings: GIM's Discord sections hold no secret field and no "Post to Discord". */
 	@Test
-	public void discordConnectionHoldsTheWebhooksAsSecrets()
+	public void noWebhookFieldsAreLeftInGimsSettings()
 	{
 		SwingDriver.onEdt(() ->
 		{
 			ConfigPanelHarness h = settings();
-			h.setOpen("Discord: connection", true);
-			SwingDriver section = new SwingDriver(h.section("Discord: connection"));
-			section.assertShows("Post to Discord");
-			section.assertShows("Main webhook");
-			section.assertShows("Daily digest webhook");
-			section.assertShows("Main custom name");
-			assertEquals("the main webhook and six optional ones", 7, section.all(JPasswordField.class).size());
-			h.setOpen("Discord: connection", false);
-			assertFalse(h.isOpen("Discord: connection"));
-		});
-	}
-
-	@Test
-	public void postToDiscordShowsItsSavedValue()
-	{
-		SwingDriver.onEdt(() ->
-		{
-			ConfigPanelHarness h = ConfigPanelHarness.of("GIM Utilities", GimPanelFixture.DEFAULTS,
-				Collections.singletonMap("discordEnabled", true));
-			h.setOpen("Discord: connection", true);
-			SwingDriver section = new SwingDriver(h.section("Discord: connection"));
-			JCheckBox post = section.find(JCheckBox.class, b -> true, "Post to Discord switch");
-			assertTrue(post.isSelected());
+			h.setOpen("Discord: what to post", true);
+			h.setOpen("Discord: how to post", true);
+			SwingDriver ui = new SwingDriver(h.panel());
+			// The Group section legitimately holds the group key secret, so only the Discord sections are checked.
+			assertEquals(0, new SwingDriver(h.section("Discord: what to post")).all(JPasswordField.class).size());
+			assertEquals(0, new SwingDriver(h.section("Discord: how to post")).all(JPasswordField.class).size());
+			ui.assertHides("Main webhook");
+			ui.assertHides("Post to Discord");
 		});
 	}
 
