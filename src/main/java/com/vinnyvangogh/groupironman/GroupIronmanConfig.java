@@ -1157,7 +1157,8 @@ public interface GroupIronmanConfig extends Config
 	}
 
 	@ConfigItem(keyName = "eventUntradeableIgnore", name = "Untradeables to ignore",
-		description = "Comma-separated name starts that are not uniques.", section = thresholdsSection, position = 9)
+		description = "Comma-separated names not counted as uniques; matches anywhere, any case; * is a wildcard.",
+		section = thresholdsSection, position = 9)
 	default String eventUntradeableIgnore()
 	{
 		return EventDetect.DEFAULT_UNTRADEABLE_IGNORE;

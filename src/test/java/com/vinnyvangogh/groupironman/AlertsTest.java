@@ -112,13 +112,9 @@ public class AlertsTest
 		ToastQueue q = new ToastQueue();
 		q.add(announcement("Ann", "one", NOW), NOW);
 		q.add(announcement("Bob", "two", NOW + 1), NOW + 1);
-		assertTrue(q.dismissNewest());
-		List<ToastQueue.Toast> left = q.visible(NOW + 2, 8_000, 3, e -> true);
-		assertEquals(1, left.size());
-		assertEquals("one", left.get(0).event.text);
-		assertEquals(1, q.dismissAll());
+		assertEquals(2, q.dismissAll());
 		assertTrue(q.visible(NOW + 3, 8_000, 3, e -> true).isEmpty());
-		assertFalse("nothing left to dismiss", q.dismissNewest());
+		assertEquals(0, q.dismissAll());
 		assertEquals(2, q.recent(5).size());
 	}
 

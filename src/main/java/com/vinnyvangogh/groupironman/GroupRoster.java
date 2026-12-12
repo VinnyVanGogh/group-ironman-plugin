@@ -338,12 +338,6 @@ final class GroupRoster
 		return s == null ? "" : s.by;
 	}
 
-	boolean hasAnything()
-	{
-		return !banks.isEmpty() || !carried.isEmpty() || !stats.isEmpty() || storage != null || !extras.isEmpty()
-			|| !events.entries().isEmpty() || !feed.entries().isEmpty();
-	}
-
 	/** Everything "who has it?" searches. */
 	List<Source> searchSources()
 	{

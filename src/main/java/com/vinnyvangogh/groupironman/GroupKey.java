@@ -66,12 +66,6 @@ final class GroupKey
 		return !normalize(text).isEmpty();
 	}
 
-	/** What the player pastes into group chat. */
-	static String shareLine(String key)
-	{
-		return TAG + " " + normalize(key);
-	}
-
 	/**
 	 * The key in what a member pasted: the bare key (as Copy group key gives it) or a
 	 * share line, with surrounding spaces. "" when it is neither.

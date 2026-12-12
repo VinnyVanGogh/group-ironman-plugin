@@ -88,22 +88,10 @@ import net.runelite.client.party.messages.UserSync;
 import net.runelite.http.api.item.ItemPrice;
 
 /**
- * The Group Ironman extras: member banks, the group storage log, live stats
- * and where each member is, inventories and equipment, rune pouch, quiver and
- * seed vault, the drops and collection log list, online / last seen, "who has
- * it?" and storage minimums.
- *
- * <p>Registered on the event bus by {@link GroupIronmanPlugin} while the plugin
- * runs. Every send goes through {@link GroupOutbox}, so a member with a
- * feature off sends nothing of it; every receive is dropped unless this
- * member shares the same feature.
- *
- * <p>Data only ever comes from this player's own client: their bank and
- * group storage as the game shows them, their own stats. Nothing is read
- * from another player and nothing goes anywhere but RuneLite Party. The one
- * exception is read, not sent: roster members who share no stats are looked up
- * on the public OSRS hiscores with RuneLite's own {@link HiscoreClient}
- * ({@link HiscoreBook}), and the result stays on this client.
+ * The Group Ironman extras: banks, storage log, stats, locations, gear, drops, collection log and minimums.
+ * Every send goes through {@link GroupOutbox}; every receive is dropped unless this member shares the feature.
+ * Data comes only from this player's own client and goes only to RuneLite Party, except hiscores lookups
+ * ({@link HiscoreBook}), which stay on this client.
  */
 @Slf4j
 class GroupService implements GroupIronmanPanel.Actions
@@ -144,11 +132,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * The folder under .runelite the cache used before the Filepath API. Now only the
-	 * PluginDescriptor's legacyDataDirectory, which RuneLite migrates into the plugin's data
-	 * directory. Never Build Guard's: both plugins may run side by side.
-	 */
+	/** The pre-Filepath cache folder, now only the PluginDescriptor's legacyDataDirectory. Never Build Guard's. */
 	static final String CACHE_DIR = "gim-utilities";
 	private static final String CACHE_FILE = "group-cache.json";
 
@@ -239,10 +223,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	private volatile Webhooks runnerWebhooks = Webhooks.NONE;
 	/** The group event engine, told about storage visits, minimums and members' events; null when not running. */
 	private volatile GroupEventEngine events;
-	/**
-	 * Lists the v1 bridge kept for Shopping Run: the cache file's {@code shop} entry as JSON text, read-only and
-	 * handed over once ({@link ShoppingRun#LEGACY_RESTORE}), then dropped; null when there is none.
-	 */
+	/** The cache file's {@code shop} entry as JSON, handed to Shopping Run once ({@link ShoppingRun#LEGACY_RESTORE}). */
 	private volatile String shopCache;
 	/** Members' boss bests and quests/diaries; null when not running. */
 	private volatile MemberProgressBook progress;
@@ -264,10 +245,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	private String lowStockText;
 	private volatile GroupMembers members = GroupMembers.UNKNOWN;
 	private volatile GamePresence presence = GamePresence.UNKNOWN;
-	/**
-	 * {@link GroupMembers#key} of the account last found a member of this client's group ({@link GroupBinding}),
-	 * "" when the account logged in is not one (or is not known yet). See {@link #member()}.
-	 */
+	/** {@link GroupMembers#key} of the account last found in this group ({@link GroupBinding}); "" if none. */
 	private volatile String memberName = "";
 	/** Client thread: this login was already told it is not in the group, or roster reads that found no group. */
 	private boolean toldNotMember;
@@ -399,10 +377,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	};
 
-	/**
-	 * @param dataDirectory the plugin's own data directory (Plugin#getPluginDirectory). Called on
-	 *                      the executor, since the first call may migrate the legacy folder.
-	 */
+	/** @param dataDirectory the plugin's data directory; called on the executor, as the first call may migrate. */
 	void startUp(Runnable onChange, Callable<Filepath> dataDirectory, Runnable openSettings)
 	{
 		this.onChange = onChange;
@@ -671,10 +646,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * Client thread. This player's live activity: always kept in the roster, so the panel shows it (only on this
-	 * screen while sharing is off), and sent to the party only under "Share group events" ({@link GroupOutbox}).
-	 */
+	/** Client thread. This player's live activity: kept in the roster, sent only under "Share group events". */
 	void shareActivity(ActivityState state)
 	{
 		if (state.active() && !member())
@@ -714,11 +686,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		onChange.run();
 	}
 
-	/**
-	 * Client thread. A game broadcast this client just posted ({@link GroupBroadcasts}), so another plugin user's
-	 * client that also thinks it posts skips it. Carries no data of this player's own: every member's game showed
-	 * the same line.
-	 */
+	/** Client thread. A game broadcast this client just posted ({@link GroupBroadcasts}), so other clients skip it. */
 	void sharePosted(String key)
 	{
 		if (syncing())
@@ -770,22 +738,13 @@ class GroupService implements GroupIronmanPanel.Actions
 		return sync == null ? GroupSync.State.OFF : sync.state(config.groupSync(), members.group(), config.groupKey());
 	}
 
-	/**
-	 * True only in this group's own party, logged in as one of its members: nothing is sent to, or taken from,
-	 * any other party, and nothing goes out for an account that is not in the group (Board 2026-11-15).
-	 */
+	/** True only in this group's own party as one of its members; nothing is sent to or taken from others. */
 	boolean syncing()
 	{
 		return member() && syncState() == GroupSync.State.CONNECTED;
 	}
 
-	/**
-	 * Board 2026-11-15: whether the account logged in is a member of the group this client is set up for
-	 * ({@link GroupBinding}). False for an account in another group or none, and until the roster is read: then
-	 * nothing is posted, logged, shown on the board or shared for it. Logged out it stays what the last account
-	 * was, so that account's own logout (a run ending, its presence) still goes out; a different account logging
-	 * in is not a member before its own roster is read, whichever subscriber's tick runs first.
-	 */
+	/** Whether the logged-in account is a member of this client's group ({@link GroupBinding}); false until the roster is read. */
 	boolean member()
 	{
 		String verdictFor = memberName;
@@ -798,12 +757,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return name == null || GroupMembers.key(name).equals(verdictFor);
 	}
 
-	/**
-	 * The "Join group sync" button, and a successful "Paste group key". Joining is
-	 * always the player's own click: "Auto-rejoin for parties" is a rejected
-	 * RuneLite feature ("would put undue strain on the party servers",
-	 * github.com/runelite/runelite/wiki/Rejected-or-Rolled-Back-Features).
-	 */
+	/** The "Join group sync" button and "Paste group key". Always the player's own click; auto-rejoin is a rejected feature. */
 	void joinGroup()
 	{
 		if (member() && sync.join(config.groupSync(), members.group(), config.groupKey()))
@@ -865,11 +819,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		setConfigObject(key, on);
 	}
 
-	/**
-	 * "Create group key" and "New key": a fresh random key, which the player
-	 * then shares. The member who creates the key leads a group that has no
-	 * leader yet (Board 2026-11-10); a group that has one keeps it.
-	 */
+	/** "Create group key" / "New key": a fresh key. Its creator leads a group with no leader yet. */
 	@Override
 	public void newKey()
 	{
@@ -930,10 +880,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return r == GovernanceSync.SaveResult.SAVED && !syncing() ? GovernanceSync.SaveResult.SAVED_OFFLINE : r;
 	}
 
-	/**
-	 * This member's own webhooks, as Discord Runner reported them ({@code ready} message); none while it is not
-	 * installed. GIM never posts with them: they are read only to share them and to place the live board.
-	 */
+	/** This member's webhooks as Discord Runner reported them; none if not installed. Read only, never posted with. */
 	void runnerWebhooks(Webhooks own)
 	{
 		Webhooks next = own == null ? Webhooks.NONE : own;
@@ -968,11 +915,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return g == null ? null : g.sharedWebhooks();
 	}
 
-	/**
-	 * Where this client's posts go: its own webhooks, with the leader's shared ones filling every field it left
-	 * empty ({@link Webhooks#withGroup}). Discord Runner applies the same rule to the {@code shared} webhooks GIM
-	 * sends it; GIM reads this only to decide who keeps the live board.
-	 */
+	/** Own webhooks, with the leader's shared ones filling empty fields ({@link Webhooks#withGroup}). */
 	Webhooks webhooks()
 	{
 		return runnerWebhooks.withGroup(sharedWebhooks());
@@ -1054,10 +997,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return key.isEmpty() ? null : key;
 	}
 
-	/**
-	 * "Paste group key": saves the key a member sent (bare or as a share line).
-	 * False, and nothing changes, when the text holds no key.
-	 */
+	/** "Paste group key": saves the key (bare or a share line); false when the text holds none. */
 	@Override
 	public boolean pasteKey(String text)
 	{
@@ -1294,11 +1234,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * A "[GIMU] key" line in group chat, the only channel a key is read
-	 * from: every member of a Group Ironman group is in it and nobody else
-	 * is. The key is stored; joining still waits for the player's click.
-	 */
+	/** A "[GIMU] key" line in group chat, the only channel a key is read from. Stored; joining waits for a click. */
 	private void receiveKey(String sender, String key)
 	{
 		if (!config.groupSync())
@@ -1325,11 +1261,7 @@ class GroupService implements GroupIronmanPanel.Actions
 			+ ". Press 'Join group sync' in the GIM Utilities panel.");
 	}
 
-	/**
-	 * Hides every share line, ours and other members', from this player's
-	 * chatbox, the way the base chat filter plugin drops a line: the key is
-	 * a secret and the panel says what happened.
-	 */
+	/** Hides every share line from this player's chatbox, as the chat filter plugin does: the key is a secret. */
 	@Subscribe
 	public void onScriptCallbackEvent(ScriptCallbackEvent event)
 	{
@@ -1389,11 +1321,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		partyService.send(new VvgGroupIronmanMessage(payload));
 	}
 
-	/**
-	 * {@code ::find dragon hunter wand}. RuneLite's ChatInputManager posts
-	 * this instead of sending the text, so the query never reaches public
-	 * chat, and the answer goes only to this player's chatbox.
-	 */
+	/** {@code ::find dragon hunter wand}: the query never reaches public chat; the answer shows only here. */
 	@Subscribe
 	public void onCommandExecuted(CommandExecuted event)
 	{
@@ -1415,11 +1343,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * Any thread. One routed event, yours or a member's, into the Log tab's
-	 * feed. Kept on disk with the rest of the cache; duplicates (a resend) are
-	 * dropped by the feed.
-	 */
+	/** Any thread. One routed event, yours or a member's, into the Log tab's feed; resends are dropped. */
 	void logEvent(GroupEvent event)
 	{
 		if (!roster.feed().add(event))
@@ -1538,12 +1462,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** Names already reported as removed this session, so each is logged once. */
 	private final Set<String> purgeLogged = new HashSet<>();
 
-	/**
-	 * Removes every entry filed under a name that is not on the group roster from this client's Log, storage log,
-	 * banks and live data. Each client runs this on its own copy, so the entries go from everyone's, including the
-	 * client that recorded them (Board 2026-11-17). Never the local player or a roster member, and nothing while
-	 * the roster is unknown.
-	 */
+	/** Removes entries filed under names not on the roster from the Log, storage log, banks and live data; never while the roster is unknown. */
 	private void purgeNonRoster(GroupMembers roster)
 	{
 		String self = localName();
@@ -1569,10 +1488,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		keepingBoard = keeping;
 	}
 
-	/**
-	 * Any thread: whether another member's client keeps the live status board, heard of in the last
-	 * {@link BoardBeacon#STALE_MS}. This client then posts no separate online or offline messages.
-	 */
+	/** Any thread: whether another member's client kept the live status board within {@link BoardBeacon#STALE_MS}. */
 	boolean boardKeptByOthers(long now)
 	{
 		return boardBeacon.fresh(now);
@@ -1709,12 +1625,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		lookUpHiscores(members.names(), login);
 	}
 
-	/**
-	 * Client thread. Starts a hiscore lookup, on OkHttp's threads, for each of {@code names} and for this
-	 * player, when it is due ({@link HiscoreBook#begin}); shared stats still win over the
-	 * looked-up levels wherever both exist. {@code asked}:
-	 * this player just logged in or these members just came online.
-	 */
+	/** Client thread. Starts a due hiscore lookup on OkHttp's threads for {@code names} and this player ({@link HiscoreBook#begin}). */
 	private void lookUpHiscores(Collection<String> names, boolean asked)
 	{
 		if (!cacheLoaded || !anyOn() || names.isEmpty())
@@ -2231,12 +2142,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/**
-	 * A member's events. Drops and log slots go in the log under the drops
-	 * switch, as in 1.0.0; the rest only under "Share group events". Each new
-	 * one goes on to the engine for the overlays. False when this client
-	 * takes none of them, so the member is not marked heard.
-	 */
+	/** A member's events: drops and log slots under the drops switch, the rest under "Share group events". False when none are taken. */
 	private boolean receiveEvents(String name, List<GroupEvent> received, GroupOutbox.Switches s)
 	{
 		boolean share = config.groupShareEvents();
@@ -2312,12 +2218,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		storageSaving = saving;
 	}
 
-	/**
-	 * Client thread. A save the game made, or the first contents of a visit
-	 * differing from the last snapshot: the contents become the storage
-	 * snapshot even when nothing moved, a change is logged locally whether or
-	 * not sync is on, and only a change is sent.
-	 */
+	/** Client thread. A game save or a visit's first contents: becomes the storage snapshot; a change is logged locally and sent. */
 	private void commitStorage(StorageChange change)
 	{
 		// Another group's storage is not this group's: not logged, not checked, not sent.

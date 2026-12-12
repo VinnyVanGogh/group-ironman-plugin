@@ -55,7 +55,6 @@ public class GroupCacheTest
 		assertFalse(GroupCache.read(GSON, "{{{", roster));
 		assertFalse(GroupCache.read(GSON, "{\"banks\":{}}", roster));
 		assertFalse(GroupCache.read(GSON, null, roster));
-		assertFalse(roster.hasAnything());
 	}
 
 	@Test

@@ -336,7 +336,6 @@ public class ActivityLogTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.feed().add(death(System.currentTimeMillis(), "Alex", "Lumbridge"));
-		assertTrue(roster.hasAnything());
 		roster.clearAll();
 		assertTrue(roster.feed().entries().isEmpty());
 	}

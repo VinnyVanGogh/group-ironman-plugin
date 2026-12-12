@@ -204,6 +204,7 @@ class GroupEventEngine
 	/** The shared settings the event settings were built from: quiet hours, grace and Easter eggs read these. */
 	private volatile GroupSettingsSchema.Resolved values;
 	private final EventWatchers watchers = new EventWatchers(this::own, this::wanted);
+	final LogDedupe logDedupe = new LogDedupe();
 	/** A login's first minute of this player's achievements, held; a burst of them is never posted. */
 	private final LoginBurst ownBurst = new LoginBurst(LoginBurst.ACHIEVEMENTS::contains);
 	/** The same for the Discord posts of members without the plugin, every kind. */
@@ -762,7 +763,23 @@ class GroupEventEngine
 			// offline grace, would be a second, late line.
 			return;
 		}
-		router.route(event, false, settings, group.lookup);
+		// The viewer's own ignore list decides what this client shows or posts, whoever dropped it.
+		GroupEvent shown = viewerUnique(event, group.lookup, config.eventUntradeableIgnore());
+		if (shown != null)
+		{
+			router.route(shown, false, settings, group.lookup);
+		}
+	}
+
+	/** A member's unique less the items the viewer ignores; null when none are left. Others pass through. */
+	static GroupEvent viewerUnique(GroupEvent event, ItemLookup lookup, String ignore)
+	{
+		if (event.type != Type.UNIQUE)
+		{
+			return event;
+		}
+		Map<Integer, Integer> kept = EventDetect.uniques(event.items, id -> false, lookup, ignore);
+		return kept.isEmpty() ? null : event.toBuilder().items(kept).build();
 	}
 
 	/** A member's earlier event, uploaded when they joined the sync: the Log only, no toast and no post. */
@@ -915,7 +932,12 @@ class GroupEventEngine
 		{
 			Map<Integer, Integer> uniques = EventDetect.uniques(items, this::tradeable, group.lookup,
 				config.eventUntradeableIgnore());
-			own(GroupEvent.of(Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build());
+			GroupEvent unique = GroupEvent.of(Type.UNIQUE, now, group.localPlayer()).text(npc).items(uniques).build();
+			if (unique.isValid())
+			{
+				// A first copy is also a new log slot; wait a moment so the slot's line can replace this one.
+				logDedupe.unique(unique, group.lookup, now);
+			}
 		}
 	}
 
@@ -999,7 +1021,7 @@ class GroupEventEngine
 	}
 
 	/** A game message that is not a count: a pet or a collection log slot. */
-	private void gameMessage(String message, long now)
+	void gameMessage(String message, long now)
 	{
 		// A level-up line is Discord Runner's cue for the level-up's picture; it reads the chat itself.
 		if (EventText.isPet(message) && wanted(Type.PET))
@@ -1008,9 +1030,13 @@ class GroupEventEngine
 			return;
 		}
 		String clog = ClogMessage.parse(message);
-		if (clog != null && wanted(Type.CLOG))
+		if (clog != null)
 		{
-			own(GroupEvent.clog(now, group.localPlayer(), clog));
+			if (wanted(Type.CLOG))
+			{
+				logDedupe.slot(clog, group.lookup, now);
+				own(GroupEvent.clog(now, group.localPlayer(), clog));
+			}
 		}
 	}
 
@@ -1348,6 +1374,7 @@ class GroupEventEngine
 	/** Client thread, each tick and at a session's end: a login's held minute, posted or dropped as a burst. */
 	private void releaseBursts(long now)
 	{
+		logDedupe.due(now).forEach(this::own);
 		postHeld(ownBurst.due(now), broadcastBurst.due(now));
 	}
 

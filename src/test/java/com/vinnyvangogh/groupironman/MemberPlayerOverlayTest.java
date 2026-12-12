@@ -32,13 +32,18 @@ public class MemberPlayerOverlayTest
 {
 	private static final List<String> ORDER = Arrays.asList("GIM1", "GIM2", "GIM3");
 
+	private static Color colourFor(Map<String, Color> roster, String name, String self)
+	{
+		return MemberPlayerOverlay.colourForKey(roster, name, GroupMembers.key(self));
+	}
+
 	@Test
 	public void colourIsTheOneCompareUsesForThatPlace()
 	{
 		Map<String, Color> colours = MemberColors.byKey(ORDER);
 		for (int i = 0; i < ORDER.size(); i++)
 		{
-			assertEquals(MemberColors.of(i), MemberPlayerOverlay.colourFor(colours, ORDER.get(i), "someone else"));
+			assertEquals(MemberColors.of(i), colourFor(colours, ORDER.get(i), "someone else"));
 		}
 	}
 
@@ -46,18 +51,18 @@ public class MemberPlayerOverlayTest
 	public void lookupIgnoresCaseSpacingAndIcons()
 	{
 		Map<String, Color> colours = MemberColors.byKey(Arrays.asList("Iron Bob"));
-		assertEquals(MemberColors.of(0), MemberPlayerOverlay.colourFor(colours, "iron_bob", "x"));
-		assertEquals(MemberColors.of(0), MemberPlayerOverlay.colourFor(colours, "<img=2>IRON BOB", "x"));
+		assertEquals(MemberColors.of(0), colourFor(colours, "iron_bob", "x"));
+		assertEquals(MemberColors.of(0), colourFor(colours, "<img=2>IRON BOB", "x"));
 	}
 
 	@Test
 	public void nonMembersAndYourselfGetNoColour()
 	{
 		Map<String, Color> colours = MemberColors.byKey(ORDER);
-		assertNull(MemberPlayerOverlay.colourFor(colours, "Stranger", "GIM1"));
-		assertNull(MemberPlayerOverlay.colourFor(colours, "GIM1", "gim1"));
-		assertNull(MemberPlayerOverlay.colourFor(colours, null, "GIM1"));
-		assertNull(MemberPlayerOverlay.colourFor(Collections.emptyMap(), "GIM2", "GIM1"));
+		assertNull(colourFor(colours, "Stranger", "GIM1"));
+		assertNull(colourFor(colours, "GIM1", "gim1"));
+		assertNull(colourFor(colours, null, "GIM1"));
+		assertNull(colourFor(Collections.emptyMap(), "GIM2", "GIM1"));
 	}
 
 	@Test

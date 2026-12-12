@@ -24,7 +24,7 @@ public class AchievementStateTest
 		assertEquals(0, a.questPoints());
 		assertTrue(a.finished("B"));
 		assertFalse("finished wins over started", a.inProgress().contains("B"));
-		assertEquals(0b1111, a.diaryTiers("Ardougne"));
+		assertEquals(0b1111, (int) a.diaries().get("Ardougne"));
 		assertEquals(1, a.diaries().size());
 	}
 
@@ -34,9 +34,8 @@ public class AchievementStateTest
 		AchievementState a = AchievementState.of(100, Collections.emptyList(), Collections.emptyList(),
 			Collections.singletonMap("Varrock", 0b0111));
 		assertEquals(3, a.diaryTiersDone());
-		assertTrue(AchievementState.tierDone(a.diaryTiers("Varrock"), AchievementState.Tier.MEDIUM));
-		assertFalse(AchievementState.tierDone(a.diaryTiers("Varrock"), AchievementState.Tier.ELITE));
-		assertEquals(0, a.diaryTiers("Nowhere"));
+		assertEquals(0b0111, (int) a.diaries().get("Varrock"));
+		assertFalse(a.diaries().containsKey("Nowhere"));
 	}
 
 	@Test

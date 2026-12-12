@@ -3,6 +3,7 @@ package com.vinnyvangogh.groupironman;
 import java.util.*;
 import java.util.List;
 import java.util.function.IntPredicate;
+import java.util.regex.Pattern;
 
 /**
  * Turns what the game already told this client into events: a group storage
@@ -74,27 +75,29 @@ final class EventDetect
 	static Map<Integer, Integer> uniques(Map<Integer, Integer> drop, IntPredicate tradeable, ItemLookup lookup,
 		String ignore)
 	{
-		List<String> skip = new ArrayList<>();
-		for (String s : (ignore == null ? "" : ignore).split(","))
-		{
-			if (!s.trim().isEmpty())
-			{
-				skip.add(s.trim().toLowerCase(Locale.ROOT));
-			}
-		}
 		Map<Integer, Integer> out = new TreeMap<>();
 		for (Map.Entry<Integer, Integer> e : drop.entrySet())
 		{
-			if (tradeable.test(e.getKey()))
-			{
-				continue;
-			}
-			String name = lookup.name(e.getKey()).toLowerCase(Locale.ROOT);
-			if (skip.stream().noneMatch(name::startsWith))
+			if (!tradeable.test(e.getKey()) && !ignoredByList(lookup.name(e.getKey()), ignore))
 			{
 				out.put(e.getKey(), e.getValue());
 			}
 		}
 		return out;
+	}
+
+	/** Whether the name is on the comma list: anywhere in the name, any case, '*' matches any run. */
+	static boolean ignoredByList(String name, String ignore)
+	{
+		for (String entry : (ignore == null ? "" : ignore).split(","))
+		{
+			String e = entry.trim();
+			if (!e.isEmpty() && Pattern.compile(Pattern.quote(e).replace("*", "\\E.*\\Q"), Pattern.CASE_INSENSITIVE)
+				.matcher(String.valueOf(name)).find())
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 }
