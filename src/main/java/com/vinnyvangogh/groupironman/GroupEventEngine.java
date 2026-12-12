@@ -1032,16 +1032,14 @@ class GroupEventEngine
 		String clog = ClogMessage.parse(message);
 		if (clog != null)
 		{
-			boolean shown = wanted(Type.CLOG);
-			logDedupe.slot(clog, group.lookup, now, shown);
-			if (shown)
+			if (wanted(Type.CLOG))
 			{
+				logDedupe.slot(clog, group.lookup, now);
 				own(GroupEvent.clog(now, group.localPlayer(), clog));
 			}
 		}
 	}
 
-	/** A kill or raid count line: the raid's name, a milestone, the week's count and the dry streak. */
 	private void counted(EventText.Count count, long now)
 	{
 		String me = group.localPlayer();

@@ -65,24 +65,10 @@ public class LogDedupeTest
 	}
 
 	@Test
-	public void aSlotThatIsSwitchedOffKeepsTheUniqueWhicheverComesFirst()
-	{
-		GroupEvent u = unique(items(FakeItems.SHARK, 1));
-		dedupe.unique(u, lookup, NOW);
-		dedupe.slot("Shark", lookup, NOW + 100, false);
-		assertTrue(u == dedupe.due(NOW + LogDedupe.WINDOW_MS).get(0));
-
-		LogDedupe other = new LogDedupe();
-		other.slot("Shark", lookup, NOW, false);
-		other.unique(u, lookup, NOW + 100);
-		assertTrue(u == other.due(NOW + 100 + LogDedupe.WINDOW_MS).get(0));
-	}
-
-	@Test
 	public void aSlotThatIsShownStillDropsTheUnique()
 	{
 		dedupe.unique(unique(items(FakeItems.SHARK, 1)), lookup, NOW);
-		dedupe.slot("Shark", lookup, NOW + 100, true);
+		dedupe.slot("Shark", lookup, NOW + 100);
 		assertTrue(dedupe.due(NOW + LogDedupe.WINDOW_MS + 1).isEmpty());
 	}
 
