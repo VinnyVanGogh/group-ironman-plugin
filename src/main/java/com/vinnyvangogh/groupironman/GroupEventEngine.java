@@ -1032,8 +1032,9 @@ class GroupEventEngine
 		String clog = ClogMessage.parse(message);
 		if (clog != null)
 		{
-			logDedupe.slot(clog, group.lookup, now);
-			if (wanted(Type.CLOG))
+			boolean shown = wanted(Type.CLOG);
+			logDedupe.slot(clog, group.lookup, now, shown);
+			if (shown)
 			{
 				own(GroupEvent.clog(now, group.localPlayer(), clog));
 			}

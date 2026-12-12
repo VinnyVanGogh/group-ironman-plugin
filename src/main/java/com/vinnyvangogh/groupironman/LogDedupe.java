@@ -22,6 +22,15 @@ final class LogDedupe
 		slot(null, lookup, now);
 	}
 
+	/** A slot line the player will see replaces the unique; one that is switched off must not swallow it. */
+	void slot(String item, ItemLookup lookup, long now, boolean shown)
+	{
+		if (shown)
+		{
+			slot(item, lookup, now);
+		}
+	}
+
 	void slot(String item, ItemLookup lookup, long now)
 	{
 		slots.values().removeIf(at -> now - at > WINDOW_MS);
