@@ -27,7 +27,7 @@ RuneLite's settings panel for GIM Utilities (`@ConfigGroup("gimutilities")`)
 has seven sections in a fixed order. *Group* starts open and the other six
 start closed, so a fresh install shows every section header at a glance.
 
-![Settings panel with its sections](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-overview.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-collapsed.png" width="300" alt="Settings panel with its seven sections collapsed">
 
 Every *Share* switch, *Group box*, *Show members on world map*, *::find chat
 command* and the daily digest switches default to **Off**. With no *Group key* set, a fresh
@@ -78,7 +78,8 @@ categories you also share yourself.
 
 <details><summary>Screenshot: Group</summary>
 
-![Group settings: sync, group key and what you share](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-group.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-group-sync.png" width="300" alt="Group: Sync with my group"><br>
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-group-sharing.png" width="300" alt="Group: what you share and storage minimums">
 
 </details>
 
@@ -111,7 +112,7 @@ settings. Per-event opt-outs live on the panel's **Settings** tab.
 
 <details><summary>Screenshot: Discord: what to post</summary>
 
-![Discord: what to post, one switch per event](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-discord-what-to-post.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-discord-what-top.png" width="300" alt="Discord: what to post, first half of the switches"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-discord-what-bottom.png" width="300" alt="Discord: what to post, second half of the switches">
 
 </details>
 
@@ -132,7 +133,7 @@ settings now.
 
 <details><summary>Screenshot: Discord: how to post</summary>
 
-![Discord: how to post](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-discord-how-to-post.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-discord-how.png" width="300" alt="Discord: how to post">
 
 </details>
 
@@ -153,7 +154,7 @@ posts).
 
 <details><summary>Screenshot: Discord: daily digest</summary>
 
-![Discord: daily digest, the hour and which categories it covers](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-discord-daily-digest.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-discord-digest.png" width="300" alt="Discord: daily digest, the hour and which categories it covers">
 
 </details>
 
@@ -174,7 +175,7 @@ Controls in-game banners, the on-screen Group box, world map markers and
 
 <details><summary>Screenshot: In-game</summary>
 
-![In-game settings](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-in-game.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-in-game-top.png" width="260" alt="In-game: banners and group box"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-in-game-middle.png" width="260" alt="In-game: banner switches"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-in-game-bottom.png" width="260" alt="In-game: group box size and world map">
 
 </details>
 
@@ -201,7 +202,7 @@ Shared cutoffs read by both Discord posts and in-game banners.
 
 <details><summary>Screenshot: Thresholds and Advanced</summary>
 
-![Thresholds and Advanced settings](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-thresholds-advanced.png)
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-thresholds.png" width="300" alt="Thresholds"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/config-advanced.png" width="300" alt="Advanced">
 
 </details>
 

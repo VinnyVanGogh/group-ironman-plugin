@@ -17,6 +17,10 @@ them your group's data so they feel built in:
 Without a companion, its tab or setting shows one line telling you which plugin
 to install. Everything else works on its own.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-sidebar.png" width="300" alt="Group tab: an online member's card with stats, worn gear and inventory, and offline members below">
+</p>
+
 ## Quick start
 
 1. Install **GIM Utilities** from the Plugin Hub. Its sidebar button (green
@@ -33,6 +37,10 @@ to install. Everything else works on its own.
    a *Group sync is off* banner and one chat reminder per login show;
    Shift + right-click the banner and pick **Join group sync** to join from
    there. The built-in Party plugin is not needed.
+
+   <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/overlay-sync-reminder.png" width="380" alt="Group sync is off banner: Shift + right-click, Join group sync">
+
+   <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-sync-header.png" width="300" alt="Panel header once joined: connected, 2 syncing, with key controls">
 5. Optional: install **Discord Runner**, **Player Compare** and **Group
    Shopping** from the Plugin Hub for Discord posts, Compare and Shopping.
 
@@ -55,6 +63,8 @@ my events off Discord*, *Share bank*, *Share storage changes*, *Share stats*,
 *Group box*, *Members on world map*, *::find chat command*) plus **All
 settings**. Below it sit ten tabs:
 
+<img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/quick-settings.png" width="300" alt="Quick settings card with the most-used toggles">
+
 - **Group:** a collapsible card per member (yours fills from your own client
   even when sync is off) with world and location, HP / Prayer / Run / Spec orbs
   (with a gold ring while Prayer is active), poison / venom / disease chips,
@@ -67,7 +77,8 @@ settings**. Below it sit ten tabs:
   Group channel, levels from the public OSRS hiscores), and online members not
   in sync show *not syncing, last synced ... ago*.
 
-  ![Group tab with a member without the plugin, levels from the hiscores](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-group-hiscores.png)
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-sidebar-more.png" width="300" alt="A member card: location, quest points, diaries, worn gear, inventory with charges">
+
 
 - **Banks:** each member's last closed bank with total Grand Exchange value,
   High Alchemy tooltips, search, nine category filter pills (*All*,
@@ -75,10 +86,26 @@ settings**. Below it sit ten tabs:
   *Runes*), collapsible cards (*Collapse all* / *Expand all*), a top-20 value
   preview (*Show all items* for the rest), and when it was seen.
 
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-full.png" width="300" alt="Banks tab: a member's whole bank with its GE value">
+
+  <details><summary>Each filter, and the top-20 preview</summary>
+
+  | Resources | Food | Potions |
+  |---|---|---|
+  | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-resources.png" width="230" alt="Resources filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-food.png" width="230" alt="Food filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-potions.png" width="230" alt="Potions filter"> |
+  | **Combat** | **Melee** | **Ranged** |
+  | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-combat.png" width="230" alt="Combat filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-melee.png" width="230" alt="Melee filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-ranged.png" width="230" alt="Ranged filter"> |
+  | **Magic** | **Runes** | **Top-20 preview** |
+  | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-magic.png" width="230" alt="Magic filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-runes.png" width="230" alt="Runes filter"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/bank-condensed.png" width="230" alt="Top 20 items by value, with Show all items"> |
+
+  </details>
+
 - **Storage:** the last saved group storage contents and total value, plus a
   collapsible **Changes** log of the last 200 saved visits (committed only when
   the game saves). The search bar and nine category filter pills narrow both
   the item grid and the change log.
+
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/storage-snapshot.png" width="300" alt="Storage tab: group storage contents and total value">
 
 - **Find:** who holds an item and where (banks, inventories, worn equipment,
   rune pouches, quivers, seed vaults, known log basket / fish barrel / coal bag
@@ -88,6 +115,8 @@ settings**. Below it sit ten tabs:
   `::find <item>` in your own chatbox (*::find chat command*, with customisable
   colours).
 
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/find-food.png" width="300" alt="Find tab: food anywhere in the group"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/find-storage.png" width="300" alt="Find tab: food in group storage">
+
 - **Log:** up to 2,000 group events from the last 30 days kept across restarts:
   *Since you last played* on top, then one section per day. Search by member,
   item, place or text; filter by category (*Drops*, *Deaths*, *Storage*,
@@ -96,7 +125,7 @@ settings**. Below it sit ten tabs:
   while you were not synced are backfilled automatically (without firing
   banners or Discord posts) the next time you join group sync.
 
-  ![Log tab showing group storage changes and activity since last played](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/storage-log.png)
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/log-recent.png" width="300" alt="Log tab: storage changes and progress since you last played">
 
 - **Activities:** *All* / *Bossing* / *Minigames* filter over **Live now** runs
   in the **Fight Caves**, **The Inferno** and **Fortis Colosseum** (wave, total
@@ -105,15 +134,28 @@ settings**. Below it sit ten tabs:
   with per-wave personal bests), **Personal bests** across bosses with the
   group best marked, and **Recent runs**.
 
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-activities.png" width="300" alt="Activities tab: Live now, All filter">
+
+  <details><summary>Bossing and Minigames filters</summary>
+
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-activities-bossing.png" width="300" alt="Activities: Bossing filter"> <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-activities-minigames.png" width="300" alt="Activities: Minigames filter">
+
+  </details>
+
 - **Compare** (needs **Player Compare**): **Open group compare** shows your
   group in Player Compare's panel, using the stats your group shares here:
   leaderboard, two members side by side, your group against typed players,
   *Who benefits most?* for an item, and banked XP.
 
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-compare.png" width="300" alt="Compare tab: Open group compare"><br>
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/compare-group.png" width="300" alt="Player Compare's group view: skills side by side">
+
 - **Shopping** (needs **Shopping Run**): **Open shopping lists** shows your
   group's shared lists, item requests, quest presets and *Path to* in Group
   Shopping's panel, using the banks, storage and inventories your group shares
   here.
+
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/shopping-lists.png" width="300" alt="Shopping Run: requests and the group's shared lists">
 
 - **Gear:** **Bring this** checks for Revenant Caves, Vorkath, Zulrah, Barrows,
   Chambers of Xeric, Theatre of Blood, Tombs of Amascut, and Slayer tasks,
@@ -121,6 +163,8 @@ settings**. Below it sit ten tabs:
   Marks each requirement *OK*, *Equip* (in your inventory when it must be worn)
   or *Missing*, showing which teammates hold a missing item with one-click
   **Request from group** or **Add to shopping** (Shopping Run).
+
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/gear-vorkath.png" width="300" alt="Gear tab: Bring this for Vorkath, missing items with Request from group">
 
 - **Settings** (panel tab): ECDSA-signed group leader and editor roles, one
   group-wide set of thresholds and event switches (saved by the leader or an
@@ -130,19 +174,11 @@ settings**. Below it sit ten tabs:
   table. Without Discord Runner it shows *Install Discord Runner to post to
   Discord*.
 
-  <details><summary>As the leader</summary>
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-roles.png" width="300" alt="Settings tab: leader, editors, and sharing webhooks with the group">
 
-  ![Settings tab as the leader: editors and the group's settings to edit](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-tab-leader.png)
-
-  </details>
-  <details><summary>As a member</summary>
-
-  ![Settings tab as a member: the group's settings, read-only](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-tab-member.png)
-
-  </details>
   <details><summary>Who posts what</summary>
 
-  ![Who posts what: each member's own choice per event](https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-who-posts.png)
+  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/settings-who-posts.png" width="300" alt="Who posts what: each member's own choice per event">
 
   </details>
 
@@ -174,6 +210,20 @@ settings**. Below it sit ten tabs:
     box** showing online members, active pets, stacked level-ups, recent
     events, five size presets, optional icons/timestamps, and configurable
     *Empty group box shows* lines when nobody else is online.
+
+    <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box.png" width="440" alt="Group box overlay: who is online and recent group events">
+
+    <details><summary>All five group box sizes, icons on and off</summary>
+
+    | Size | Icons on | Icons off |
+    |---|---|---|
+    | Compact | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/compact-icons-on.png" width="300" alt="Compact, icons on"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/compact-icons-off.png" width="300" alt="Compact, icons off"> |
+    | Small | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/small-icons-on.png" width="300" alt="Small, icons on"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/small-icons-off.png" width="300" alt="Small, icons off"> |
+    | Medium | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/medium-icons-on.png" width="300" alt="Medium, icons on"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/medium-icons-off.png" width="300" alt="Medium, icons off"> |
+    | Large | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/large-icons-on.png" width="300" alt="Large, icons on"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/large-icons-off.png" width="300" alt="Large, icons off"> |
+    | Wide | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/wide-icons-on.png" width="300" alt="Wide, icons on"> | <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-box/wide-icons-off.png" width="300" alt="Wide, icons off"> |
+
+    </details>
 
 - **RuneLite configuration:** seven sections—*Group* (open by default) and
   *Discord: what to post*, *Discord: how to post*, *Discord: daily digest*,
