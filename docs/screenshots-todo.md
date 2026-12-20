@@ -1,35 +1,79 @@
-# Screenshots to retake before the Hub submission
+# Screenshots to take before the next Hub update
 
-The screenshots in `docs/images/` were last committed on 2026-11-09 and 2026-11-11.
-`GroupIronmanPanel` and the config changed on 2026-11-25 (companion split), so the
-README and SETUP images need a retake. This run had no computer use and its sandbox
-cannot load RuneLite's fonts, so nothing was retaken. Do not submit until these are done.
+Every image in `docs/images/` was committed between 2026-11-09 and 2026-11-30. The panel
+and overlay code last changed on 2026-12-11, so all of them are stale and
+`python3 tools/hub_ready.py .` will flag them. This list covers every screen the plugin
+has, both the shots to retake and the new ones worth adding.
 
-Use placeholder names only (`GIM1`, `GIM2`, `GIM3`). Crop or redact every real account
-name (chat, minimap, over heads).
+**Names:** use placeholder accounts only (`GIM1`, `GIM2`, `GIM3`). Crop or redact every
+real name in chat, on the minimap and over heads.
 
-## Rendered by `./gradlew screenshots` (run on the Mac, fonts load there)
+**Format:** PNG, cropped to the panel or overlay plus a little game context, at 1x scale.
+Save each at the path given. A shot marked **new** is not in the README yet: add it to the
+README section named in brackets.
 
-These come from made-up scenes (`ReadmeShots`), so no account names are involved:
+## A. Rendered from made-up scenes (`./gradlew screenshots`, run on the Mac)
 
-1. `settings-tab-leader.png`
-2. `settings-tab-member.png`
-3. `settings-who-posts.png`
-4. `panel-group-hiscores.png`
-5. `storage-log.png`
-6. `settings-thresholds-advanced.png`
+`ReadmeShots` draws these from fixed data, so no account names are involved:
 
-## Captured from a running client (`./gradlew run`)
+1. `settings-tab-leader.png`: the Settings tab as group leader, with editors listed.
+2. `settings-tab-member.png`: the same tab as a member (read-only).
+3. `settings-who-posts.png`: who posts what, each member's own choice per event.
+4. `panel-group-hiscores.png`: a Group tab member without the plugin, levels from the hiscores.
+5. `storage-log.png`: the Log tab with storage changes and activity since you last played.
+6. `settings-thresholds-advanced.png`: Thresholds and Advanced settings.
 
-7. `panel-group.png`: Group tab with 3 members online.
-8. `group-sync.png`: the sync header before and after *Join group sync*.
-9. `settings-overview.png`, `settings-group.png`, `settings-in-game.png`: Configure GIM Utilities, each section open.
-10. `settings-discord-what-to-post.png`, `settings-discord-how-to-post.png`, `settings-discord-daily-digest.png`: the Discord sections that remain in GIM's settings (the group's rules; Discord Runner owns the rest). Check each against the README text.
-11. `member-bank.png`, `storage-snapshot.png`: Banks and Storage tabs.
-12. `find-panel.png`, `find-chatbox.png`: the Find tab and `::find` in the chat box.
-13. `group-events.png` and `docs/images/group-box/*.png`: the Group box and banners.
-14. New: one shot of the **Compare** tab and one of the **Shopping** tab without the companion installed, showing the one-line install message.
+## B. Captured from a running client (dev loader, all plugins)
 
-`docs/images/settings-discord-connection.png` is no longer referenced by README or
-SETUP (the *Discord: connection* section moved to Discord Runner). Delete it, or retake
-it for Discord Runner's repo.
+Set up first: three placeholder accounts in one group with sync joined, GIM1 and GIM2
+online, GIM3 offline. Shopping Run and Player Compare are loaded for shots 16–17.
+
+### Sidebar panel tabs
+
+7. `panel-group.png`: **Group**. GIM1 and GIM2 cards expanded (online, world shown), GIM3 collapsed and offline.
+8. `group-sync.png`: the sync header before and after *Join group sync* (two shots side by side, or `group-sync-before.png` + `group-sync-after.png`).
+9. `member-bank.png`: **Banks**. One member's last closed bank, a full one, with the GE total and the "last closed" time.
+10. `storage-snapshot.png`: **Storage**. A filled group storage with the total value.
+11. `find-panel.png`: **Find**. One item held in several places (a bank, an inventory, worn).
+12. `find-chatbox.png`: the `::find <item>` reply in the chat box for the same item.
+13. **new** `panel-activities.png` [Activities]: the **Activities** tab with *Live now* showing GIM1 in a boss run and GIM2 in a minigame; *All* filter.
+14. **new** `panel-activities-bossing.png` [Activities]: the same tab with the *Bossing* filter.
+15. **new** `panel-gear-bring-this.png` [Gear]: **Gear**, *Bring this* for Vorkath (or Zulrah), with missing items marked.
+16. **new** `panel-compare.png` [Compare]: **Compare** with Player Compare loaded, after *Open group compare*, showing 2–3 members side by side.
+17. **new** `panel-shopping.png` [Shopping]: **Shopping** with Shopping Run loaded, showing the group's lists with items someone already holds marked.
+18. **new** `panel-compare-missing.png` and `panel-shopping-missing.png` [Compare/Shopping]: the same two tabs **without** the companion plugin, showing the one-line install message.
+
+### In-game overlays
+
+19. **new** `overlay-member-markers.png` [Group]: groupmates' names and highlights over their heads in a busy area (the GE works).
+20. `group-events.png`: an event toast (a level-up or a valuable drop) in the current style.
+21. **new** `overlay-event-toast-rare.png` [Group events]: a pet or rare-drop toast, the most eye-catching one.
+22. **new** `overlay-sync-reminder.png` [Group]: the reminder shown when you haven't joined sync.
+23. `docs/images/group-box/*.png`: retake all 10 group-box shots, compact/small/medium/large/wide × icons/text, with the same layout and names as now.
+
+### RuneLite configuration (Configure GIM Utilities)
+
+24. `settings-overview.png`: every section collapsed.
+25. `settings-group.png`: *Group* open (sync, group key, what you share).
+26. `settings-in-game.png`: *In-game* open.
+27. `settings-discord-what-to-post.png`: *Discord: what to post* open. Check it against the README text.
+28. `settings-discord-how-to-post.png`: *Discord: how to post* open.
+29. `settings-discord-daily-digest.png`: *Discord: daily digest* open (the hour and the categories).
+
+### What lands in Discord (test server, test webhook)
+
+30. **new** `discord-event-post.png` [Discord]: one real event post (a level-up or drop) in a test channel.
+31. **new** `discord-daily-digest.png` [Discord]: one daily digest message in the same channel.
+
+Use a throwaway test server; crop the server name, the channel list and any real usernames.
+
+## C. Cleanup
+
+- `docs/images/settings-discord-connection.png` is no longer referenced by README or SETUP: the *Discord: connection* section moved to Discord Runner. Delete it, or move a retake to Discord Runner's repo.
+- `docs/images/icon-source.png` is the icon source, not a screenshot. Leave it.
+
+## Done when
+
+- Every file above is committed.
+- Each **new** shot is referenced in the README section named in brackets.
+- `python3 tools/hub_ready.py .` exits 0.
