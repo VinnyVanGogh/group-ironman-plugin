@@ -6,11 +6,10 @@ runs with your Group Ironman team over RuneLite Party.
 Split out of Build Guard (which keeps its build and XP warnings) so the two
 plugins can run side by side.
 
-Three companion plugins from the Plugin Hub add more, and GIM Utilities hands
+Two companion plugins from the Plugin Hub add more, and GIM Utilities hands
 them your group's data so they feel built in:
 
 - **Discord Runner** posts your group's events to Discord.
-- **Player Compare** draws the **Compare** tab (leaderboard, banked XP, gear).
 - **Shopping Run** draws the **Shopping** tab (shared lists, requests,
   *Path to*).
 
@@ -41,8 +40,8 @@ to install. Everything else works on its own.
    <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/overlay-sync-reminder.png" width="380" alt="Group sync is off banner: Shift + right-click, Join group sync">
 
    <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/group-sync-header.png" width="300" alt="Panel header once joined: connected, 2 syncing, with key controls">
-5. Optional: install **Discord Runner**, **Player Compare** and **Group
-   Shopping** from the Plugin Hub for Discord posts, Compare and Shopping.
+5. Optional: install **Discord Runner** and **Shopping Run** from the Plugin Hub
+   for Discord posts and Shopping.
 
 Anyone with your group key can join that party, so share it only inside your
 group. Only players on your in-game Group Ironman roster are shown; anyone else
@@ -142,13 +141,11 @@ settings**. Below it sit ten tabs:
 
   </details>
 
-- **Compare** (needs **Player Compare**): **Open group compare** shows your
-  group in Player Compare's panel, using the stats your group shares here:
-  leaderboard, two members side by side, your group against typed players,
-  *Who benefits most?* for an item, and banked XP.
-
-  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/panel-compare.png" width="300" alt="Compare tab: Open group compare"><br>
-  <img src="https://raw.githubusercontent.com/VinnyVanGogh/group-ironman-plugin/main/docs/images/compare-group.png" width="300" alt="Player Compare's group view: skills side by side">
+- **Compare:** a group **Leaderboard** (tap a skill, boss, clue or minigame to
+  rank everyone), two members side by side with their boss bests, a member
+  against any player you type, **Banked XP** from everyone's bank and
+  inventory, and *Who benefits most?* for an item. It uses the stats your group
+  shares and the public hiscores.
 
 - **Shopping** (needs **Shopping Run**): **Open shopping lists** shows your
   group's shared lists, item requests, quest presets and *Path to* in Group

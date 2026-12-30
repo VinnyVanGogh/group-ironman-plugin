@@ -400,7 +400,7 @@ public class GroupIronmanPlugin extends Plugin
 			group.lookup, group.switches(), group.regions(), group.since(), group.self(),
 			group.presence(), settingsView(), group.anyOn(), group.sharingSettings());
 		view.progress = group.progressView();
-		view.compareInstalled = group.compareInstalled();
+		view.compare = group.compareView(view.progress);
 		view.shoppingInstalled = group.shoppingInstalled();
 		view.shoppingLists = group.shoppingLists();
 		view.gear = group.gearView();

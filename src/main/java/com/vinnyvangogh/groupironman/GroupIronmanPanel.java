@@ -78,13 +78,8 @@ import net.runelite.client.ui.components.IconTextField;
 class GroupIronmanPanel extends PluginPanel
 {
 	/** What the buttons in the header, and in the Settings tab, do. */
-	interface Actions extends GroupSettingsTab.Actions, GearTab.Actions
+	interface Actions extends GroupSettingsTab.Actions, GearTab.Actions, CompareTab.Actions
 	{
-		/** Compare tab: hand the group to Player Compare and show its group view. */
-		default void openCompare()
-		{
-		}
-
 		/** Shopping tab: ask Shopping Run to show its panel. */
 		default void openShopping()
 		{
@@ -141,8 +136,8 @@ class GroupIronmanPanel extends PluginPanel
 
 		/** Members' shared boss bests, quests and diaries; set by the plugin, empty until it does. */
 		ProgressView progress = ProgressView.EMPTY;
-		/** Player Compare has answered: the Compare tab opens its group view, else it shows the install card. */
-		boolean compareInstalled;
+		/** The Compare tab's view, or null before the plugin has started. */
+		CompareTab.View compare;
 		/** Shopping Run has said started: the Shopping tab shows its open button, else the install hint. */
 		boolean shoppingInstalled;
 		/** The lists Shopping Run has announced; the Group page lists them read-only. */
@@ -185,6 +180,7 @@ class GroupIronmanPanel extends PluginPanel
 	private final Actions actions;
 	private final GroupSettingsTab settingsTab;
 	private final GearTab gearTab;
+	private final CompareTab compareTab;
 
 	private final JPanel header = new Column();
 	private final CardLayout cards = new CardLayout();
@@ -288,6 +284,7 @@ class GroupIronmanPanel extends PluginPanel
 		this.actions = actions;
 		this.settingsTab = new GroupSettingsTab(actions, this::redraw);
 		this.gearTab = new GearTab(actions, this::redraw);
+		this.compareTab = new CompareTab(actions, skillIcons);
 		setLayout(new BorderLayout());
 		setBorder(new EmptyBorder(8, 8, 8, 8));
 
@@ -552,15 +549,12 @@ class GroupIronmanPanel extends PluginPanel
 
 	private void drawCompare(JPanel tab, View v)
 	{
-		// Leaderboard, Players, Banked, Group vs group and Item are drawn by Player Compare's "Group" source.
-		if (!v.compareInstalled)
+		if (v.compare == null)
 		{
-			empty(tab, "Compare", hubHint(PlayerCompare.INSTALL_HINT));
+			empty(tab, "Compare is starting.", "Open this tab again in a moment.");
 			return;
 		}
-		tab.add(heading("Compare"));
-		tab.add(text("Your group's levels, bosses, banked XP and gear open in Player Compare.", MUTED));
-		tab.add(compareButton());
+		compareTab.draw(tab, v.compare);
 	}
 
 	private void drawGear(JPanel tab, View v)
@@ -623,15 +617,6 @@ class GroupIronmanPanel extends PluginPanel
 		return bar;
 	}
 
-	private JButton compareButton()
-	{
-		return Ui.button("Open group compare", "Show the group in Player Compare's panel", () ->
-		{
-			scrollTop();
-			actions.openCompare();
-		});
-	}
-
 	private JButton shoppingButton()
 	{
 		return Ui.button("Open Shopping Run", "Show Shopping Run's panel", actions::openShopping);
@@ -662,8 +647,9 @@ class GroupIronmanPanel extends PluginPanel
 		return hint + " (from the Plugin Hub).";
 	}
 
-	/** Group page, under the member cards: a read-only look at what the companions hold, each with an Open button.
-	 * Shopping Run and Player Compare own their data and logic; this only shows what they announced.
+	/**
+	 * Group page, under the member cards: a read-only look at the shopping lists Shopping Run announced, and the way
+	 * to the Gear and Compare tabs.
 	 */
 	private void drawCompanions(JPanel tab, View v)
 	{
@@ -695,15 +681,8 @@ class GroupIronmanPanel extends PluginPanel
 			tab.add(Ui.button("Open Gear tab", "Show the full Bring this list", () -> showTab("Gear")));
 		}
 		tab.add(heading("Group compare"));
-		if (!v.compareInstalled)
-		{
-			tab.add(text(hubHint(PlayerCompare.INSTALL_HINT), MUTED));
-		}
-		else
-		{
-			tab.add(text("Levels, bosses, banked XP and gear open in Player Compare.", MUTED));
-			tab.add(compareButton());
-		}
+		tab.add(text("Levels, bosses, banked XP and who an item helps most.", MUTED));
+		tab.add(Ui.button("Open Compare tab", "Show the group's leaderboard", () -> showTab("Compare")));
 	}
 
 	private IconTextField searchBar(String tooltip)

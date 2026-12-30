@@ -14,10 +14,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import net.runelite.client.game.ItemManager;
 import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.util.AsyncBufferedImage;
+import net.runelite.http.api.item.ItemPrice;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
@@ -182,9 +184,21 @@ final class GimPanelFixture
 		}
 
 		@Override
-		public void openCompare()
+		public void lookUp(String name, Consumer<GroupCompare.Figures> done)
 		{
-			calls.add("openCompare");
+			calls.add("lookUp=" + name);
+		}
+
+		@Override
+		public void searchItems(String query, Consumer<List<ItemPrice>> done)
+		{
+			calls.add("searchItems=" + query);
+		}
+
+		@Override
+		public void benefit(int itemId, Consumer<List<String>> done)
+		{
+			calls.add("benefit=" + itemId);
 		}
 	}
 
@@ -204,8 +218,7 @@ final class GimPanelFixture
 		SharingPrompt.Settings sharing = new SharingPrompt.Settings(KEY, true, true, true);
 		/** Shopping Run has answered: the Shopping tab shows its open button. */
 		boolean shoppingInstalled;
-		/** Player Compare has answered: the Group page shows its open button. */
-		boolean compareInstalled;
+		CompareTab.View compare;
 		List<ShoppingRun.ListInfo> shoppingLists = Collections.emptyList();
 		GearTab.View gear;
 
@@ -214,7 +227,7 @@ final class GimPanelFixture
 			GroupIronmanPanel.View v = new GroupIronmanPanel.View(sync, roster, GroupMembers.of(GROUP, members),
 				new FakeItems(), switches, REGIONS, since, self, presence, settings, anyOn, sharing);
 			v.shoppingInstalled = shoppingInstalled;
-			v.compareInstalled = compareInstalled;
+			v.compare = compare;
 			v.shoppingLists = shoppingLists;
 			v.gear = gear;
 			return v;

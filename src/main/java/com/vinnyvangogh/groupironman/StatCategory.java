@@ -43,6 +43,12 @@ enum StatCategory
 		this.label = label;
 	}
 
+	/** This category's hiscore names, in the hiscores' order; empty for {@link #SKILLING}. */
+	List<String> names()
+	{
+		return NAMES.get(this);
+	}
+
 	/** The category a hiscore entry belongs to; null for skills (which are not counts) and the overall row. */
 	static StatCategory of(HiscoreSkill s)
 	{

@@ -29,7 +29,7 @@ final class UpdateNotes
 	 */
 	static final List<String> NOTES = Collections.unmodifiableList(Arrays.asList(
 		"Discord posts now come from Discord Runner; install it from the Plugin Hub to keep posting.",
-		"Compare comes from Player Compare and Shopping from Shopping Run; both are on the Plugin Hub.",
+		"Shopping now comes from Shopping Run on the Plugin Hub. Compare can put a member beside any player.",
 		"Group box shows short event lines with icons; new Group box size, icons and times settings.",
 		"Member login and logout banners and Log lines show at once. Type ::whatsnew to see these again."
 	));
@@ -39,8 +39,8 @@ final class UpdateNotes
 		"GIM Utilities is on. Everything starts off; turn on what you want.",
 		"1. Group: open the GIM Utilities panel, Create group key, send it to your group; everyone Pastes it and"
 			+ " clicks Join group sync.",
-		"2. Discord, Compare and Shopping are the Discord Runner, Player Compare and Shopping Run plugins on the"
-			+ " Plugin Hub; install what you want.",
+		"2. Discord and Shopping are the Discord Runner and Shopping Run plugins on the Plugin Hub; install what you"
+			+ " want.",
 		"3. You get: shared banks and storage log, ::find, member cards, the Log, and banners for"
 			+ " drops, deaths, levels & more."
 	));

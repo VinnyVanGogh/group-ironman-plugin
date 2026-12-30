@@ -60,7 +60,7 @@ underlying RuneLite config key—plus an **All settings** button:
 
 ### Companion plugins
 
-Three features run in separate Plugin Hub plugins. GIM Utilities finds them
+Two features run in separate Plugin Hub plugins. GIM Utilities finds them
 through RuneLite's `PluginMessage` (inside your own client, never over the
 network) and hands them your group's shared data. Without one, its tab or
 setting shows a single line naming the plugin to install.
@@ -68,7 +68,6 @@ setting shows a single line naming the plugin to install.
 | Plugin | What it adds | Without it |
 | --- | --- | --- |
 | Discord Runner | Every Discord post: webhooks, poster names, embeds, combined level-ups, grouped posts, screenshots, mentions, the *Live board* and the daily digest. On its first run it copies your old GIM Utilities webhook settings (read-only), so you don't re-enter them. | Nothing is posted; the panel's **Settings** tab shows *Install Discord Runner to post to Discord*. |
-| Player Compare | The **Compare** tab's leaderboard, side-by-side members, group against typed players, *Who benefits most?* and banked XP, using your group's shared stats. | **Compare** shows *Install Player Compare to compare your group*. |
 | Shopping Run | The **Shopping** tab's shared lists, requests, quest presets, *Path to*, the path stop card and the shop alert, using your group's shared banks, storage and inventories. | **Shopping** shows *Install Shopping Run for shared shopping lists*. |
 
 ### 1. Group
@@ -225,8 +224,7 @@ Shared cutoffs read by both Discord posts and in-game banners.
 
 ### 7. Advanced
 
-Customises `::find` chat colours and update notes. The **Compare -> Item**
-filters are Player Compare's settings.
+Customises `::find` chat colours and update notes.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
@@ -380,9 +378,10 @@ Core tabs and sharing (two or more members in group sync with matching switches 
 7. **Activities tab.** Enter the Fight Caves, Inferno or Colosseum: **Live now**
    shows your wave, timers, Fight Caves rotation or Colosseum modifiers, and
    collapsible **Wave splits** with personal bests.
-8. **Compare tab.** Without Player Compare it shows *Install Player Compare to
-   compare your group*; with it, **Open group compare** shows your group in
-   Player Compare's panel.
+8. **Compare tab.** **Leaderboard** ranks the group when you tap a skill or a
+   boss. **Compare** shows two members side by side; type any player's name and
+   press **Look up** to put them beside a member. **Banked XP** and **Item**
+   fill in once members share banks and gear.
 9. **Shopping tab.** Without Shopping Run it shows *Install Shopping Run for
    shared shopping lists*; with it, **Open shopping lists** shows the group's
    lists in Shopping Run's panel.

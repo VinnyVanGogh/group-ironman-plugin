@@ -111,6 +111,8 @@ class GroupService implements GroupIronmanPanel.Actions
 	static final int ROSTER_INTERVAL_TICKS = 10;
 	/** Roster reads with no group before a login is told it is not in the group: 5 reads, about 30 s. */
 	static final int NOT_MEMBER_WAITS = 5;
+	/** Items offered for a Compare search. */
+	private static final int MAX_ITEM_HITS = 10;
 	/** How often this player's quests and diaries are re-read (about half a minute). */
 	static final int QUEST_INTERVAL_TICKS = 50;
 	/** The chatFilterCheck script callback the base chat filter plugin uses to drop a line. */
@@ -178,9 +180,6 @@ class GroupService implements GroupIronmanPanel.Actions
 
 	@Inject
 	private EventBus eventBus;
-
-	/** The Compare tab's hand-off to Player Compare ({@link PlayerCompare}); the bus is read when a message goes. */
-	private final PlayerCompare compare = new PlayerCompare(this::post);
 
 	/** The Shopping tab's hand-off to Shopping Run ({@link ShoppingRun}), on the same bus. */
 	private final ShoppingRun shop = new ShoppingRun(this::post);
@@ -439,9 +438,7 @@ class GroupService implements GroupIronmanPanel.Actions
 			regions = RegionNames.load();
 			loadCache();
 		});
-		// Player Compare answers with ready (heard by onPluginMessage); until then Compare shows the install card.
-		compare.send(PlayerCompare.HELLO, PlayerCompare.hello(UpdateNotes.VERSION));
-		// The same for Shopping Run and the Shopping tab: it answers started (heard by onPluginMessage).
+		// Shopping Run answers started (heard by onPluginMessage); until then the Shopping tab shows the install card.
 		shop.send(ShoppingRun.HELLO, ShoppingRun.hello());
 	}
 
@@ -511,21 +508,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/** True once Player Compare has answered: the Compare tab can open its group view. */
-	boolean compareInstalled()
-	{
-		return compare.installed();
-	}
-
-	/** Compare tab's button: hand Player Compare the group as it is now and ask it to show the group view. */
-	@Override
-	public void openCompare()
-	{
-		sendCompareSnapshot();
-		compare.send(PlayerCompare.OPEN, PlayerCompare.open());
-	}
-
-	/** Player Compare's ready or request: it gets the group as it is now. */
+	/** Shopping Run's messages. */
 	@Subscribe
 	public void onPluginMessage(PluginMessage message)
 	{
@@ -533,57 +516,10 @@ class GroupService implements GroupIronmanPanel.Actions
 		{
 			receiveShopping(message);
 		}
-		else if (compare.receive(message))
-		{
-			sendCompareSnapshot();
-			onChange.run();
-		}
-		else if (PlayerCompare.NAMESPACE.equals(message.getNamespace()) && PlayerCompare.BYE.equals(message.getName()))
-		{
-			onChange.run();
-		}
-	}
-
-	private void sendCompareSnapshot()
-	{
-		compare.send(PlayerCompare.SNAPSHOT, compareSnapshot());
-	}
-
-	/** Every member's shared figures for Player Compare: levels (hiscore levels for one who shares none), bests. */
-	Map<String, Object> compareSnapshot()
-	{
-		List<String> names = PlayerCompare.names(members.names(), self);
-		ProgressView view = progressView();
-		Map<String, MemberStats> stats = roster.allStats();
-		Map<String, GroupCodec.Carried> carried = roster.allCarried();
-		Map<String, BankSnapshot> banks = roster.banks();
-		List<PlayerCompare.Member> out = new ArrayList<>();
-		for (String name : names)
-		{
-			Map<String, Integer> levels = new TreeMap<>();
-			MemberStats s = stats.get(name);
-			HiscoreBook.Entry h = roster.hiscores().entry(name);
-			if (s != null)
-			{
-				s.skills().forEach((skill, l) -> levels.put(skill, l.real));
-			}
-			else if (h != null)
-			{
-				levels.putAll(h.levels);
-			}
-			AchievementState a = view.achievements(name);
-			GroupCodec.Carried c = carried.get(name);
-			BankSnapshot bank = banks.get(name);
-			out.add(new PlayerCompare.Member(name, levels, a == null ? -1 : a.questPoints(), view.bests(name).all(),
-				h == null ? null : h.scores, c == null ? null : c.worn, c == null ? null : c.inventory,
-				bank == null ? null : bank.items()));
-		}
-		return PlayerCompare.snapshot(self, out, roster.storageItems());
 	}
 
 	void shutDown()
 	{
-		compare.send(PlayerCompare.BYE, PlayerCompare.bye());
 		if (session)
 		{
 			roster.markPlayed(now());
@@ -2521,8 +2457,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** Client thread: the item's equipment slot and combat style from its stats, and its alchemy value. */
 	private void readGear(int id, ItemComposition item)
 	{
-		ItemStats stats = itemManager.getItemStats(id);
-		ItemEquipmentStats gear = stats == null ? null : stats.getEquipment();
+		ItemEquipmentStats gear = equipment(id);
 		slots.put(id, gear == null ? -1 : gear.getSlot());
 		styles.put(id, gear == null ? 0 : styleOf(gear));
 		highAlchs.put(id, (long) item.getHaPrice());
@@ -2671,12 +2606,114 @@ class GroupService implements GroupIronmanPanel.Actions
 	}
 
 	/**
-	 * The roster in the order Player Compare gets it ({@link #compareSnapshot}), this player last if not listed: a
-	 * member's place here picks their colour there and on the map, minimap and overhead.
+	 * The roster, this player last if not listed: a member's place here picks their colour in the Compare tab and on
+	 * the map, minimap and overhead.
 	 */
 	List<String> colourOrder()
 	{
-		return PlayerCompare.names(members.names(), self);
+		List<String> order = new ArrayList<>(members.names());
+		if (!self.isEmpty() && order.stream().noneMatch(n -> n.equalsIgnoreCase(self)))
+		{
+			order.add(self);
+		}
+		return order;
+	}
+
+	/** What the Compare tab shows. */
+	CompareTab.View compareView(ProgressView progress)
+	{
+		List<String> order = colourOrder();
+		Map<String, BankSnapshot> banks = roster.banks();
+		Map<String, GroupCodec.Carried> carried = roster.allCarried();
+		Map<String, Map<String, Double>> banked = new LinkedHashMap<>();
+		for (String name : order)
+		{
+			BankSnapshot bank = banks.get(name);
+			GroupCodec.Carried c = carried.get(name);
+			if (bank != null || c != null)
+			{
+				banked.put(name, BankedXp.bundled().xp(BankedXp.combine(bank == null ? null : bank.items(),
+					c == null ? null : c.inventory)));
+			}
+		}
+		return new CompareTab.View(self, GroupCompare.figures(roster, order, progress), banked,
+			BankedXp.bundled().xp(roster.storageItems()));
+	}
+
+	/** Not kept in the group's {@link HiscoreBook}: the typed player is nobody in this group. */
+	@Override
+	public void lookUp(String name, Consumer<GroupCompare.Figures> done)
+	{
+		hiscoreClient.lookupAsync(name, HiscoreEndpoint.NORMAL).whenComplete((result, error) ->
+		{
+			Map<String, Integer> levels = HiscoreBook.levels(result);
+			done.accept(levels.isEmpty() ? null
+				: new GroupCompare.Figures(name, levels, PersonalBests.EMPTY, -1, HiscoreBook.scores(result)));
+		});
+	}
+
+	@Override
+	public void searchItems(String query, Consumer<List<ItemPrice>> done)
+	{
+		clientThread.invokeLater(() ->
+		{
+			List<ItemPrice> hits = itemManager.search(query);
+			done.accept(new ArrayList<>(hits.subList(0, Math.min(MAX_ITEM_HITS, hits.size()))));
+		});
+	}
+
+	@Override
+	public void benefit(int itemId, Consumer<List<String>> done)
+	{
+		List<ItemBenefit.Member> group = new ArrayList<>();
+		Map<String, MemberStats> stats = roster.allStats();
+		Map<String, GroupCodec.Carried> carried = roster.allCarried();
+		for (String name : colourOrder())
+		{
+			GroupCodec.Carried c = carried.get(name);
+			group.add(new ItemBenefit.Member(name, GroupCompare.realLevels(stats.get(name)),
+				c == null ? null : c.worn.keySet(), c == null ? null : c.inventory.keySet()));
+		}
+		clientThread.invokeLater(() -> done.accept(ItemBenefit.lines(itemId, gameItems, group)));
+	}
+
+	/** The game's item data for {@link ItemBenefit}. Client thread. */
+	private final ItemBenefit.Source gameItems = new ItemBenefit.Source()
+	{
+		@Override
+		public String name(int id)
+		{
+			return itemManager.getItemComposition(id).getName();
+		}
+
+		@Override
+		public int slot(int id)
+		{
+			ItemEquipmentStats e = equipment(id);
+			return e == null ? -1 : e.getSlot();
+		}
+
+		@Override
+		public int[] stats(int id)
+		{
+			ItemEquipmentStats e = equipment(id);
+			return e == null ? new int[0] : new int[]{
+				Math.max(e.getAstab(), Math.max(e.getAslash(), e.getAcrush())), e.getStr(), e.getArange(),
+				e.getRstr(), e.getAmagic(), (int) e.getMdmg(),
+				e.getDstab() + e.getDslash() + e.getDcrush() + e.getDmagic() + e.getDrange(), e.getPrayer()};
+		}
+
+		@Override
+		public Map<String, Integer> requirements(int id)
+		{
+			return ItemRequirements.bundled().of(id);
+		}
+	};
+
+	private ItemEquipmentStats equipment(int id)
+	{
+		ItemStats stats = itemManager.getItemStats(id);
+		return stats == null ? null : stats.getEquipment();
 	}
 
 	/** What the Gear tab shows: this player's last shared inventory and worn items, the region, and the group's items. */
