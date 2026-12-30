@@ -35,8 +35,8 @@ public class UpdateNotesTest
 	public void aFreshInstallGetsTheWelcomeLines()
 	{
 		// No stored version is a fresh install, whether it was turned on mid-session or before logging in.
-		assertEquals(UpdateNotes.WELCOME, UpdateNotes.toShow(NEVER_SEEN, true));
-		assertEquals(UpdateNotes.WELCOME, UpdateNotes.toShow(null, true));
+		assertEquals(UpdateNotes.WELCOME, Shorthand.toShow(NEVER_SEEN, true));
+		assertEquals(UpdateNotes.WELCOME, Shorthand.toShow(null, true));
 		assertEquals(4, UpdateNotes.WELCOME.size());
 		assertTrue(UpdateNotes.WELCOME.get(0).startsWith(GroupIronmanPlugin.NAME + " is on."));
 	}
@@ -48,8 +48,8 @@ public class UpdateNotesTest
 		String stored = NEVER_SEEN;
 		for (int login = 0; login < 4; login++)
 		{
-			posted.addAll(UpdateNotes.toShow(stored, true));
-			if (UpdateNotes.needsRecord(stored))
+			posted.addAll(Shorthand.toShow(stored, true));
+			if (Shorthand.needsRecord(stored))
 			{
 				stored = UpdateNotes.VERSION;
 			}
@@ -61,28 +61,28 @@ public class UpdateNotesTest
 	@Test
 	public void theSeenVersionShowsNothing()
 	{
-		assertTrue(UpdateNotes.toShow(UpdateNotes.VERSION, true).isEmpty());
-		assertFalse(UpdateNotes.needsRecord(UpdateNotes.VERSION));
+		assertTrue(Shorthand.toShow(UpdateNotes.VERSION, true).isEmpty());
+		assertFalse(Shorthand.needsRecord(UpdateNotes.VERSION));
 	}
 
 	@Test
 	public void theSettingOffShowsNothingButStillRecordsTheVersion()
 	{
 		// Turned off now, back on later: the old lines must not appear then.
-		assertTrue(UpdateNotes.toShow(NEVER_SEEN, false).isEmpty());
-		assertTrue(UpdateNotes.toShow("0.9.0", false).isEmpty());
-		assertTrue(UpdateNotes.needsRecord(NEVER_SEEN));
-		assertTrue(UpdateNotes.needsRecord("0.9.0"));
+		assertTrue(Shorthand.toShow(NEVER_SEEN, false).isEmpty());
+		assertTrue(Shorthand.toShow("0.9.0", false).isEmpty());
+		assertTrue(Shorthand.needsRecord(NEVER_SEEN));
+		assertTrue(Shorthand.needsRecord("0.9.0"));
 	}
 
 	@Test
 	public void anUpdateShowsTheTitleThenTheNotes()
 	{
-		final List<String> shown = UpdateNotes.toShow("0.9.0", true);
+		final List<String> shown = Shorthand.toShow("0.9.0", true);
 		assertEquals(UpdateNotes.TITLE, shown.get(0));
 		assertEquals(UpdateNotes.NOTES, shown.subList(1, shown.size()));
 		assertEquals(shown, UpdateNotes.replay());
-		assertTrue(UpdateNotes.needsRecord("0.9.0"));
+		assertTrue(Shorthand.needsRecord("0.9.0"));
 	}
 
 	@Test

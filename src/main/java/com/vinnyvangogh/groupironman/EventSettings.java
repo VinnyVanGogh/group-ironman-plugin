@@ -121,21 +121,6 @@ final class EventSettings
 	final Set<GroupEvent.Type> noPost;
 
 	EventSettings(Set<GroupEvent.Type> discord, Set<GroupEvent.Type> overlay, long dropMin, long storageMin,
-		int levelMin, int backAfterDays, boolean share)
-	{
-		this(discord, overlay, dropMin, storageMin, levelMin, backAfterDays, share, 0, 100, 5,
-			EnumSet.noneOf(GroupEvent.Category.class), 20);
-	}
-
-	EventSettings(Set<GroupEvent.Type> discord, Set<GroupEvent.Type> overlay, long dropMin, long storageMin,
-		int levelMin, int backAfterDays, boolean share, long clueMin, int kcEvery, int graveWarnMinutes,
-		Set<GroupEvent.Category> digest, int digestHour)
-	{
-		this(discord, overlay, dropMin, storageMin, levelMin, backAfterDays, share, clueMin, kcEvery,
-			graveWarnMinutes, digest, digestHour, 1, EnumSet.noneOf(GroupEvent.Type.class), true);
-	}
-
-	private EventSettings(Set<GroupEvent.Type> discord, Set<GroupEvent.Type> overlay, long dropMin, long storageMin,
 		int levelMin, int backAfterDays, boolean share, long clueMin, int kcEvery, int graveWarnMinutes,
 		Set<GroupEvent.Category> digest, int digestHour, int levelEvery, Set<GroupEvent.Type> noPost, boolean log)
 	{
@@ -173,23 +158,6 @@ final class EventSettings
 	private static Set<GroupEvent.Type> copy(Set<GroupEvent.Type> types)
 	{
 		return types.isEmpty() ? EnumSet.noneOf(GroupEvent.Type.class) : EnumSet.copyOf(types);
-	}
-
-	/** This member's own config only: no group settings, no opt-outs. */
-	static EventSettings from(GroupIronmanConfig config)
-	{
-		return from(config, new GroupSettingsSchema.Resolved(config, null), MemberPrefs.NONE);
-	}
-
-	/**
-	 * The group's settings where it has them ({@code values}), this member's
-	 * own config where it has none, then this member's own opt-outs on top:
-	 * a kind they opted out of is not posted, a muted kind not shown. "Share
-	 * group events" stays the member's own.
-	 */
-	static EventSettings from(GroupIronmanConfig config, GroupSettingsSchema.Resolved values, MemberPrefs prefs)
-	{
-		return from(config, values, prefs, config.discordOnlineStatus());
 	}
 
 	/** As above, with {@code online} the Online status in force ({@link BoardLines#effective}). */
@@ -230,13 +198,6 @@ final class EventSettings
 			}
 		}
 		return out;
-	}
-
-	/** A copy with other level-up thresholds. */
-	EventSettings levels(int min, int every)
-	{
-		return new EventSettings(discord, overlay, dropMin, storageMin, min, backAfterDays, share, clueMin, kcEvery,
-			graveWarnMinutes, digest, digestHour, every, noPost, log);
 	}
 
 	/** Discord, the overlay or the digest wants this kind. */

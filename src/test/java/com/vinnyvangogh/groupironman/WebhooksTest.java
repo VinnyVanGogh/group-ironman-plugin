@@ -45,7 +45,7 @@ public class WebhooksTest
 		{
 			assertNull(w + " has nowhere to post", Webhooks.NONE.url(w));
 		}
-		assertFalse(Webhooks.NONE.any());
+		assertFalse(Shorthand.anyWebhook(Webhooks.NONE));
 	}
 
 	@Test
@@ -65,7 +65,7 @@ public class WebhooksTest
 		Webhooks w = new Webhooks(s);
 		assertNull(w.url(Webhook.PROGRESS));
 		assertEquals("a category with its own still posts", DROPS, w.url(Webhook.DROPS));
-		assertTrue(w.any());
+		assertTrue(Shorthand.anyWebhook(w));
 	}
 
 	// ---- Routing ----

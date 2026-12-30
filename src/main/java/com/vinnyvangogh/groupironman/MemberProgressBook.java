@@ -2,7 +2,6 @@ package com.vinnyvangogh.groupironman;
 
 import com.google.gson.Gson;
 import java.util.*;
-import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -27,37 +26,30 @@ final class MemberProgressBook
 		this.send = send;
 	}
 
-	/**
-	 * Takes one party payload from {@code from}.
-	 *
-	 * @return the bests that member just beat (empty if none, or if this was not a bests payload); null when the
-	 *     payload was not readable progress at all
-	 */
-	synchronized List<PersonalBests.Beaten> receive(String from, String payload)
+	/** Takes one party payload from {@code from}; false when it was not readable progress. */
+	synchronized boolean receive(String from, String payload)
 	{
-		if (from == null || !MemberProgressCodec.isProgress(payload))
+		if (from == null)
 		{
-			return null;
+			return false;
 		}
 		PersonalBests b = MemberProgressCodec.decodeBests(gson, payload);
-		if (b != null && room(from, bests))
+		if (b != null)
 		{
-			PersonalBests earlier = bests.put(from, b);
-			// A first sight of a member is a sync, not a beaten best.
-			return earlier == null ? new ArrayList<>() : b.beaten(earlier);
+			return keep(bests, from, b);
 		}
 		AchievementState a = MemberProgressCodec.decodeAchievements(gson, payload);
-		if (a != null && room(from, achievements))
-		{
-			achievements.put(from, a);
-			return new ArrayList<>();
-		}
-		return null;
+		return a != null && keep(achievements, from, a);
 	}
 
-	private static boolean room(String name, Map<String, ?> map)
+	private static <T> boolean keep(Map<String, T> map, String name, T value)
 	{
-		return map.containsKey(name) || map.size() < MAX_MEMBERS;
+		if (!map.containsKey(name) && map.size() >= MAX_MEMBERS)
+		{
+			return false;
+		}
+		map.put(name, value);
+		return true;
 	}
 
 	/** This member's own state: sends what differs from what was last sent. */
@@ -82,11 +74,6 @@ final class MemberProgressBook
 		sentAchievements = null;
 	}
 
-	synchronized PersonalBests bests(String member)
-	{
-		return bests.getOrDefault(member, PersonalBests.EMPTY);
-	}
-
 	synchronized AchievementState achievements(String member)
 	{
 		return achievements.get(member);
@@ -100,18 +87,5 @@ final class MemberProgressBook
 	synchronized Map<String, PersonalBests> allBests()
 	{
 		return Collections.unmodifiableMap(new HashMap<>(bests));
-	}
-
-	synchronized void forget(String member)
-	{
-		bests.remove(member);
-		achievements.remove(member);
-	}
-
-	synchronized void clear()
-	{
-		bests.clear();
-		achievements.clear();
-		resendAll();
 	}
 }

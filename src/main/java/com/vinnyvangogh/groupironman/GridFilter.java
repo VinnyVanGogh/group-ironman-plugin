@@ -19,12 +19,6 @@ final class GridFilter
 		this.showAll = showAll;
 	}
 
-	/** A search box only: how the tabs were filtered before there were pills. */
-	static GridFilter of(String query)
-	{
-		return new GridFilter(query, ItemCategory.ALL, false);
-	}
-
 	/** Whether the search box holds a real query (long enough to search with). */
 	boolean searching()
 	{

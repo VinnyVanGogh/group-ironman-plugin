@@ -4,6 +4,9 @@ import java.awt.*;
 import java.awt.Point;
 import java.util.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
+import lombok.experimental.Accessors;
 import net.runelite.client.ui.overlay.OverlayUtil;
 import net.runelite.client.ui.overlay.components.*;
 
@@ -116,6 +119,23 @@ final class OverlayStyle
 		return lines;
 	}
 
+	private static void say(Graphics2D g, int x, int baseline, String text, Color colour)
+	{
+		OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x, baseline), text, colour);
+	}
+
+	/** A smooth dot with a black shadow. */
+	static void dot(Graphics2D g, Color colour, int x, int y, int d)
+	{
+		Object old = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+		g.setColor(Color.BLACK);
+		g.fillOval(x + 1, y + 1, d, d);
+		g.setColor(colour);
+		g.fillOval(x, y, d, d);
+		g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, old == null ? RenderingHints.VALUE_ANTIALIAS_DEFAULT : old);
+	}
+
 	/** A block that knows its place and width; subclasses say how tall they draw. */
 	abstract static class Block implements LayoutableRenderableEntity
 	{
@@ -186,12 +206,12 @@ final class OverlayStyle
 			g.fillRect(x, y, ACCENT_BAR, h);
 			int badgeW = badge.isEmpty() ? 0 : g.getFontMetrics(plain).stringWidth(badge);
 			int room = w - ACCENT_BAR - 5 - (badgeW == 0 ? 0 : badgeW + GAP);
-			OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + ACCENT_BAR + 5, y + fm.getAscent() + 1),
+			say(g, x + ACCENT_BAR + 5, y + fm.getAscent() + 1,
 				fit(title, fm, room), accent);
 			g.setFont(plain);
 			if (badgeW > 0)
 			{
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + w - badgeW, y + fm.getAscent() + 1), badge, MUTED);
+				say(g, x + w - badgeW, y + fm.getAscent() + 1, badge, MUTED);
 			}
 			return h;
 		}
@@ -215,6 +235,7 @@ final class OverlayStyle
 	 * only if even that is too short. The font is the box size's scale of the overlay font, and the time is a little
 	 * smaller and dimmer.
 	 */
+	@RequiredArgsConstructor
 	static final class EventRow extends Block
 	{
 		private static final int NAME_GAP = 4;
@@ -226,14 +247,6 @@ final class OverlayStyle
 		private final Color colour;
 		private final float scale;
 		private final BoxIcons.Source icons;
-
-		EventRow(BoxText.Line line, Color colour, float scale, BoxIcons.Source icons)
-		{
-			this.line = line;
-			this.colour = colour;
-			this.scale = scale;
-			this.icons = icons;
-		}
 
 		/** Pixels left for the detail once the icon, the member and the time have theirs; zero or less means none. */
 		static int detailRoom(int width, int iconSlot, int nameWidth, int timeWidth)
@@ -311,22 +324,22 @@ final class OverlayStyle
 			{
 				BoxIcons.draw(g, line.icon, icons, x, y + (fm.getHeight() - size) / 2, size);
 			}
-			OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + slot, baseline), line.member, colour);
+			say(g, x + slot, baseline, line.member, colour);
 			List<String> detail = split(line.detail, fm, detailRoom(w, slot, nameW, timeW), w - slot);
 			if (!detail.isEmpty() && !detail.get(0).isEmpty())
 			{
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + slot + nameW + NAME_GAP, baseline),
+				say(g, x + slot + nameW + NAME_GAP, baseline,
 					detail.get(0), TEXT);
 			}
 			for (int i = 1; i < detail.size(); i++)
 			{
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + slot, baseline + i * fm.getHeight()),
+				say(g, x + slot, baseline + i * fm.getHeight(),
 					detail.get(i), TEXT);
 			}
 			if (timeW > 0)
 			{
 				g.setFont(font.deriveFont(font.getSize2D() * TIME_SCALE));
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + w - timeW, baseline), line.ago, DIM);
+				say(g, x + w - timeW, baseline, line.ago, DIM);
 			}
 			int h = fm.getHeight() * Math.max(1, detail.size());
 			g.setFont(base);
@@ -335,22 +348,21 @@ final class OverlayStyle
 	}
 
 	/** One row: optional state dot, text (wrapped), and a value on the right. */
+	@RequiredArgsConstructor
+	@Accessors(fluent = true)
 	static final class Row extends Block
 	{
 		private final String text;
 		private final Color color;
 		private String right = "";
 		private Color rightColor = MUTED;
+		@Setter
 		private Color dot;
+		@Setter
 		private int indent;
 		private int maxLines = 1;
+		@Setter
 		private float scale = 1f;
-
-		Row(String text, Color color)
-		{
-			this.text = text;
-			this.color = color;
-		}
 
 		Row right(String value, Color colour)
 		{
@@ -359,28 +371,9 @@ final class OverlayStyle
 			return this;
 		}
 
-		Row dot(Color colour)
-		{
-			this.dot = colour;
-			return this;
-		}
-
-		Row indent(int pixels)
-		{
-			this.indent = pixels;
-			return this;
-		}
-
 		Row lines(int most)
 		{
 			this.maxLines = most;
-			return this;
-		}
-
-		/** Draws in this multiple of the overlay font (the Group box size's font). */
-		Row scale(float factor)
-		{
-			this.scale = factor;
 			return this;
 		}
 
@@ -421,22 +414,15 @@ final class OverlayStyle
 			int lh = fm.getHeight();
 			if (dot != null)
 			{
-				Object old = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-				g.setColor(Color.BLACK);
-				g.fillOval(x + indent + 1, y + (lh - DOT) / 2 + 1, DOT, DOT);
-				g.setColor(dot);
-				g.fillOval(x + indent, y + (lh - DOT) / 2, DOT, DOT);
-				g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
-					old == null ? RenderingHints.VALUE_ANTIALIAS_DEFAULT : old);
+				OverlayStyle.dot(g, dot, x + indent, y + (lh - DOT) / 2, DOT);
 			}
 			for (int i = 0; i < lines.size(); i++)
 			{
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(left, y + i * lh + fm.getAscent()), lines.get(i), color);
+				say(g, left, y + i * lh + fm.getAscent(), lines.get(i), color);
 			}
 			if (rightW > 0)
 			{
-				OverlayUtil.renderTextLocation(g, new net.runelite.api.Point(x + w - rightW, y + fm.getAscent()), right, rightColor);
+				say(g, x + w - rightW, y + fm.getAscent(), right, rightColor);
 			}
 			return lines.size() * lh;
 		}

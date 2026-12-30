@@ -49,7 +49,7 @@ public class GroupSettingsSchemaTest
 			assertFalse(s.key, key.contains("url") || key.contains("webhook") || key.contains("mention"));
 		}
 		GroupSigner.Identity leader = GroupSigner.Identity.create();
-		GroupSettings doc = GroupSettings.next(null, GroupSettingsSchema.seed(everythingSet()), "Alex", leader, NOW);
+		GroupSettings doc = GroupSettings.next(null, Shorthand.seed(everythingSet()), "Alex", leader, NOW);
 		String payload = GovernanceCodec.encode(new Gson(), doc);
 		assertFalse(payload, payload.contains("SECRETTOKEN"));
 		assertFalse(payload, payload.contains("discord.com"));
@@ -69,14 +69,14 @@ public class GroupSettingsSchemaTest
 	@Test
 	public void theFirstLeaderSaveSeedsFromTheLeadersConfig()
 	{
-		Map<String, Long> seeded = GroupSettingsSchema.seed(everythingSet());
+		Map<String, Long> seeded = Shorthand.seed(everythingSet());
 		assertEquals(GroupSettingsSchema.ALL.size(), seeded.size());
 		assertEquals(7L, (long) seeded.get("eventLevelMin"));
 		assertEquals(1L, (long) seeded.get(GroupSettingsSchema.discordKey(GroupEvent.Type.PET)));
 		assertEquals(1L, (long) seeded.get(GroupSettingsSchema.overlayKey(GroupEvent.Type.DEATH)));
 		assertEquals(1L, (long) seeded.get(GroupSettingsSchema.digestKey(GroupEvent.Category.DROPS)));
 
-		Map<String, Long> defaults = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> defaults = Shorthand.seed(DEFAULTS);
 		assertEquals(0L, (long) defaults.get(GroupSettingsSchema.discordKey(GroupEvent.Type.PET)));
 		assertEquals((long) DEFAULTS.eventDropMinValue(), (long) defaults.get("eventDropMinValue"));
 	}
@@ -108,7 +108,7 @@ public class GroupSettingsSchemaTest
 	@Test
 	public void sanitizeClampsAndDropsUnknownKeys()
 	{
-		Map<String, Long> in = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> in = Shorthand.seed(DEFAULTS);
 		in.put("discordQuietStart", 99L);
 		in.put("eventLevelEvery", 0L);
 		in.put(GroupSettingsSchema.discordKey(GroupEvent.Type.PET), 5L);
@@ -131,7 +131,7 @@ public class GroupSettingsSchemaTest
 	@Test
 	public void groupSettingsOverrideTheMembersOwnConfig()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.put("eventLevelMin", 70L);
 		GroupSettings doc = GroupSettings.next(null, values, "Alex", GroupSigner.Identity.create(), NOW);
 		GroupSettingsSchema.Resolved r = new GroupSettingsSchema.Resolved(everythingSet(), doc);
@@ -146,7 +146,7 @@ public class GroupSettingsSchemaTest
 		GroupSettings doc = null;
 		for (int i = 0; i < 40; i++)
 		{
-			Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+			Map<String, Long> values = Shorthand.seed(DEFAULTS);
 			for (GroupSettingsSchema.Setting s : GroupSettingsSchema.ALL)
 			{
 				values.put(s.key, i % 2 == 0 ? s.max : s.min);

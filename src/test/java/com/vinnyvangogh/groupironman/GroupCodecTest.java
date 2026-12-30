@@ -125,7 +125,7 @@ public class GroupCodecTest
 	@Test
 	public void carriedRoundTrips()
 	{
-		GroupCodec.Decoded d = GroupCodec.decode(GSON, GroupCodec.encodeCarried(GSON, items(385, 20), items(4151, 1)));
+		GroupCodec.Decoded d = GroupCodec.decode(GSON, Shorthand.encodeCarried(GSON, items(385, 20), items(4151, 1)));
 		assertEquals(GroupCodec.Kind.CARRIED, d.kind);
 		assertEquals(items(385, 20), d.carried.inventory);
 		assertEquals(items(4151, 1), d.carried.worn);
@@ -146,7 +146,7 @@ public class GroupCodecTest
 	{
 		// Coins, a gap, two potions, a noted shark stack (386): the counts say shark, the slot says noted shark.
 		List<GroupCodec.Slot> sent = slots(995, 5000, 0, 0, 2434, 1, 2434, 1, 386, 10);
-		String payload = GroupCodec.encodeCarried(GSON, items(995, 5000, 2434, 2, 385, 10), items(4151, 1), sent);
+		String payload = Shorthand.encodeCarried(GSON, items(995, 5000, 2434, 2, 385, 10), items(4151, 1), sent);
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, payload);
 		assertEquals(GroupCodec.INVENTORY_SLOTS, d.carried.slots.size());
 		assertEquals(995, d.carried.slots.get(0).id);
@@ -176,12 +176,12 @@ public class GroupCodecTest
 			fourteen[i + 1] = 1;
 		}
 		com.google.gson.JsonObject withSlots = GSON.fromJson(
-			GroupCodec.encodeCarried(GSON, inv, worn, slots(fourteen)), com.google.gson.JsonObject.class);
+			Shorthand.encodeCarried(GSON, inv, worn, slots(fourteen)), com.google.gson.JsonObject.class);
 		assertTrue(withSlots.has("is"));
 		withSlots.remove("is");
-		assertEquals("old fields and version unchanged", GroupCodec.encodeCarried(GSON, inv, worn), GSON.toJson(withSlots));
+		assertEquals("old fields and version unchanged", Shorthand.encodeCarried(GSON, inv, worn), GSON.toJson(withSlots));
 
-		GroupCodec.Decoded d = GroupCodec.decode(GSON, GroupCodec.encodeCarried(GSON, inv, worn, slots(fourteen)));
+		GroupCodec.Decoded d = GroupCodec.decode(GSON, Shorthand.encodeCarried(GSON, inv, worn, slots(fourteen)));
 		assertEquals(inv, d.carried.inventory);
 		assertEquals(worn, d.carried.worn);
 	}
@@ -192,7 +192,7 @@ public class GroupCodecTest
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, "{\"v\":1,\"k\":\"carried\",\"inv\":[2434,14],\"eq\":[]}");
 		assertTrue(d.carried.slots.isEmpty());
 		assertEquals(items(2434, 14), d.carried.inventory);
-		assertTrue("no slots sent, none encoded", !GroupCodec.encodeCarried(GSON, items(1, 1), items()).contains("\"is\""));
+		assertTrue("no slots sent, none encoded", !Shorthand.encodeCarried(GSON, items(1, 1), items()).contains("\"is\""));
 	}
 
 	@Test

@@ -17,6 +17,7 @@ import java.util.concurrent.Executor;
 import javax.swing.Icon;
 import lombok.extern.slf4j.Slf4j;
 import javax.swing.SwingUtilities;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.SpriteID;
 import net.runelite.client.game.SpriteManager;
 import net.runelite.client.util.AsyncBufferedImage;
@@ -28,12 +29,16 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
@@ -113,6 +118,7 @@ class GroupIronmanPanel extends PluginPanel
 	}
 
 	/** Everything a redraw needs, captured on the client side. */
+	@RequiredArgsConstructor
 	static final class View
 	{
 		final GroupSync.State sync;
@@ -132,24 +138,6 @@ class GroupIronmanPanel extends PluginPanel
 		final boolean anyOn;
 		/** What the "Turn on sharing" card reads. */
 		final SharingPrompt.Settings sharing;
-
-		View(GroupSync.State sync, GroupRoster group, GroupMembers members, ItemLookup items,
-			GroupOutbox.Switches switches, RegionNames regions, long since, String self, GamePresence presence,
-			GroupSettingsTab.View settings, boolean anyOn, SharingPrompt.Settings sharing)
-		{
-			this.anyOn = anyOn;
-			this.sharing = sharing;
-			this.presence = presence;
-			this.settings = settings;
-			this.sync = sync;
-			this.group = group;
-			this.members = members;
-			this.items = items;
-			this.switches = switches;
-			this.regions = regions;
-			this.since = since;
-			this.self = self;
-		}
 
 		/** Members' shared boss bests, quests and diaries; set by the plugin, empty until it does. */
 		ProgressView progress = ProgressView.EMPTY;
@@ -186,7 +174,7 @@ class GroupIronmanPanel extends PluginPanel
 	private static final String ALL_MEMBERS = "All members";
 	/** Lists named on the Group page; the rest are "and N more" (Shopping Run's panel has them all). */
 	private static final int MAX_LISTS = 4;
-	private final Map<String, JToggleButton> tabButtons = new java.util.HashMap<>();
+	private final Map<String, JToggleButton> tabButtons = new HashMap<>();
 
 	private final ItemManager itemManager;
 	private final SkillIconManager skillIcons;
@@ -210,11 +198,8 @@ class GroupIronmanPanel extends PluginPanel
 	private final Set<GroupEvent.Category> logCategories = EnumSet.noneOf(GroupEvent.Category.class);
 	private final JComboBox<String> logMember = new JComboBox<>();
 	private final JComboBox<ActivityLog.Range> logRange = new JComboBox<>(ActivityLog.Range.values());
-	private List<String> logMembers = Collections.emptyList();
 	/** Whether the Log shows members' online/offline lines. */
 	private boolean logPresence;
-	/** Set while the member picker is rebuilt, so its own events do not redraw mid-draw. */
-	private boolean updatingMembers;
 	/** Whether the header's quick-settings card is unfolded. */
 	private boolean quickOpen;
 	/** Member cards the player collapsed, by name. */
@@ -243,7 +228,7 @@ class GroupIronmanPanel extends PluginPanel
 	private final Executor edt;
 	private final RedrawCoalescer banksRedraw;
 	private final RedrawCoalescer storageRedraw;
-	private final BanksTabView banksView;
+	final BanksTabView banksView;
 	private final StorageTabView storageView;
 	/** The filters' text, read off the Swing thread by the model builders. */
 	private volatile String bankQuery = "";
@@ -256,9 +241,9 @@ class GroupIronmanPanel extends PluginPanel
 	private final JComboBox<FindQuick.Kind> findKind = new JComboBox<>(FindQuick.Kind.values());
 	private final JComboBox<String> findSub = new JComboBox<>();
 	private final JComboBox<String> findHolder = new JComboBox<>();
-	private List<String> findHolders = Collections.emptyList();
-	/** Set while the Find dropdowns are filled in code, so their own events do not redraw mid-update. */
-	private boolean updatingFind;
+	/** While the panel itself fills a dropdown, so that is not taken for a pick. */
+	private boolean refilling;
+	private final Map<JComboBox<String>, List<String>> filled = new HashMap<>();
 	/** The last models handed to the Swing thread; null banks is "bank sharing is off". */
 	private volatile List<PanelModel.BankCard> lastBanks;
 	private volatile boolean banksHanded;
@@ -267,12 +252,6 @@ class GroupIronmanPanel extends PluginPanel
 	/** Banks/Storage models built and drawn: tests check what a sync costs. */
 	volatile int gridModels;
 	volatile int gridDraws;
-
-	/** Tests: everything runs at once on the caller's thread, so a test reads the tab straight after. */
-	GroupIronmanPanel(ItemManager itemManager, SkillIconManager skillIcons, SpriteManager sprites, Actions actions)
-	{
-		this(itemManager, skillIcons, sprites, actions, RedrawCoalescer.DIRECT, Runnable::run);
-	}
 
 	/**
 	 * @param background where the Banks and Storage models are built (sorting, filtering, value totals), never the
@@ -467,7 +446,7 @@ class GroupIronmanPanel extends PluginPanel
 			? PanelModel.banks(v.group, v.items, new GridFilter(bankQuery, bankCategory, bankShowAll),
 				System.currentTimeMillis()) : null;
 		gridModels++;
-		if (!force && banksHanded && PanelModel.BankCard.same(banks, lastBanks))
+		if (!force && banksHanded && Objects.equals(banks, lastBanks))
 		{
 			return;
 		}
@@ -490,7 +469,7 @@ class GroupIronmanPanel extends PluginPanel
 			new GridFilter(storageQuery, storageCategory, false), System.currentTimeMillis());
 		boolean sharing = v.switches.storage;
 		gridModels++;
-		if (!force && s.sameAs(lastStorage) && sharing == lastStorageSharing)
+		if (!force && s.equals(lastStorage) && sharing == lastStorageSharing)
 		{
 			return;
 		}
@@ -764,14 +743,14 @@ class GroupIronmanPanel extends PluginPanel
 		long now = System.currentTimeMillis();
 		SyncHeader h = SyncHeader.of(v.sync, v.group.othersOnline(v.self, now), v.members);
 		String note = keyNote != null && now - keyNoteAt < 30_000 ? keyNote : null;
-		SharingPrompt.Card card = v.sharing == null ? null : sharing.card(v.sharing);
+		boolean askSharing = sharing.shows(v.sharing);
 		boolean[] quick = actions.quickValues();
 		// Quick settings take half the panel, so only the Group tab shows them.
 		boolean quickShown = "Group".equals(current);
 		// A header that would read the same is left alone: rebuilding its buttons on every member update was
 		// the lag with the Settings tab open (that tab is skipped when unchanged, the header was not).
-		String signature = SidebarButton.offNotice(v.anyOn) + "|" + h.title + "|" + h.detail + "|" + h.ok + "|"
-			+ h.buttons + "|" + note + "|" + (card == null ? "-" : card.sharing + "," + v.sharing.key) + "|"
+		String signature = v.anyOn + "|" + h.title + "|" + h.detail + "|" + h.ok + "|"
+			+ h.buttons + "|" + note + "|" + (askSharing ? v.sharing.key : "-") + "|"
 			+ v.group.strangers() + "|" + quickShown + "," + quickOpen + Arrays.toString(quick);
 		if (signature.equals(headerDrawn) && header.getComponentCount() > 0)
 		{
@@ -779,7 +758,7 @@ class GroupIronmanPanel extends PluginPanel
 		}
 		headerDrawn = signature;
 		header.removeAll();
-		if (SidebarButton.offNotice(v.anyOn))
+		if (!v.anyOn)
 		{
 			header.add(offNotice());
 		}
@@ -812,7 +791,10 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			header.add(text(note, Color.WHITE));
 		}
-		drawSharingCard(v.sharing);
+		if (askSharing)
+		{
+			drawSharingCard(v.sharing);
+		}
 		if (quickShown)
 		{
 			drawQuickSettings(quick);
@@ -852,31 +834,23 @@ class GroupIronmanPanel extends PluginPanel
 	{
 		JPanel box = new Column();
 		box.setBorder(new EmptyBorder(0, 0, 8, 0));
-		JLabel line = text(SidebarButton.OFF_TEXT, ColorScheme.BRAND_ORANGE);
+		JLabel line = text("Everything is off. Turn on what you want to share.", ColorScheme.BRAND_ORANGE);
 		line.setFont(FontManager.getRunescapeBoldFont());
 		box.add(line);
-		box.add(Ui.wide(Ui.button(SidebarButton.OFF_BUTTON, null, actions::openSettings)));
+		box.add(Ui.wide(Ui.button("Open GIM Utilities settings", null, actions::openSettings)));
 		return box;
 	}
 
 	/** "Turn on sharing" after a pasted key, or while sync is on with every Share switch off. Nothing without a click. */
 	private void drawSharingCard(SharingPrompt.Settings s)
 	{
-		SharingPrompt.Card card = s == null ? null : sharing.card(s);
-		if (card == null)
-		{
-			return;
-		}
 		JPanel box = Ui.card();
 		box.add(Ui.label("Share with your group?", FontManager.getRunescapeBoldFont(), null));
 		box.add(text(SharingPrompt.TEXT, MUTED));
 		JPanel buttons = new JPanel(new GridLayout(0, 1, 2, 2));
 		buttons.setOpaque(false);
-		if (card.sharing)
-		{
-			buttons.add(cardButton("Turn on sharing", "Ticks Sync with my group and every Share switch",
-				actions::turnOnSharing));
-		}
+		buttons.add(cardButton("Turn on sharing", "Ticks Sync with my group and every Share switch",
+			actions::turnOnSharing));
 		buttons.add(cardButton("Not now", "Hides this until the group key changes", () -> sharing.notNow(s.key)));
 		box.add(buttons);
 		header.add(box);
@@ -994,13 +968,7 @@ class GroupIronmanPanel extends PluginPanel
 		boolean open = !collapsed.contains(c.name);
 		body.setVisible(open);
 
-		card.add(foldHeader(c.name + (c.you ? " (you)" : ""), open, c.online || c.you ? Color.WHITE : MUTED, () ->
-		{
-			if (!collapsed.remove(c.name))
-			{
-				collapsed.add(c.name);
-			}
-		}));
+		card.add(foldHeader(c.name + (c.you ? " (you)" : ""), open, c.online || c.you ? Color.WHITE : MUTED, collapsed, c.name));
 		card.add(text((c.combat > 0 ? "Combat " + c.combat + " · " : "") + c.status,
 			c.online ? ColorScheme.PROGRESS_COMPLETE_COLOR : MUTED));
 		if (!c.task.isEmpty())
@@ -1073,12 +1041,15 @@ class GroupIronmanPanel extends PluginPanel
 	}
 
 	/** A card's clickable title with its fold arrow; {@code toggle} flips the card, then the tab redraws. */
-	private JLabel foldHeader(String title, boolean open, Color color, Runnable toggle)
+	private JLabel foldHeader(String title, boolean open, Color color, Set<String> flipped, String key)
 	{
 		JLabel name = foldLabel(title, open, color);
 		Ui.onPress(name, () ->
 		{
-			toggle.run();
+			if (!flipped.remove(key))
+			{
+				flipped.add(key);
+			}
 			redraw();
 		});
 		return name;
@@ -1368,18 +1339,12 @@ class GroupIronmanPanel extends PluginPanel
 		return banksView.apply(banks, v.self, bankQuery);
 	}
 
-	/** Banks cards built from scratch so far: tests check a sync updates in place instead. */
-	int bankRebuilds()
-	{
-		return banksView.rebuilds();
-	}
-
 	// Find: one icon row per item and place.
 
 	private void drawFind(JPanel tab, View v, long now)
 	{
 		String q = findQuery.getText();
-		refreshHolders(FindQuick.holders(v.group.searchSources()));
+		refill(findHolder, FindQuick.holders(v.group.searchSources()));
 		FindFilter filter = findFilter();
 		boolean typed = ItemQuery.parse(q) != null;
 		if (!typed && !filter.active())
@@ -1418,27 +1383,15 @@ class GroupIronmanPanel extends PluginPanel
 	// Banks, Storage and Find controls: category pills, the bank preview's "Show all", and the quick-find dropdowns.
 
 	/** The search box with the category pills below it; {@code extra} (may be null) sits under the pills. */
-	private JComponent gridControls(IconTextField search, java.util.function.Consumer<ItemCategory> pick,
+	private JComponent gridControls(IconTextField search, Consumer<ItemCategory> pick,
 		JComponent extra)
 	{
 		JPanel controls = new Column();
 		controls.add(search);
 		// Three a row: four cut "Resources" to "Resourc…".
-		JPanel pills = new JPanel(new GridLayout(0, 3, 2, 2));
+		JPanel pills = pills(ItemCategory.values(), ItemCategory.ALL, 3, 1, c -> c.label,
+			c -> c == ItemCategory.ALL ? "Every item" : "Only " + c.label.toLowerCase(Locale.ROOT), pick);
 		pills.setBorder(new EmptyBorder(4, 0, 2, 0));
-		ButtonGroup group = new ButtonGroup();
-		for (ItemCategory c : ItemCategory.values())
-		{
-			JToggleButton b = Ui.toggle(c.label, c == ItemCategory.ALL, 1);
-			b.setToolTipText(c == ItemCategory.ALL ? "Every item" : "Only " + c.label.toLowerCase(Locale.ROOT));
-			b.addActionListener(e ->
-			{
-				pick.accept(c);
-				redraw();
-			});
-			group.add(b);
-			pills.add(b);
-		}
 		controls.add(pills);
 		if (extra != null)
 		{
@@ -1447,18 +1400,45 @@ class GroupIronmanPanel extends PluginPanel
 		return controls;
 	}
 
+	/** One-of-many buttons, {@code columns} a row; a press picks and redraws. */
+	private <T> JPanel pills(T[] values, T selected, int columns, int margin, Function<T, String> label,
+		Function<T, String> tooltip, Consumer<T> pick)
+	{
+		JPanel pills = new JPanel(new GridLayout(0, columns, 2, 2));
+		ButtonGroup group = new ButtonGroup();
+		for (T value : values)
+		{
+			JToggleButton b = Ui.toggle(label.apply(value), value.equals(selected), margin);
+			b.setToolTipText(tooltip.apply(value));
+			b.addActionListener(e ->
+			{
+				pick.accept(value);
+				redraw();
+			});
+			group.add(b);
+			pills.add(b);
+		}
+		return pills;
+	}
+
+	/** An on/off button that starts off; a press sets and redraws. */
+	private JToggleButton onOff(String label, String tooltip, Consumer<Boolean> set)
+	{
+		JToggleButton b = Ui.toggle(label, false, 1);
+		b.setToolTipText(tooltip);
+		b.addActionListener(e ->
+		{
+			set.accept(b.isSelected());
+			redraw();
+		});
+		return b;
+	}
+
 	/** Lifts the Banks preview: every stack of the chosen category, not just the top 20 by value. */
 	private JComponent showAllToggle()
 	{
-		JToggleButton b = Ui.toggle("Show all items", false, 1);
-		b.setToolTipText("Each bank draws its " + PanelModel.BANK_PREVIEW + " most valuable stacks. Search, or turn this"
-			+ " on, to see the rest.");
-		b.addActionListener(e ->
-		{
-			bankShowAll = b.isSelected();
-			redraw();
-		});
-		return Ui.wide(b);
+		return Ui.wide(onOff("Show all items", "Each bank draws its " + PanelModel.BANK_PREVIEW
+			+ " most valuable stacks. Search, or turn this on, to see the rest.", on -> bankShowAll = on));
 	}
 
 	/** Find's search box, three one-click buttons and the category, sub-type and who-or-where dropdowns. */
@@ -1469,27 +1449,19 @@ class GroupIronmanPanel extends PluginPanel
 		// Runes anywhere gets a row of its own: three across cut it to "Runes anyw…".
 		JPanel presets = new Column();
 		presets.setBorder(new EmptyBorder(4, 0, 2, 0));
-		presets.add(Ui.wide(presetButton("Runes anywhere", FindQuick.RUNES_ANYWHERE)));
+		presets.add(Ui.wide(presetButton("Runes anywhere", FindQuick.Kind.RUNES)));
 		JPanel pair = new JPanel(new GridLayout(1, 2, 2, 0));
 		pair.setBorder(new EmptyBorder(2, 0, 0, 0));
-		pair.add(presetButton("Food", FindQuick.FOOD));
-		pair.add(presetButton("Teleports", FindQuick.TELEPORTS));
+		pair.add(presetButton("Food", FindQuick.Kind.FOOD));
+		pair.add(presetButton("Teleports", FindQuick.Kind.TELEPORTS));
 		presets.add(pair);
 		controls.add(presets);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
-		stylePickers(findKind, findSub, findHolder);
 		fillSubtypes(FindQuick.Kind.ANYTHING);
-		findHolder.addItem(FindQuick.ANYWHERE);
-		findKind.addActionListener(e ->
-		{
-			if (!updatingFind)
-			{
-				fillSubtypes((FindQuick.Kind) findKind.getSelectedItem());
-				redraw();
-			}
-		});
-		findSub.addActionListener(e -> findPicked());
-		findHolder.addActionListener(e -> findPicked());
+		refill(findHolder, Collections.singletonList(FindQuick.ANYWHERE));
+		onPick(findKind, () -> fillSubtypes((FindQuick.Kind) findKind.getSelectedItem()));
+		onPick(findSub, () -> { });
+		onPick(findHolder, () -> { });
 		pickers.add(findKind);
 		pickers.add(findSub);
 		controls.add(pickers);
@@ -1500,30 +1472,21 @@ class GroupIronmanPanel extends PluginPanel
 		return controls;
 	}
 
-	private void findPicked()
-	{
-		if (!updatingFind)
-		{
-			redraw();
-		}
-	}
-
-	private JButton presetButton(String label, FindFilter preset)
+	private JButton presetButton(String label, FindQuick.Kind kind)
 	{
 		JButton b = Ui.button(label, "Search the group for " + label.toLowerCase(Locale.ROOT), () ->
 		{
-			updatingFind = true;
+			refilling = true;
 			try
 			{
 				findQuery.setText("");
-				findKind.setSelectedItem(preset.kind);
-				fillSubtypes(preset.kind);
-				findSub.setSelectedItem(preset.subtype);
+				findKind.setSelectedItem(kind);
+				fillSubtypes(kind);
 				findHolder.setSelectedIndex(0);
 			}
 			finally
 			{
-				updatingFind = false;
+				refilling = false;
 			}
 			redraw();
 		});
@@ -1534,39 +1497,44 @@ class GroupIronmanPanel extends PluginPanel
 	/** The sub-type dropdown for {@code kind}, {@code Any} picked. */
 	private void fillSubtypes(FindQuick.Kind kind)
 	{
-		boolean was = updatingFind;
-		updatingFind = true;
-		try
-		{
-			findSub.removeAllItems();
-			FindQuick.subtypes(kind).forEach(findSub::addItem);
-			findSub.setSelectedIndex(0);
-		}
-		finally
-		{
-			updatingFind = was;
-		}
+		refill(findSub, FindQuick.subtypes(kind));
+		findSub.setSelectedIndex(0);
 	}
 
-	/** The holder dropdown lists who the group has anything from; rebuilt only when that changes, keeping the pick. */
-	private void refreshHolders(List<String> holders)
+	/** Styles a dropdown; a pick runs {@code picked} and redraws, but not while the panel itself refills one. */
+	private void onPick(JComboBox<?> box, Runnable picked)
 	{
-		if (holders.equals(findHolders))
+		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setFocusable(false);
+		box.addActionListener(e ->
+		{
+			if (!refilling)
+			{
+				picked.run();
+				redraw();
+			}
+		});
+	}
+
+	/** Rebuilds a dropdown only when its choices changed, keeping the pick, else the first. */
+	private void refill(JComboBox<String> box, List<String> choices)
+	{
+		if (choices.equals(filled.put(box, choices)))
 		{
 			return;
 		}
-		findHolders = holders;
-		Object picked = findHolder.getSelectedItem();
-		updatingFind = true;
+		int picked = choices.indexOf(box.getSelectedItem());
+		boolean was = refilling;
+		refilling = true;
 		try
 		{
-			findHolder.removeAllItems();
-			holders.forEach(findHolder::addItem);
-			findHolder.setSelectedItem(holders.contains(picked) ? picked : FindQuick.ANYWHERE);
+			box.removeAllItems();
+			choices.forEach(box::addItem);
+			box.setSelectedIndex(Math.max(0, picked));
 		}
 		finally
 		{
-			updatingFind = false;
+			refilling = was;
 		}
 	}
 
@@ -1588,84 +1556,26 @@ class GroupIronmanPanel extends PluginPanel
 		chips.setBorder(new EmptyBorder(4, 0, 2, 0));
 		for (GroupEvent.Category c : GroupEvent.Category.values())
 		{
-			chips.add(chip(c));
+			String label = ActivityLog.label(c);
+			chips.add(onOff(label, "Show " + label + ". With none ticked, the Log shows everything.", on ->
+			{
+				if (!logCategories.remove(c))
+				{
+					logCategories.add(c);
+				}
+			}));
 		}
-		JToggleButton presence = Ui.toggle("On/offline", false, 1);
-		presence.setToolTipText("Also show each member's \"is online\" and \"is offline\" lines (hidden by default).");
-		presence.addActionListener(e ->
-		{
-			logPresence = presence.isSelected();
-			redraw();
-		});
-		chips.add(presence);
+		chips.add(onOff("On/offline", "Also show each member's \"is online\" and \"is offline\" lines (hidden by default).",
+			on -> logPresence = on));
 		controls.add(chips);
 		JPanel pickers = new JPanel(new GridLayout(1, 2, 2, 0));
-		logMember.addItem(ALL_MEMBERS);
-		stylePickers(logMember, logRange);
-		logMember.addActionListener(e ->
-		{
-			if (!updatingMembers)
-			{
-				redraw();
-			}
-		});
-		logRange.addActionListener(e -> redraw());
+		refill(logMember, Collections.singletonList(ALL_MEMBERS));
+		onPick(logMember, () -> { });
+		onPick(logRange, () -> { });
 		pickers.add(logMember);
 		pickers.add(logRange);
 		controls.add(pickers);
 		return controls;
-	}
-
-	private static void stylePickers(JComboBox<?>... boxes)
-	{
-		for (JComboBox<?> box : boxes)
-		{
-			box.setFont(FontManager.getRunescapeSmallFont());
-			box.setFocusable(false);
-		}
-	}
-
-	private JToggleButton chip(GroupEvent.Category category)
-	{
-		String label = ActivityLog.label(category);
-		JToggleButton b = Ui.toggle(label, false, 1);
-		b.setToolTipText("Show " + label + ". With none ticked, the Log shows everything.");
-		b.addActionListener(e ->
-		{
-			if (b.isSelected())
-			{
-				logCategories.add(category);
-			}
-			else
-			{
-				logCategories.remove(category);
-			}
-			redraw();
-		});
-		return b;
-	}
-
-	/** The member picker lists who is in the log; rebuilt only when that changes, keeping the pick. */
-	private void refreshMembers(List<String> members)
-	{
-		if (members.equals(logMembers))
-		{
-			return;
-		}
-		logMembers = members;
-		Object picked = logMember.getSelectedItem();
-		updatingMembers = true;
-		try
-		{
-			logMember.removeAllItems();
-			logMember.addItem(ALL_MEMBERS);
-			members.forEach(logMember::addItem);
-			logMember.setSelectedItem(members.contains(picked) ? picked : ALL_MEMBERS);
-		}
-		finally
-		{
-			updatingMembers = false;
-		}
 	}
 
 	private ActivityLog.Filter logFilter()
@@ -1680,34 +1590,11 @@ class GroupIronmanPanel extends PluginPanel
 	/** The All / Bossing / Minigames pills, above the tab so a redraw never moves them. */
 	private JComponent activityFilters()
 	{
-		JPanel pills = new JPanel(new GridLayout(1, ActivityRows.Filter.values().length, 2, 0));
+		JPanel pills = pills(ActivityRows.Filter.values(), activityFilter, 3, 2, f -> f.label, f -> null,
+			f -> activityFilter = f);
 		pills.setBorder(new EmptyBorder(0, 0, 4, 0));
-		ButtonGroup group = new ButtonGroup();
-		for (ActivityRows.Filter f : ActivityRows.Filter.values())
-		{
-			JToggleButton b = Ui.toggle(f.label, f == activityFilter, 2);
-			b.addActionListener(e ->
-			{
-				activityFilter = f;
-				redraw();
-			});
-			group.add(b);
-			pills.add(b);
-		}
-		JPanel sections = new JPanel(new GridLayout(1, ACTIVITY_SECTIONS.length, 2, 0));
+		JPanel sections = pills(ACTIVITY_SECTIONS, activitySection, 3, 2, s -> s, s -> null, s -> activitySection = s);
 		sections.setBorder(new EmptyBorder(0, 0, 4, 0));
-		ButtonGroup sectionGroup = new ButtonGroup();
-		for (String s : ACTIVITY_SECTIONS)
-		{
-			JToggleButton b = Ui.toggle(s, s.equals(activitySection), 2);
-			b.addActionListener(e ->
-			{
-				activitySection = s;
-				redraw();
-			});
-			sectionGroup.add(b);
-			sections.add(b);
-		}
 		JPanel both = new JPanel(new GridLayout(2, 1, 0, 2));
 		both.add(sections);
 		both.add(pills);
@@ -1752,13 +1639,7 @@ class GroupIronmanPanel extends PluginPanel
 			if (!c.splits.isEmpty())
 			{
 				boolean open = splitsOpen.contains(c.member);
-				card.add(foldHeader("Wave splits", open, Color.WHITE, () ->
-				{
-					if (!splitsOpen.remove(c.member))
-					{
-						splitsOpen.add(c.member);
-					}
-				}));
+				card.add(foldHeader("Wave splits", open, Color.WHITE, splitsOpen, c.member));
 				if (open)
 				{
 					c.splits.forEach(line -> card.add(text(line, MUTED)));
@@ -1803,7 +1684,9 @@ class GroupIronmanPanel extends PluginPanel
 	private void drawLog(JPanel tab, View v, long now)
 	{
 		List<GroupEvent> all = v.group.feed().entries();
-		refreshMembers(ActivityLog.members(all));
+		List<String> members = new ArrayList<>(ActivityLog.members(all));
+		members.add(0, ALL_MEMBERS);
+		refill(logMember, members);
 		if (all.isEmpty())
 		{
 			empty(tab, "Nothing logged yet.", "Drops, deaths, levels, storage visits and the rest appear here, yours"
@@ -1938,7 +1821,6 @@ class GroupIronmanPanel extends PluginPanel
 		}
 	}
 
-	/** A small labelled bar: "HP 72/99" over a fill. Greyed when the member is offline. */
 	/**
 	 * One stat as the minimap draws it (Board 2026-11-04: "the orbs like they have
 	 * near the minimap"): the number on the left, coloured green to red by how full
@@ -2010,15 +1892,11 @@ class GroupIronmanPanel extends PluginPanel
 	}
 
 	/** The collapse arrow on a member card: pointing down when open, right when folded. */
+	@RequiredArgsConstructor
 	static final class Arrow implements Icon
 	{
 		private static final int SIZE = 8;
 		final boolean open;
-
-		Arrow(boolean open)
-		{
-			this.open = open;
-		}
 
 		@Override
 		public void paintIcon(Component c, Graphics g, int x, int y)

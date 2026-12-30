@@ -1,6 +1,10 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 
 /**
  * A member's live state: real and boosted level per skill, run energy,
@@ -10,31 +14,18 @@ import java.util.*;
  * Hitpoints level and current prayer the boosted Prayer level, which is how
  * the game itself stores them.
  */
+@Getter
+@Accessors(fluent = true)
+@EqualsAndHashCode
 final class MemberStats
 {
 	/** Real and boosted level. */
+	@RequiredArgsConstructor
+	@EqualsAndHashCode
 	static final class Level
 	{
 		final int real;
 		final int boosted;
-
-		Level(int real, int boosted)
-		{
-			this.real = real;
-			this.boosted = boosted;
-		}
-
-		@Override
-		public boolean equals(Object o)
-		{
-			return o instanceof Level && ((Level) o).real == real && ((Level) o).boosted == boosted;
-		}
-
-		@Override
-		public int hashCode()
-		{
-			return real * 1000 + boosted;
-		}
 	}
 
 	private final Map<String, Level> skills;
@@ -80,9 +71,16 @@ final class MemberStats
 		this.plane = plane;
 	}
 
-	MemberStatus status()
+	/** True when something other than skills differs, or the member moved at least {@code tiles}. */
+	boolean changedFrom(MemberStats o, int tiles)
 	{
-		return status;
+		return runEnergy != o.runEnergy || specialAttack != o.specialAttack || world != o.world || region != o.region
+			|| plane != o.plane || Math.abs(x - o.x) + Math.abs(y - o.y) >= tiles || !status.equals(o.status);
+	}
+
+	MemberStats withSkills(Map<String, Level> skills)
+	{
+		return new MemberStats(skills, runEnergy, specialAttack, world, region, x, y, plane, status);
 	}
 
 	/** Combat level from the shared real levels; 0 when the combat skills are not all shared. */
@@ -91,68 +89,8 @@ final class MemberStats
 		return CombatLevel.of(skills);
 	}
 
-	int x()
-	{
-		return x;
-	}
-
-	int y()
-	{
-		return y;
-	}
-
-	int plane()
-	{
-		return plane;
-	}
-
 	boolean hasPosition()
 	{
 		return x > 0 && y > 0;
-	}
-
-	Map<String, Level> skills()
-	{
-		return skills;
-	}
-
-	int runEnergy()
-	{
-		return runEnergy;
-	}
-
-	int specialAttack()
-	{
-		return specialAttack;
-	}
-
-	int world()
-	{
-		return world;
-	}
-
-	int region()
-	{
-		return region;
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof MemberStats))
-		{
-			return false;
-		}
-		MemberStats m = (MemberStats) o;
-		return skills.equals(m.skills) && runEnergy == m.runEnergy && specialAttack == m.specialAttack
-			&& world == m.world && region == m.region && x == m.x && y == m.y && plane == m.plane
-			&& status.equals(m.status);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return skills.hashCode() * 31 + runEnergy * 7 + specialAttack * 13 + world * 17 + region + x * 19 + y * 23
-			+ plane + status.hashCode() * 29;
 	}
 }

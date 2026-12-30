@@ -23,6 +23,8 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 import javax.inject.Inject;
 import lombok.extern.slf4j.Slf4j;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 import net.runelite.api.ChatMessageType;
 import net.runelite.api.Client;
 import net.runelite.api.EnumComposition;
@@ -93,6 +95,7 @@ import net.runelite.http.api.item.ItemPrice;
  * Data comes only from this player's own client and goes only to RuneLite Party, except hiscores lookups
  * ({@link HiscoreBook}), which stay on this client.
  */
+@Accessors(fluent = true)
 @Slf4j
 class GroupService implements GroupIronmanPanel.Actions
 {
@@ -196,6 +199,7 @@ class GroupService implements GroupIronmanPanel.Actions
 		return System.currentTimeMillis();
 	}
 
+	@Getter
 	private final GroupRoster roster = new GroupRoster();
 	private final BankAssembler assembler = new BankAssembler();
 	private final Map<Integer, String> names = new ConcurrentHashMap<>();
@@ -243,7 +247,11 @@ class GroupService implements GroupIronmanPanel.Actions
 	private volatile LowStock lowStock = LowStock.parse("");
 	/** The rules text {@link #lowStock} was parsed from; null before the first config load. */
 	private String lowStockText;
+	/** The in-game group roster, {@link GroupMembers#UNKNOWN} until the game has sent it. */
+	@Getter
 	private volatile GroupMembers members = GroupMembers.UNKNOWN;
+	/** Who in the group is online and where, as the game shows it; {@link GamePresence#UNKNOWN} logged out. */
+	@Getter
 	private volatile GamePresence presence = GamePresence.UNKNOWN;
 	/** {@link GroupMembers#key} of the account last found in this group ({@link GroupBinding}); "" if none. */
 	private volatile String memberName = "";
@@ -267,14 +275,8 @@ class GroupService implements GroupIronmanPanel.Actions
 	private boolean carriedDirty;
 	private int ticksSinceStats = STATS_INTERVAL_TICKS;
 	private int ticksSinceCarried = CARRIED_INTERVAL_TICKS;
-	private int lastRun = -1;
-	private int lastSpec = -1;
-	private int lastRegion = -1;
-	private int lastWorld = -1;
-	private int lastX;
-	private int lastY;
-	private int lastPlane;
-	private MemberStatus lastStatus = MemberStatus.UNKNOWN;
+	/** The live state last captured, without skills. */
+	private MemberStats lastLive;
 	private String lastStatsSent;
 	private String lastCarriedSent;
 	/** This player's carried items as last put on their own card, sent or not. */
@@ -303,11 +305,16 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** The looting bag's item container id (InventoryID.LOOTING_BAG), sent by the game while the bag is viewed. */
 	private static final int LOOTING_BAG_CONTAINER = 516;
 
+	@Getter
 	private volatile RegionNames regions = RegionNames.parse("");
 	/** Nothing is written to disk until the file has been read, or a save would replace it with less. */
+	@Getter
 	private volatile boolean cacheLoaded;
 	/** When this player last played before this session; 0 when not known. */
+	@Getter
 	private volatile long since;
+	/** This player's name, for leaving their own drops out of "since you last played". */
+	@Getter
 	private volatile String self = "";
 	/** Untradeable items by name (a collection log line's Giant key), for the Group box's pictures. */
 	private final ItemNameIndex itemsByName = new ItemNameIndex();
@@ -615,11 +622,6 @@ class GroupService implements GroupIronmanPanel.Actions
 		onChange = () -> { };
 	}
 
-	GroupRoster roster()
-	{
-		return roster;
-	}
-
 	void events(GroupEventEngine engine)
 	{
 		events = engine;
@@ -700,7 +702,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	{
 		GroupGovernance g = governance();
 		GroupRoles roles = g == null ? null : g.roles();
-		return roles == null ? "" : roles.leader;
+		return roles == null ? "" : roles.by;
 	}
 
 	GroupOutbox.Switches switches()
@@ -708,29 +710,6 @@ class GroupService implements GroupIronmanPanel.Actions
 		return new GroupOutbox.Switches(config.groupShareBank(), config.groupShareStorage(),
 			config.groupShareStats(), config.groupShareCarried(), config.groupShareExtras(),
 			config.groupShareDrops());
-	}
-
-	RegionNames regions()
-	{
-		return regions;
-	}
-
-	/** When this player last played before this session, 0 when not known (first run, or still loading). */
-	long since()
-	{
-		return since;
-	}
-
-	/** This player's name, for leaving their own drops out of "since you last played". */
-	String self()
-	{
-		return self;
-	}
-
-	/** The in-game group roster, {@link GroupMembers#UNKNOWN} until the game has sent it. */
-	GroupMembers members()
-	{
-		return members;
 	}
 
 	GroupSync.State syncState()
@@ -766,23 +745,6 @@ class GroupService implements GroupIronmanPanel.Actions
 		}
 	}
 
-	/** The "Switch to group sync" button, shown only while in a party the player joined themselves. */
-	void switchToGroup()
-	{
-		if (member() && sync.switchParty(config.groupSync(), members.group(), config.groupKey()))
-		{
-			onChange.run();
-		}
-	}
-
-	void leaveGroup()
-	{
-		if (sync.leaveOwn())
-		{
-			onChange.run();
-		}
-	}
-
 	@Override
 	public void join()
 	{
@@ -792,13 +754,25 @@ class GroupService implements GroupIronmanPanel.Actions
 	@Override
 	public void switchParty()
 	{
-		clientThread.invokeLater(this::switchToGroup);
+		clientThread.invokeLater(() ->
+		{
+			if (member() && sync.switchParty(config.groupSync(), members.group(), config.groupKey()))
+			{
+				onChange.run();
+			}
+		});
 	}
 
 	@Override
 	public void leave()
 	{
-		clientThread.invokeLater(this::leaveGroup);
+		clientThread.invokeLater(() ->
+		{
+			if (sync.leaveOwn())
+			{
+				onChange.run();
+			}
+		});
 	}
 
 	@Override
@@ -816,7 +790,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	@Override
 	public void setQuick(String key, boolean on)
 	{
-		setConfigObject(key, on);
+		setConfig(key, on);
 	}
 
 	/** "Create group key" / "New key": a fresh key. Its creator leads a group with no leader yet. */
@@ -971,13 +945,8 @@ class GroupService implements GroupIronmanPanel.Actions
 		return configManager.getConfiguration(GroupIronmanConfig.GROUP, key);
 	}
 
-	private void setConfig(String key, String value)
-	{
-		configManager.setConfiguration(GroupIronmanConfig.GROUP, key, value);
-	}
-
 	/** For the config writes that are not strings (SharingPrompt's), which ConfigManager stringifies itself. */
-	private void setConfigObject(String key, Object value)
+	private void setConfig(String key, Object value)
 	{
 		configManager.setConfiguration(GroupIronmanConfig.GROUP, key, value);
 	}
@@ -986,7 +955,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	@Override
 	public void optOutAll(boolean out)
 	{
-		setConfigObject(GroupIronmanConfig.KEY_OPT_OUT_ALL, out);
+		setConfig(GroupIronmanConfig.KEY_OPT_OUT_ALL, out);
 	}
 
 	/** What "Copy group key" puts on the clipboard, or null without a key. */
@@ -1022,7 +991,7 @@ class GroupService implements GroupIronmanPanel.Actions
 	@Override
 	public void turnOnSharing()
 	{
-		SharingPrompt.turnOnSharing(this::setConfigObject);
+		SharingPrompt.turnOnSharing(this::setConfig);
 		// The player's own click, as Paste is: joins once, right away, now that sync is on.
 		join();
 	}
@@ -1715,12 +1684,6 @@ class GroupService implements GroupIronmanPanel.Actions
 		presence.online().forEach((name, world) -> roster.seen(name, new LastSeen(now, world, false)));
 	}
 
-	/** Who in the group is online and where, as the game shows it; {@link GamePresence#UNKNOWN} logged out. */
-	GamePresence presence()
-	{
-		return presence;
-	}
-
 	/** Client thread. Re-reads {@link #presence} and, when it changed, tells the panel and the event engine. */
 	private void refreshPresence()
 	{
@@ -1844,29 +1807,17 @@ class GroupService implements GroupIronmanPanel.Actions
 	/** Client thread. Run energy, special attack and location fire no StatChanged; poll the cheap ints. */
 	private void pollStats(GroupOutbox.Switches s)
 	{
-		int run = client.getEnergy() / 100;
-		int spec = client.getVarpValue(VarPlayerID.SA_ENERGY) / 10;
-		int world = client.getWorld();
-		WorldPoint at = position();
-		int region = at == null ? 0 : at.getRegionID();
-		int x = at == null ? 0 : at.getX();
-		int y = at == null ? 0 : at.getY();
-		int plane = at == null ? 0 : at.getPlane();
+		WorldPoint here = position();
+		WorldPoint at = here == null ? new WorldPoint(0, 0, 0) : here;
 		MemberStatus status = MemberStatus.fromGame(client.getVarbitValue(VarbitID.PRAYER_ALLACTIVE),
 			client.getVarpValue(VarPlayerID.POISON), client.getVarpValue(VarPlayerID.DISEASE))
 			.withPet(followerName()).withTask(slayerTask());
-		if (run != lastRun || spec != lastSpec || world != lastWorld || region != lastRegion
-			|| plane != lastPlane || Math.abs(x - lastX) + Math.abs(y - lastY) >= MOVE_TILES
-			|| !status.equals(lastStatus))
+		MemberStats live = new MemberStats(Collections.emptyMap(), client.getEnergy() / 100,
+			client.getVarpValue(VarPlayerID.SA_ENERGY) / 10, client.getWorld(), at.getRegionID(), at.getX(), at.getY(),
+			at.getPlane(), status);
+		if (lastLive == null || live.changedFrom(lastLive, MOVE_TILES))
 		{
-			lastStatus = status;
-			lastRun = run;
-			lastSpec = spec;
-			lastWorld = world;
-			lastRegion = region;
-			lastX = x;
-			lastY = y;
-			lastPlane = plane;
+			lastLive = live;
 			statsDirty = true;
 		}
 		if (ticksSinceStats >= STATS_HEARTBEAT_TICKS)
@@ -2085,41 +2036,40 @@ class GroupService implements GroupIronmanPanel.Actions
 	 */
 	private void notData(String name, VvgGroupIronmanMessage message)
 	{
-		GovernanceSync g = governance;
 		String payload = message.getPayload();
-		if (ActivityCodec.isActivity(payload))
+		switch (GroupCodec.kind(gson, payload))
 		{
-			receiveActivity(name, payload);
-			return;
+			case ActivityCodec.KIND:
+				receiveActivity(name, payload);
+				return;
+			case BoardBeacon.KIND:
+				if (BoardBeacon.valid(gson, payload))
+				{
+					boardBeacon.heard(now());
+				}
+				return;
+			case GroupCodec.POSTED:
+				List<String> posted = GroupCodec.posted(gson, payload);
+				if (posted == null)
+				{
+					return;
+				}
+				ifSet(events, e -> e.claimed(posted));
+				break;
+			default:
+				GovernanceSync g = governance;
+				MemberProgressBook book = progress;
+				if (g == null || !g.receive(name, payload))
+				{
+					if (book == null || !book.receive(name, payload))
+					{
+						log.debug("ignored unreadable group payload from {}", message.getMemberId());
+						return;
+					}
+					onChange.run();
+				}
 		}
-		if (BoardBeacon.isBeacon(payload))
-		{
-			if (BoardBeacon.valid(gson, payload))
-			{
-				boardBeacon.heard(now());
-			}
-			return;
-		}
-		if (g != null && GovernanceSync.isGovernance(payload) && g.receive(name, payload))
-		{
-			roster.heard(name, now());
-			return;
-		}
-		MemberProgressBook book = progress;
-		if (book != null && MemberProgressCodec.isProgress(payload) && book.receive(name, payload) != null)
-		{
-			roster.heard(name, now());
-			onChange.run();
-			return;
-		}
-		List<String> posted = GroupCodec.posted(gson, payload);
-		if (posted != null)
-		{
-			receivePosted(posted);
-			roster.heard(name, now());
-			return;
-		}
-		log.debug("ignored unreadable group payload from {}", message.getMemberId());
+		roster.heard(name, now());
 	}
 
 	/** Game tick, connected: roles, settings and this member's announce, whichever changed. */
@@ -2187,12 +2137,6 @@ class GroupService implements GroupIronmanPanel.Actions
 			saveCache();
 		}
 		return true;
-	}
-
-	/** A member's client posted these game broadcasts: this one never posts them too. */
-	private void receivePosted(List<String> keys)
-	{
-		ifSet(events, e -> e.claimed(keys));
 	}
 
 	private void memberStorage(StorageChange change)
@@ -2286,8 +2230,7 @@ class GroupService implements GroupIronmanPanel.Actions
 			skills.put(skill.getName(), new MemberStats.Level(client.getRealSkillLevel(skill),
 				client.getBoostedSkillLevel(skill)));
 		}
-		MemberStats stats = new MemberStats(skills, lastRun, lastSpec, lastWorld, lastRegion, lastX, lastY, lastPlane,
-			lastStatus);
+		MemberStats stats = lastLive.withSkills(skills);
 		String me = localName();
 		boolean changed = !stats.equals(roster.allStats().get(me));
 		roster.putStats(me, stats);
@@ -2718,20 +2661,6 @@ class GroupService implements GroupIronmanPanel.Actions
 	Filepath dataFile(String name) throws Exception
 	{
 		return dataDirectory.call().joinSegment(name);
-	}
-
-	/** True once the group cache (roster, the leader's shared webhooks) has been read at startup. */
-	boolean cacheLoaded()
-	{
-		return cacheLoaded;
-	}
-
-	// ---- The Shopping tab ----
-
-	/** Members' boss bests and quests, or null when not running. */
-	MemberProgressBook progress()
-	{
-		return progress;
 	}
 
 	/** Everyone's shared bests and quests, this player's own included, for the panel. */

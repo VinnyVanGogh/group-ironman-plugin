@@ -67,7 +67,7 @@ public class ActivityPrivacyTest
 		GroupIronmanConfig defaults = new GroupIronmanConfig()
 		{
 		};
-		EventSettings s = EventSettings.from(defaults);
+		EventSettings s = Shorthand.events(defaults);
 		for (GroupEvent.Type t : EnumSet.of(GroupEvent.Type.ACTIVITY_START, GroupEvent.Type.ACTIVITY_WAVE,
 			GroupEvent.Type.ACTIVITY_COMPLETE, GroupEvent.Type.ACTIVITY_DEATH))
 		{
@@ -86,18 +86,18 @@ public class ActivityPrivacyTest
 		GroupIronmanConfig defaults = new GroupIronmanConfig()
 		{
 		};
-		Map<String, Long> group = GroupSettingsSchema.seed(defaults);
+		Map<String, Long> group = Shorthand.seed(defaults);
 		group.put(GroupSettingsSchema.discordKey(GroupEvent.Type.ACTIVITY_WAVE), 1L);
 		GroupSettings doc = GroupSettings.next(null, group, "Leader", GroupSigner.Identity.create(), 1_000L);
 		GroupSettingsSchema.Resolved leader = new GroupSettingsSchema.Resolved(defaults, doc);
-		assertTrue(EventSettings.from(defaults, leader, MemberPrefs.NONE).discord
+		assertTrue(Shorthand.events(defaults, leader, MemberPrefs.NONE).discord
 			.contains(GroupEvent.Type.ACTIVITY_WAVE));
 		MemberPrefs noWaves = new MemberPrefs(false, EnumSet.of(GroupEvent.Type.ACTIVITY_WAVE),
 			EnumSet.noneOf(GroupEvent.Type.class));
-		assertFalse(EventSettings.from(defaults, leader, noWaves).discord.contains(GroupEvent.Type.ACTIVITY_WAVE));
+		assertFalse(Shorthand.events(defaults, leader, noWaves).discord.contains(GroupEvent.Type.ACTIVITY_WAVE));
 		MemberPrefs nothing = new MemberPrefs(true, EnumSet.noneOf(GroupEvent.Type.class),
 			EnumSet.noneOf(GroupEvent.Type.class));
-		assertFalse(EventSettings.from(defaults, leader, nothing).discord.contains(GroupEvent.Type.ACTIVITY_WAVE));
+		assertFalse(Shorthand.events(defaults, leader, nothing).discord.contains(GroupEvent.Type.ACTIVITY_WAVE));
 	}
 
 	@Test

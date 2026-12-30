@@ -40,7 +40,7 @@ public class ProgressViewTest
 	public void ownFiguresJoinTheBookAndNobodyElseIsInvented()
 	{
 		ProgressView v = view();
-		assertEquals(Arrays.asList("GIM1", "GIM2"), new ArrayList<>(v.members()));
+		assertEquals(200, v.achievements("GIM2").questPoints());
 		assertEquals(70.0, v.bests("GIM1").get("Zulrah"), 0.0);
 		assertTrue(v.bests("Nobody").isEmpty());
 		assertNull(v.achievements("GIM1"));

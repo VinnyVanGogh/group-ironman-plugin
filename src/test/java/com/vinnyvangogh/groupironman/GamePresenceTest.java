@@ -41,7 +41,7 @@ public class GamePresenceTest
 	{
 		GamePresence game = twoOfFive();
 		assertTrue(game.known());
-		assertEquals(GamePresence.Source.CHANNEL, game.source());
+		assertEquals(GamePresence.Source.CHANNEL, game.source);
 		assertEquals(GamePresence.State.ONLINE, game.state("GroupOtt"));
 		assertEquals(615, game.world("GroupOtt"));
 		assertEquals(GamePresence.State.ONLINE, game.state("groupship"));
@@ -70,7 +70,7 @@ public class GamePresenceTest
 	{
 		Map<String, Integer> friends = worlds("GroupOtt", 615, "GroupArk", 0, "Someone Else", 420);
 		GamePresence game = GamePresence.read(ROSTER, null, friends);
-		assertEquals(GamePresence.Source.FRIENDS, game.source());
+		assertEquals(GamePresence.Source.FRIENDS, game.source);
 		assertEquals(GamePresence.State.ONLINE, game.state("GroupOtt"));
 		assertEquals(615, game.world("GroupOtt"));
 		assertEquals(GamePresence.State.OFFLINE, game.state("GroupArk"));
@@ -80,7 +80,7 @@ public class GamePresenceTest
 		assertEquals(GamePresence.State.UNKNOWN, game.state("Someone Else"));
 		assertEquals(worlds("GroupOtt", 615), game.online());
 
-		assertEquals(GamePresence.Source.CHANNEL, GamePresence.read(ROSTER, worlds("GroupShip", 303), friends).source());
+		assertEquals(GamePresence.Source.CHANNEL, GamePresence.read(ROSTER, worlds("GroupShip", 303), friends).source);
 		// Without the roster, friends cannot tell who is in the group.
 		assertFalse(GamePresence.read(GroupMembers.UNKNOWN, null, friends).known());
 	}

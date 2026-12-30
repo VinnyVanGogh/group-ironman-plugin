@@ -53,7 +53,7 @@ public class SlayerTaskTest
 	{
 		assertEquals("Task: —", SlayerTask.UNKNOWN.line());
 		assertFalse(SlayerTask.UNKNOWN.known());
-		assertEquals(SlayerTask.UNKNOWN, MemberStatus.NONE.task());
+		assertEquals(SlayerTask.UNKNOWN, Shorthand.NO_STATUS.task());
 	}
 
 	@Test
@@ -66,7 +66,7 @@ public class SlayerTaskTest
 	@Test
 	public void taskSurvivesTheWire()
 	{
-		MemberStatus s = MemberStatus.NONE.withTask(SlayerTask.of("MAGIC AXES", 113, KRYSTILIA));
+		MemberStatus s = Shorthand.NO_STATUS.withTask(SlayerTask.of("MAGIC AXES", 113, KRYSTILIA));
 		assertEquals(s.task(), roundTrip(s).task());
 		assertEquals("Task: 113 Magic axes (Krystilia)", roundTrip(s).task().line());
 	}
@@ -74,16 +74,16 @@ public class SlayerTaskTest
 	@Test
 	public void noTaskSurvivesTheWireAsNoTaskNotAsUnknown()
 	{
-		MemberStatus s = MemberStatus.NONE.withTask(SlayerTask.NONE);
+		MemberStatus s = Shorthand.NO_STATUS.withTask(SlayerTask.NONE);
 		assertEquals("No task", roundTrip(s).task().line());
 	}
 
 	@Test
 	public void aSenderFromBeforeTasksDecodesAsUnknown()
 	{
-		String wire = GroupCodec.encodeStats(GSON, stats(MemberStatus.NONE));
+		String wire = GroupCodec.encodeStats(GSON, stats(Shorthand.NO_STATUS));
 		assertFalse(wire.contains("\"sa\""));
-		assertEquals(SlayerTask.UNKNOWN, roundTrip(MemberStatus.NONE).task());
+		assertEquals(SlayerTask.UNKNOWN, roundTrip(Shorthand.NO_STATUS).task());
 	}
 
 	@Test

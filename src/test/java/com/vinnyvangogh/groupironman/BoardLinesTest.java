@@ -32,7 +32,7 @@ public class BoardLinesTest
 		stats.put("Sam", new MemberStats(Collections.emptyMap(), 100, 100, 302, 0));
 		stats.put("Jo", new MemberStats(Collections.emptyMap(), 100, 100, 330, 0));
 		BoardLines.Self me = new BoardLines.Self("Alex", false, 301, NOW - 120_000);
-		String lines = BoardLines.lines(roster, heard, stats, me, NOW);
+		String lines = Shorthand.boardLines(roster, heard, stats, me, NOW);
 		assertEquals(String.join("\n",
 			BoardLines.OFFLINE + " **Alex** last seen <t:" + (NOW - 120_000) / 1000 + ":R> on world 301",
 			BoardLines.OFFLINE + " **Jo** last seen <t:" + (NOW - Presence.ONLINE_MS - 60_000) / 1000 + ":R> on world 330",
@@ -40,7 +40,7 @@ public class BoardLinesTest
 			BoardLines.ONLINE + " **Sam** online (world 302)"), lines);
 
 		BoardLines.Self hopped = new BoardLines.Self("Alex", true, 444, 0);
-		assertTrue(BoardLines.lines(roster, heard, stats, hopped, NOW)
+		assertTrue(Shorthand.boardLines(roster, heard, stats, hopped, NOW)
 			.startsWith(BoardLines.ONLINE + " **Alex** online (world 444)"));
 	}
 
@@ -55,7 +55,7 @@ public class BoardLinesTest
 		stats.put("GroupShip", new MemberStats(Collections.emptyMap(), 100, 100, 303, 0));
 		stats.put("GroupArk", new MemberStats(Collections.emptyMap(), 100, 100, 330, 0));
 		BoardLines.Self me = new BoardLines.Self("GroupShip", true, 303, 0);
-		String lines = BoardLines.lines(GamePresenceTest.ROSTER, heard, stats, me, GamePresenceTest.twoOfFive(), NOW);
+		String lines = Shorthand.boardLines(GamePresenceTest.ROSTER, heard, stats, me, GamePresenceTest.twoOfFive(), NOW);
 		assertEquals(String.join("\n",
 			// Heard 30 seconds ago, but the game says logged out: the game wins.
 			BoardLines.OFFLINE + " **GroupArk** last seen <t:" + (NOW - 30_000) / 1000 + ":R> on world 330",
@@ -86,7 +86,7 @@ public class BoardLinesTest
 		// Seen on the channel after their client was last heard: the newer world wins.
 		seen.put("GroupArk", new LastSeen(NOW - 60_000, 331, false));
 		BoardLines.Self me = new BoardLines.Self("GroupShip", true, 303, 0);
-		String lines = BoardLines.lines(GamePresenceTest.ROSTER, heard, seen, stats, me,
+		String lines = Shorthand.boardLines(GamePresenceTest.ROSTER, heard, seen, stats, me,
 			GamePresenceTest.twoOfFive(), NOW);
 		assertEquals(String.join("\n",
 			BoardLines.OFFLINE + " **GroupArk** last seen " + t(NOW - 60_000) + " on world 331",
@@ -115,7 +115,7 @@ public class BoardLinesTest
 		seen.put("GroupOtt", new LastSeen(logout - 600, 615, false));
 		seen.put("GroupShip", new LastSeen(logout - 600, 303, true));
 		BoardLines.Self me = new BoardLines.Self("GroupShip", false, 303, logout);
-		String lines = BoardLines.lines(GamePresenceTest.ROSTER, heard, seen, stats, me, GamePresence.UNKNOWN,
+		String lines = Shorthand.boardLines(GamePresenceTest.ROSTER, heard, seen, stats, me, GamePresence.UNKNOWN,
 			NOW);
 		assertEquals(String.join("\n",
 			BoardLines.OFFLINE + " **GroupArk** last seen " + t(NOW - 7_200_000) + " on world 330",
@@ -125,7 +125,7 @@ public class BoardLinesTest
 			BoardLines.OFFLINE + " **GroupShip** last seen " + t(logout) + " on world 303",
 			BoardLines.UNKNOWN + " **GroupTrashy** unknown",
 			"*" + BoardLines.STALE + " (as of " + t(logout) + ")*"), lines);
-		assertEquals(lines, BoardLines.lines(GamePresenceTest.ROSTER, heard, seen, stats, me, GamePresence.UNKNOWN,
+		assertEquals(lines, Shorthand.boardLines(GamePresenceTest.ROSTER, heard, seen, stats, me, GamePresence.UNKNOWN,
 			NOW + 3_600_000));
 	}
 
@@ -134,7 +134,7 @@ public class BoardLinesTest
 	{
 		Map<String, Long> heard = Collections.singletonMap("GroupArk", NOW - 1_000);
 		BoardLines.Self me = new BoardLines.Self("GroupShip", false, 303, NOW - 5_000);
-		String lines = BoardLines.lines(GamePresenceTest.ROSTER, heard, Collections.emptyMap(),
+		String lines = Shorthand.boardLines(GamePresenceTest.ROSTER, heard, Collections.emptyMap(),
 			Collections.emptyMap(), me, GamePresence.UNKNOWN, NOW);
 		assertFalse(lines, lines.contains(BoardLines.STALE));
 		assertTrue(lines.contains(BoardLines.ONLINE + " **GroupArk** online"));
@@ -149,13 +149,13 @@ public class BoardLinesTest
 		before.seen("GroupShip", new LastSeen(NOW - 60_000, 303, true));
 		before.seen("GroupShip", new LastSeen(NOW - 120_000, 0, false));
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		LastSeen ship = after.lastSeen().get("GroupShip");
 		assertEquals(NOW - 60_000, ship.at);
 		assertEquals(303, ship.world);
 		assertTrue(ship.plugin);
 
-		String lines = BoardLines.lines(GroupMembers.UNKNOWN, after.lastHeard(), after.lastSeen(),
+		String lines = Shorthand.boardLines(GroupMembers.UNKNOWN, after.lastHeard(), after.lastSeen(),
 			after.allStats(), null, GamePresence.UNKNOWN, NOW);
 		assertEquals(String.join("\n",
 			BoardLines.UNKNOWN + " **GroupOtt** last seen " + t(NOW - 3_600_000) + " on world 615"
@@ -169,7 +169,7 @@ public class BoardLinesTest
 	{
 		GroupRoster before = new GroupRoster();
 		before.heard("Sam", NOW);
-		JsonObject old = GSON.fromJson(GroupCache.write(GSON, before), JsonObject.class);
+		JsonObject old = GSON.fromJson(Shorthand.writeCache(GSON, before), JsonObject.class);
 		old.remove("seen");
 		GroupRoster after = new GroupRoster();
 		assertTrue(GroupCache.read(GSON, GSON.toJson(old), after));
@@ -190,7 +190,7 @@ public class BoardLinesTest
 	public void beforeTheChannelLoadsMembersWithoutThePluginAreUnknown()
 	{
 		BoardLines.Self me = new BoardLines.Self("GroupShip", true, 303, 0);
-		String lines = BoardLines.lines(GamePresenceTest.ROSTER, Collections.emptyMap(), Collections.emptyMap(), me,
+		String lines = Shorthand.boardLines(GamePresenceTest.ROSTER, Collections.emptyMap(), Collections.emptyMap(), me,
 			GamePresence.UNKNOWN, NOW);
 		assertTrue(lines, lines.contains(BoardLines.UNKNOWN + " **GroupOtt** unknown"));
 		assertFalse(lines.contains(BoardLines.NO_PLUGIN));
@@ -204,7 +204,7 @@ public class BoardLinesTest
 			GamePresenceTest.worlds("GroupOtt", 615, "GroupShip", 303), null);
 		assertEquals(BoardLines.ONLINE + " **GroupOtt** online (world 615)" + BoardLines.NO_PLUGIN + "\n"
 			+ BoardLines.ONLINE + " **GroupShip** online (world 303)",
-			BoardLines.lines(GroupMembers.UNKNOWN, Collections.emptyMap(), Collections.emptyMap(), me, game, NOW));
+			Shorthand.boardLines(GroupMembers.UNKNOWN, Collections.emptyMap(), Collections.emptyMap(), me, game, NOW));
 	}
 
 	@Test
@@ -213,8 +213,8 @@ public class BoardLinesTest
 		Map<String, Long> heard = Collections.singletonMap("Sam", NOW);
 		BoardLines.Self me = new BoardLines.Self("Alex", true, 301, 0);
 		assertEquals(BoardLines.ONLINE + " **Alex** online (world 301)\n" + BoardLines.ONLINE + " **Sam** online",
-			BoardLines.lines(GroupMembers.UNKNOWN, heard, Collections.emptyMap(), me, NOW));
-		assertEquals("", BoardLines.lines(GroupMembers.UNKNOWN, Collections.emptyMap(), Collections.emptyMap(), null,
+			Shorthand.boardLines(GroupMembers.UNKNOWN, heard, Collections.emptyMap(), me, NOW));
+		assertEquals("", Shorthand.boardLines(GroupMembers.UNKNOWN, Collections.emptyMap(), Collections.emptyMap(), null,
 			NOW));
 	}
 
@@ -237,7 +237,7 @@ public class BoardLinesTest
 			new GroupIronmanConfig()
 			{
 			}.discordOnlineStatus());
-		assertFalse("the board is not a post", EventSettings.from(new GroupIronmanConfig()
+		assertFalse("the board is not a post", Shorthand.events(new GroupIronmanConfig()
 		{
 			@Override
 			public OnlineStatus discordOnlineStatus()

@@ -130,7 +130,6 @@ public class PlayerCompareContractTest
 		assertFalse(compare.installed());
 		assertTrue(compare.receive(incoming("ready")));
 		assertTrue(compare.installed());
-		assertEquals("1.0.0", compare.version());
 		assertTrue(compare.receive(incoming("request")));
 	}
 

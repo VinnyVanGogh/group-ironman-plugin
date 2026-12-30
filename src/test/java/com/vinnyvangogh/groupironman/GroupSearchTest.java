@@ -31,15 +31,15 @@ public class GroupSearchTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("Alex", new BankSnapshot(NOW - TimeUnit.HOURS.toMillis(2), items(SHARK, 120, COAL, 5)));
-		roster.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 5), items(WHIP, 1)));
+		roster.putCarried("Sam", Shorthand.carried(items(SHARK, 5), items(WHIP, 1)));
 		roster.putStorage(new StorageChange(NOW - 60_000 * 3, "Sam", items(SHARK, 1), items(), items(SHARK, 40)));
 
-		List<String> hits = GroupSearch.search("shark", roster.searchSources(), ITEMS, NOW);
+		List<String> hits = Shorthand.search("shark", roster.searchSources(), ITEMS, NOW);
 		assertEquals(Collections.singletonList(
 			"Shark: Alex bank 120 (2h ago), Sam inventory 5, Group storage 40 (3m ago)"), hits);
 
 		assertEquals(Collections.singletonList("Abyssal whip: Sam equipped 1"),
-			GroupSearch.search("WHIP", roster.searchSources(), ITEMS, NOW));
+			Shorthand.search("WHIP", roster.searchSources(), ITEMS, NOW));
 	}
 
 	@Test
@@ -48,7 +48,7 @@ public class GroupSearchTest
 		List<GroupSearch.Source> sources = Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", items(PRAYER_POT_4, 10, PRAYER_POT_3, 2, SHARK, 1), 0));
 		assertEquals(Arrays.asList("Prayer potion(3): Alex bank 2 (100d ago)", "Prayer potion(4): Alex bank 10 (100d ago)"),
-			GroupSearch.search("prayer pot", sources, ITEMS, NOW));
+			Shorthand.search("prayer pot", sources, ITEMS, NOW));
 	}
 
 	@Test
@@ -56,9 +56,9 @@ public class GroupSearchTest
 	{
 		List<GroupSearch.Source> sources = Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", items(SHARK, 1), 0));
-		assertTrue(GroupSearch.search("s", sources, ITEMS, NOW).isEmpty());
-		assertTrue(GroupSearch.search("  ", sources, ITEMS, NOW).isEmpty());
-		assertTrue(GroupSearch.search(null, sources, ITEMS, NOW).isEmpty());
+		assertTrue(Shorthand.search("s", sources, ITEMS, NOW).isEmpty());
+		assertTrue(Shorthand.search("  ", sources, ITEMS, NOW).isEmpty());
+		assertTrue(Shorthand.search(null, sources, ITEMS, NOW).isEmpty());
 	}
 
 	@Test
@@ -66,6 +66,6 @@ public class GroupSearchTest
 	{
 		List<GroupSearch.Source> sources = Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", items(SHARK, 1), 0));
-		assertTrue(GroupSearch.search("dragon", sources, ITEMS, NOW).isEmpty());
+		assertTrue(Shorthand.search("dragon", sources, ITEMS, NOW).isEmpty());
 	}
 }

@@ -52,14 +52,14 @@ public class ItemNameBookTest
 		counts.put(11334, 886);
 		counts.put(10129, 1);
 		ItemLookup lookup = lookup();
-		PanelModel.cells(counts, lookup, "", false);
+		Shorthand.cells(counts, lookup, "", false);
 		names.put(11334, "Dragon pickaxe");
 		names.put(10129, "Rune pouch");
-		for (PanelModel.ItemCell c : PanelModel.cells(counts, lookup, "", false))
+		for (PanelModel.ItemCell c : Shorthand.cells(counts, lookup, "", false))
 		{
 			assertFalse(c.tooltip(), c.tooltip().contains("item "));
 		}
-		assertTrue(PanelModel.cells(counts, lookup, "", false).stream()
+		assertTrue(Shorthand.cells(counts, lookup, "", false).stream()
 			.anyMatch(c -> c.tooltip().equals("886 x Dragon pickaxe")));
 	}
 

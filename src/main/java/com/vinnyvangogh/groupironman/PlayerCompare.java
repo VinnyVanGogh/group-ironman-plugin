@@ -83,11 +83,6 @@ final class PlayerCompare
 		return installed;
 	}
 
-	String version()
-	{
-		return version;
-	}
-
 	void send(String name, Map<String, Object> data)
 	{
 		bus.accept(new PluginMessage(NAMESPACE, name, data));

@@ -14,31 +14,22 @@ import java.util.*;
  * <p>Immutable. Each editor is held with the public key the leader saw in
  * their announce, so an editor's settings are checked against that key.
  */
-final class GroupRoles
+final class GroupRoles extends Signed
 {
 	/** Plenty for a group of five; caps what a document can make a client hold. */
 	static final int MAX_EDITORS = 16;
 
 	/** {@link GroupMembers#key} of the group name. */
 	final String group;
-	final long version;
-	final long at;
-	final String leader;
-	final String leaderKey;
 	/** Display name to public key, sorted so the signed text is stable. */
 	final Map<String, String> editors;
-	final String signature;
 
 	GroupRoles(String group, long version, long at, String leader, String leaderKey, Map<String, String> editors,
 		String signature)
 	{
+		super(version, at, leader, leaderKey, signature);
 		this.group = group;
-		this.version = version;
-		this.at = at;
-		this.leader = leader;
-		this.leaderKey = leaderKey;
 		this.editors = Collections.unmodifiableMap(new TreeMap<>(editors));
-		this.signature = signature;
 	}
 
 	/** Version 1, with {@code leader} as leader and no editors. */
@@ -56,7 +47,7 @@ final class GroupRoles
 		{
 			next.put(GroupMembers.display(name), key);
 		}
-		return signed(group, version + 1, Math.max(now, at), leader, id, next);
+		return signed(group, version + 1, Math.max(now, at), by, id, next);
 	}
 
 	private static GroupRoles signed(String group, long version, long at, String leader, GroupSigner.Identity id,
@@ -66,6 +57,7 @@ final class GroupRoles
 		return new GroupRoles(group, version, at, leader, id.publicKey(), editors, id.sign(unsigned.canonical()));
 	}
 
+	@Override
 	String canonical()
 	{
 		StringBuilder eds = new StringBuilder();
@@ -73,19 +65,19 @@ final class GroupRoles
 		{
 			eds.append(GroupSigner.canonical(e.getKey(), e.getValue()));
 		}
-		return GroupSigner.canonical("gimu-roles", 1, group, version, at, leader, leaderKey, eds);
+		return GroupSigner.canonical("gimu-roles", 1, group, version, at, by, byKey, eds);
 	}
 
 	/** Signed by the key it names as the leader's, and well formed. */
+	@Override
 	boolean verify()
 	{
-		return version >= 1 && !leader.isEmpty() && editors.size() <= MAX_EDITORS
-			&& GroupSigner.verify(leaderKey, canonical(), signature);
+		return editors.size() <= MAX_EDITORS && super.verify();
 	}
 
 	boolean isLeader(String name)
 	{
-		return GroupMembers.key(leader).equals(GroupMembers.key(name));
+		return GroupMembers.key(by).equals(GroupMembers.key(name));
 	}
 
 	/** The key {@code name} was made editor with, or null when not an editor. */
@@ -109,6 +101,6 @@ final class GroupRoles
 		{
 			return false;
 		}
-		return isLeader(name) ? key.equals(leaderKey) : key.equals(editorKey(name));
+		return isLeader(name) ? key.equals(byKey) : key.equals(editorKey(name));
 	}
 }

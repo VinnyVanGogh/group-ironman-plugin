@@ -41,7 +41,7 @@ public class MemberStatusTest
 	public void antipoisonImmunityIsNotPoison()
 	{
 		MemberStatus s = MemberStatus.fromGame(0, -40, 0);
-		assertFalse(s.poisoned());
+		assertFalse(s.poisonHits() > 0);
 		assertTrue(s.chips().isEmpty());
 	}
 
@@ -69,7 +69,7 @@ public class MemberStatusTest
 	{
 		MemberStatus s = MemberStatus.of(true, 12, false, true);
 		assertEquals(s, roundTrip(s));
-		assertEquals(MemberStatus.NONE, roundTrip(MemberStatus.NONE));
+		assertEquals(Shorthand.NO_STATUS, roundTrip(Shorthand.NO_STATUS));
 	}
 
 	@Test
@@ -82,7 +82,7 @@ public class MemberStatusTest
 	@Test
 	public void absurdPoisonIsClamped()
 	{
-		String json = GroupCodec.encodeStats(GSON, stats(MemberStatus.NONE)).replace("\"ps\":0", "\"ps\":999999999");
+		String json = GroupCodec.encodeStats(GSON, stats(Shorthand.NO_STATUS)).replace("\"ps\":0", "\"ps\":999999999");
 		assertEquals(MemberStatus.MAX_POISON_HITS, GroupCodec.decode(GSON, json).stats.status().poisonHits());
 	}
 
@@ -90,7 +90,7 @@ public class MemberStatusTest
 	public void prayerBarShowsOnOffOrNothing()
 	{
 		assertEquals(1, prayerBar(MemberStatus.of(true, 0, false, false)).on);
-		assertEquals(0, prayerBar(MemberStatus.NONE).on);
+		assertEquals(0, prayerBar(Shorthand.NO_STATUS).on);
 		assertEquals(-1, prayerBar(MemberStatus.UNKNOWN).on);
 		assertTrue(prayerBar(MemberStatus.of(true, 0, false, false)).tooltip().contains("prayer ON"));
 	}
@@ -98,19 +98,19 @@ public class MemberStatusTest
 	@Test
 	public void petSurvivesTheWireAndNoPetStaysEmpty()
 	{
-		MemberStatus s = MemberStatus.NONE.withPet("Callisto cub");
+		MemberStatus s = Shorthand.NO_STATUS.withPet("Callisto cub");
 		assertEquals("Callisto cub", roundTrip(s).pet());
-		assertEquals("", roundTrip(MemberStatus.NONE).pet());
-		assertFalse(GroupCodec.encodeStats(GSON, stats(MemberStatus.NONE)).contains("\"pt\""));
+		assertEquals("", roundTrip(Shorthand.NO_STATUS).pet());
+		assertFalse(GroupCodec.encodeStats(GSON, stats(Shorthand.NO_STATUS)).contains("\"pt\""));
 	}
 
 	@Test
 	public void petNameIsTidied()
 	{
-		assertEquals("", MemberStatus.NONE.withPet(null).pet());
-		assertEquals("Hellpuppy", MemberStatus.NONE.withPet("<col=ff0000>Hellpuppy</col> ").pet());
-		assertEquals(MemberStatus.MAX_PET_NAME, MemberStatus.NONE.withPet("x".repeat(500)).pet().length());
-		assertFalse(MemberStatus.NONE.equals(MemberStatus.NONE.withPet("Rocky")));
+		assertEquals("", Shorthand.NO_STATUS.withPet(null).pet());
+		assertEquals("Hellpuppy", Shorthand.NO_STATUS.withPet("<col=ff0000>Hellpuppy</col> ").pet());
+		assertEquals(MemberStatus.MAX_PET_NAME, Shorthand.NO_STATUS.withPet("x".repeat(500)).pet().length());
+		assertFalse(Shorthand.NO_STATUS.equals(Shorthand.NO_STATUS.withPet("Rocky")));
 	}
 
 	private static PanelModel.Bar prayerBar(MemberStatus status)

@@ -64,7 +64,7 @@ public class EventWatchersTest
 		assertEquals("Scythe of vitur (uncharged)", e.text);
 		assertEquals(12, e.number);
 		assertEquals("Theatre of Blood; with Sam +1 other", e.detail);
-		assertTrue(e.isBig());
+		assertTrue(e.type.big);
 		silentWhenOff(GroupEvent.Type.RAID_UNIQUE, "Alex found something special: Scythe of vitur (uncharged)");
 	}
 
@@ -108,7 +108,7 @@ public class EventWatchersTest
 	public void aClueBelowTheThresholdIsDroppedByTheRouter()
 	{
 		GroupEvent clue = GroupEvent.of(GroupEvent.Type.CLUE, NOW, "Alex").text("easy").number(10).build();
-		EventSettings s = new EventSettings(EventFixtures.all(), EventFixtures.none(), 0, 0, 1, 7, false, 1_000,
+		EventSettings s = Shorthand.events(EventFixtures.all(), EventFixtures.none(), 0, 0, 1, 7, false, 1_000,
 			100, 5, EnumSet.noneOf(GroupEvent.Category.class), 20);
 		assertNull(EventRouter.threshold(clue, s, new FakeItems()));
 	}
@@ -233,7 +233,7 @@ public class EventWatchersTest
 		GroupEvent e = only();
 		assertEquals(GroupEvent.Type.HC_LIFE_LOST, e.type);
 		assertEquals(2, e.number);
-		assertTrue(e.isBig());
+		assertTrue(e.type.big);
 		out.clear();
 		poll();
 		assertTrue(out.isEmpty());

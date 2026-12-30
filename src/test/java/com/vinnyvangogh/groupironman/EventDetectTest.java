@@ -155,8 +155,6 @@ public class EventDetectTest
 			.world(302).number(GroupEvent.LIFE_LOST).build();
 		assertEquals("died at Vorkath, killed by Vorkath (world 302). The group lost a life.",
 			EventText.describe(e, items));
-		assertTrue(e.isBig());
-		assertFalse(GroupEvent.of(GroupEvent.Type.DEATH, NOW, "Alex").build().isBig());
 	}
 
 	@Test

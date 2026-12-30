@@ -50,16 +50,16 @@ public class SyncReminderTest
 	public void bannerIsHiddenUntilShownAndOffersOnlyTheOverlayJoinEntry()
 	{
 		SyncReminder r = new SyncReminder(null);
-		assertFalse(r.shown());
+		assertFalse(r.shown);
 		assertFalse(hasJoin(r));
 		r.show(true);
-		assertTrue(r.shown());
+		assertTrue(r.shown);
 		assertTrue(hasJoin(r));
 		assertEquals(MenuAction.RUNELITE_OVERLAY, r.getMenuEntries().get(0).getMenuAction());
 		r.show(true);
 		assertEquals(1, r.getMenuEntries().size());
 		r.show(false);
-		assertFalse(r.shown());
+		assertFalse(r.shown);
 		assertFalse(hasJoin(r));
 	}
 

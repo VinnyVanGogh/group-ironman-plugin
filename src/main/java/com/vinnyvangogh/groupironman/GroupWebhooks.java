@@ -15,29 +15,21 @@ import java.util.*;
  * whose cache was lost still publishes a version newer than what members hold. Turning sharing off is a new version
  * with no webhooks, which is how members' copies are cleared on the next sync.
  */
-final class GroupWebhooks
+final class GroupWebhooks extends Signed
 {
 	/** Longer than any Discord webhook link; a longer field is dropped as not one. */
 	static final int MAX_URL = 300;
 
 	final String group;
-	final long version;
-	final long at;
-	final String by;
-	final String byKey;
 	final boolean shared;
 	/** Empty when not {@link #shared}; otherwise all seven, each URL a Discord webhook link or empty. */
 	final Map<Webhook, Webhooks.Setting> settings;
-	final String signature;
 
 	GroupWebhooks(String group, long version, long at, String by, String byKey, boolean shared,
 		Map<Webhook, Webhooks.Setting> settings, String signature)
 	{
+		super(version, at, by, byKey, signature);
 		this.group = group;
-		this.version = version;
-		this.at = at;
-		this.by = by;
-		this.byKey = byKey;
 		this.shared = shared;
 		Map<Webhook, Webhooks.Setting> s = new EnumMap<>(Webhook.class);
 		if (shared)
@@ -45,7 +37,6 @@ final class GroupWebhooks
 			s.putAll(settings);
 		}
 		this.settings = Collections.unmodifiableMap(s);
-		this.signature = signature;
 	}
 
 	/**
@@ -103,6 +94,7 @@ final class GroupWebhooks
 		return true;
 	}
 
+	@Override
 	String canonical()
 	{
 		StringBuilder hooks = new StringBuilder();
@@ -112,18 +104,6 @@ final class GroupWebhooks
 			hooks.append(GroupSigner.canonical(e.getKey().name(), s.url, s.mode.name(), s.name));
 		}
 		return GroupSigner.canonical("gimu-webhooks", 1, group, version, at, by, byKey, shared ? 1 : 0, hooks);
-	}
-
-	/** Signed by the key it names; whether that key is the leader's is {@link GroupGovernance}'s check. */
-	boolean verify()
-	{
-		return version >= 1 && !by.isEmpty() && GroupSigner.verify(byKey, canonical(), signature);
-	}
-
-	/** The total order every client uses to pick one document: version, then save time, then signature. */
-	boolean newerThan(GroupWebhooks other)
-	{
-		return other == null || GroupSettings.newer(version, at, signature, other.version, other.at, other.signature);
 	}
 
 	@Override

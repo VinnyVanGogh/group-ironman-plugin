@@ -2,6 +2,8 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.List;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Group storage minimums the player typed in, and which of them a storage
@@ -16,20 +18,15 @@ import java.util.List;
  * until storage is back at or above it, so every later visit does not repeat
  * the same notification.
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 final class LowStock
 {
+	@RequiredArgsConstructor
 	static final class Alert
 	{
 		final String item;
 		final int have;
 		final int minimum;
-
-		Alert(String item, int have, int minimum)
-		{
-			this.item = item;
-			this.have = have;
-			this.minimum = minimum;
-		}
 
 		String message()
 		{
@@ -45,12 +42,6 @@ final class LowStock
 	private final Set<String> alerted = new HashSet<>();
 	/** Whether any storage state has been checked since these rules were made. */
 	private boolean primed;
-
-	private LowStock(Map<String, Integer> minimums, Map<String, String> displayNames)
-	{
-		this.minimums = minimums;
-		this.displayNames = displayNames;
-	}
 
 	/** Lines that do not read as "name: number" with a positive number are ignored. */
 	static LowStock parse(String text)

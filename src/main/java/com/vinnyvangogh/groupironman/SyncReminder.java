@@ -21,7 +21,7 @@ final class SyncReminder extends OverlayPanel
 		+ " it in the GIM Utilities panel.";
 
 	/** Set on the client thread each tick; read by render. */
-	private volatile boolean shown;
+	volatile boolean shown;
 	private volatile boolean drawn;
 
 	/** The owning plugin: RuneLite's overlay renderer ties an overlay's Shift + right-click entries to its plugin. */
@@ -52,11 +52,6 @@ final class SyncReminder extends OverlayPanel
 		{
 			getMenuEntries().removeIf(e -> JOIN.equals(e.getOption()));
 		}
-	}
-
-	boolean shown()
-	{
-		return shown;
 	}
 
 	boolean drawn()

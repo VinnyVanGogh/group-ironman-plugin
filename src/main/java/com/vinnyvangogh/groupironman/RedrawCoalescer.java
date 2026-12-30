@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.function.LongSupplier;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Folds a burst of redraw requests into one run, and at most one run per
@@ -12,6 +13,7 @@ import java.util.function.LongSupplier;
  * while a run is pending are dropped (the run reads the newest state), and the
  * next run waits until {@code gapMs} after the last one.
  */
+@RequiredArgsConstructor
 final class RedrawCoalescer
 {
 	/** Runs {@code task} after {@code delayMs}. */
@@ -20,9 +22,6 @@ final class RedrawCoalescer
 		void schedule(Runnable task, long delayMs);
 	}
 
-	/** Runs the task at once on the caller's thread, ignoring the delay: tests that check what a tab shows. */
-	static final Scheduler DIRECT = (task, delayMs) -> task.run();
-
 	private final long gapMs;
 	private final LongSupplier clock;
 	private final Scheduler scheduler;
@@ -30,14 +29,6 @@ final class RedrawCoalescer
 	private boolean pending;
 	private boolean ran;
 	private long lastRun;
-
-	RedrawCoalescer(long gapMs, LongSupplier clock, Scheduler scheduler, Runnable task)
-	{
-		this.gapMs = gapMs;
-		this.clock = clock;
-		this.scheduler = scheduler;
-		this.task = task;
-	}
 
 	/** Asks for a run; one already waiting covers this request. */
 	void request()

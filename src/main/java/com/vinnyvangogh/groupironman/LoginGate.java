@@ -1,5 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.GameState;
 
 /**
@@ -18,6 +19,7 @@ import net.runelite.api.GameState;
  * </ul>
  * <p>{@link LoginBurst} is the net under all of this. Client thread only.
  */
+@RequiredArgsConstructor
 final class LoginGate
 {
 	/** Ticks after a login before variables are read: the login's burst of values has settled by then. */
@@ -34,14 +36,6 @@ final class LoginGate
 	private long account = NO_ACCOUNT;
 	private int varWait = -1;
 	private int settle = -1;
-
-	LoginGate(ProgressTracker progress, EventWatchers watchers, LoginBurst own, LoginBurst broadcasts)
-	{
-		this.progress = progress;
-		this.watchers = watchers;
-		this.own = own;
-		this.broadcasts = broadcasts;
-	}
 
 	/** Every state but in the game: the next values may be another account's. */
 	static boolean endsSession(GameState state)

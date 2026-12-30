@@ -40,12 +40,6 @@ final class ColosseumModifiers
 	{
 	}
 
-	/** Every varbit read, for the engine's change check. */
-	static int[] varbits()
-	{
-		return LEVEL_VARBITS.clone();
-	}
-
 	/** "Mantimayhem II, Myopia I", in name order; empty when none chosen. */
 	static String describe(IntUnaryOperator varbit)
 	{

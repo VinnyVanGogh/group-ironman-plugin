@@ -49,10 +49,10 @@ public class PanelModelTest
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Alex", NOW - MIN);
 		roster.putStats("Alex", stats(302, 12850));
-		roster.putCarried("Alex", new GroupCodec.Carried(items(SHARK, 20), items(WHIP, 1)));
+		roster.putCarried("Alex", Shorthand.carried(items(SHARK, 20), items(WHIP, 1)));
 		roster.putExtras("Alex", new MemberExtras(items(COAL, 100), items(), items(SHARK, 4), NOW - 120 * MIN));
 
-		PanelModel.MemberCard c = PanelModel.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW).get(0);
+		PanelModel.MemberCard c = Shorthand.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW).get(0);
 		assertEquals("Alex", c.name);
 		assertTrue(c.online);
 		assertEquals("Online - W302, Lumbridge", c.status);
@@ -86,7 +86,7 @@ public class PanelModelTest
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Sam", NOW - 2 * 60 * MIN);
 		roster.putStats("Sam", stats(303, 12338));
-		PanelModel.MemberCard c = PanelModel.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW).get(0);
+		PanelModel.MemberCard c = Shorthand.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW).get(0);
 		assertFalse(c.online);
 		assertEquals("Offline - last seen W303, Draynor, 2h ago", c.status);
 		assertFalse("the last stats are kept", c.skills.isEmpty());
@@ -97,7 +97,7 @@ public class PanelModelTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Me", NOW);
-		List<PanelModel.MemberCard> cards = PanelModel.members(roster, Arrays.asList("Alex", "Me", "Zed"), REGIONS,
+		List<PanelModel.MemberCard> cards = Shorthand.members(roster, Arrays.asList("Alex", "Me", "Zed"), REGIONS,
 			ITEMS, "me", NOW);
 		assertEquals(3, cards.size());
 		assertEquals("Me", cards.get(0).name);
@@ -148,7 +148,7 @@ public class PanelModelTest
 
 	private static PanelModel.ItemGroup inventory(GroupRoster roster, String name)
 	{
-		for (PanelModel.MemberCard c : PanelModel.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW))
+		for (PanelModel.MemberCard c : Shorthand.members(roster, Collections.emptyList(), REGIONS, ITEMS, "Me", NOW))
 		{
 			if (c.name.equals(name))
 			{
@@ -179,7 +179,7 @@ public class PanelModelTest
 		}
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Alex", NOW - MIN);
-		roster.putCarried("Alex", new GroupCodec.Carried(items(COINS, 5000, PRAYER_POT_4, 14), items(), slots(pairs)));
+		roster.putCarried("Alex", Shorthand.carried(items(COINS, 5000, PRAYER_POT_4, 14), items(), slots(pairs)));
 
 		List<PanelModel.ItemCell> cells = inventory(roster, "Alex").items;
 		assertEquals(28, cells.size());
@@ -203,7 +203,7 @@ public class PanelModelTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Alex", NOW - MIN);
-		roster.putCarried("Alex", new GroupCodec.Carried(items(PRAYER_POT_4, 14), items()));
+		roster.putCarried("Alex", Shorthand.carried(items(PRAYER_POT_4, 14), items()));
 		List<PanelModel.ItemCell> cells = inventory(roster, "Alex").items;
 		assertEquals(1, cells.size());
 		assertEquals(14, cells.get(0).quantity);
@@ -216,12 +216,12 @@ public class PanelModelTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.heard("Sam", NOW - MIN);
-		roster.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 10), items(), slots(NOTED_SHARK, 10)));
+		roster.putCarried("Sam", Shorthand.carried(items(SHARK, 10), items(), slots(NOTED_SHARK, 10)));
 		PanelModel.ItemCell cell = inventory(roster, "Sam").items.get(0);
 		assertEquals(NOTED_SHARK, cell.id);
 		assertEquals(10, cell.quantity);
 
-		PanelModel.FindRow row = PanelModel.find("shark", roster, ITEMS, NOW).get(0);
+		PanelModel.FindRow row = Shorthand.find("shark", roster, ITEMS, NOW).get(0);
 		assertEquals(SHARK, row.itemId);
 		assertEquals("Shark - 10 in Sam's inventory", row.text);
 	}
@@ -236,7 +236,7 @@ public class PanelModelTest
 		roster.heard("bob", NOW - MIN);
 		roster.heard("Alice", NOW - 120 * MIN);
 		roster.heard("Yan", NOW - 120 * MIN);
-		List<PanelModel.MemberCard> cards = PanelModel.members(roster, Arrays.asList("carl", "Me", "Abe"), REGIONS,
+		List<PanelModel.MemberCard> cards = Shorthand.members(roster, Arrays.asList("carl", "Me", "Abe"), REGIONS,
 			ITEMS, "me", NOW);
 		List<String> names = new java.util.ArrayList<>();
 		cards.forEach(c -> names.add(c.name));
@@ -259,14 +259,14 @@ public class PanelModelTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("Alex", new BankSnapshot(NOW - 2 * 60 * MIN, items(SHARK, 100, WHIP, 2, COAL, 5)));
-		PanelModel.BankCard b = PanelModel.banks(roster, ITEMS, "", NOW).get(0);
+		PanelModel.BankCard b = Shorthand.banks(roster, ITEMS, "", NOW).get(0);
 		// 100 x 800 + 2 x 1,500,000 + 5 x 150 = 3,080,750
 		assertEquals("107 items, 3.08M gp, seen 2h ago", b.summary);
 		assertEquals("107 items, 3,080,750 gp, seen 2h ago", b.exact);
 		assertEquals(Arrays.asList(WHIP, SHARK, COAL),
 			Arrays.asList(b.items.get(0).id, b.items.get(1).id, b.items.get(2).id));
 
-		PanelModel.BankCard filtered = PanelModel.banks(roster, ITEMS, "shark", NOW).get(0);
+		PanelModel.BankCard filtered = Shorthand.banks(roster, ITEMS, "shark", NOW).get(0);
 		assertEquals(1, filtered.items.size());
 		assertEquals(SHARK, filtered.items.get(0).id);
 		assertEquals("the summary stays the whole bank", b.summary, filtered.summary);
@@ -285,14 +285,14 @@ public class PanelModelTest
 	public void findRowsNameTheItemCountAndPlace()
 	{
 		GroupRoster roster = new GroupRoster();
-		roster.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 5), items()));
+		roster.putCarried("Sam", Shorthand.carried(items(SHARK, 5), items()));
 		roster.putStorage(new StorageChange(NOW - 3 * MIN, "Sam", items(), items(SHARK, 1), items(SHARK, 40)));
-		List<PanelModel.FindRow> rows = PanelModel.find("shark", roster, ITEMS, NOW);
+		List<PanelModel.FindRow> rows = Shorthand.find("shark", roster, ITEMS, NOW);
 		assertEquals("Shark - 5 in Sam's inventory", rows.get(0).text);
 		assertEquals("", rows.get(0).ago);
 		assertEquals("Shark - 40 in group storage", rows.get(1).text);
 		// From Sam's side his own things read "your".
-		assertEquals("Shark - 5 in your inventory", PanelModel.find("shark", roster, ITEMS, NOW, "sam").get(0).text);
+		assertEquals("Shark - 5 in your inventory", Shorthand.find("shark", roster, ITEMS, NOW, "sam").get(0).text);
 		assertEquals("3m ago", rows.get(1).ago);
 	}
 
@@ -303,7 +303,7 @@ public class PanelModelTest
 		GroupRoster roster = new GroupRoster();
 		roster.putStorage(new StorageChange(NOW - 3 * MIN, "Sam", items(FakeItems.COINS, 40_000), items(),
 			items(FakeItems.COINS, 450_001)));
-		PanelModel.FindRow row = PanelModel.find("coins", roster, ITEMS, NOW).get(0);
+		PanelModel.FindRow row = Shorthand.find("coins", roster, ITEMS, NOW).get(0);
 		assertEquals("Coins - 450K in group storage", row.text);
 		assertEquals("Coins - 450,001 in group storage", row.tooltip);
 		assertEquals("the icon is the stack's own pile", 450_001, row.quantity);
@@ -324,11 +324,11 @@ public class PanelModelTest
 		roster.putStorage(new StorageChange(NOW - 2 * MIN, "Sam", items(FakeItems.COINS, 5), items(),
 			items(FakeItems.COINS, 450_001)));
 		PanelModel.StorageView all = PanelModel.storage(roster, ITEMS, "Me", GridFilter.NONE, NOW);
-		PanelModel.StorageView sharks = PanelModel.storage(roster, ITEMS, "Me", GridFilter.of("shark"), NOW);
+		PanelModel.StorageView sharks = PanelModel.storage(roster, ITEMS, "Me", Shorthand.filter("shark"), NOW);
 		assertEquals(2, all.log.size());
 		assertEquals("only the visit that touched a shark, cut to the shark", 1, sharks.log.size());
 		assertEquals("Sam took 2 Shark", sharks.log.get(0).text);
-		assertEquals(0, PanelModel.storage(roster, ITEMS, "Me", GridFilter.of("zzzzz"), NOW).log.size());
+		assertEquals(0, PanelModel.storage(roster, ITEMS, "Me", Shorthand.filter("zzzzz"), NOW).log.size());
 	}
 
 	@Test

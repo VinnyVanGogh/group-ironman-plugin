@@ -97,7 +97,7 @@ public class MemberCardContainersTest
 	/** The Board's own card: a basket in slot 1, logs after it, a whip worn. */
 	private static GroupCodec.Carried carried(Map<SkillingContainer, GroupCodec.Held> contents)
 	{
-		return new GroupCodec.Carried(items(FakeItems.LOG_BASKET, 1, FakeItems.YEW_LOGS, 2),
+		return Shorthand.carried(items(FakeItems.LOG_BASKET, 1, FakeItems.YEW_LOGS, 2),
 			items(FakeItems.WHIP, 1), slots(FakeItems.LOG_BASKET, 1, FakeItems.YEW_LOGS, 1, FakeItems.YEW_LOGS, 1),
 			contents);
 	}
@@ -137,10 +137,10 @@ public class MemberCardContainersTest
 		GroupCodec.Carried sent = carried(basketOf(19, items(FakeItems.YEW_LOGS, 14, FakeItems.LOGS, 5)));
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, GroupCodec.encodeCarried(GSON, sent));
 		assertEquals(GroupCodec.Kind.CARRIED, d.kind);
-		assertEquals(19, d.carried.inside(SkillingContainer.LOG_BASKET));
+		assertEquals(19, Shorthand.inside(d.carried, SkillingContainer.LOG_BASKET));
 		assertEquals(items(FakeItems.YEW_LOGS, 14, FakeItems.LOGS, 5),
 			d.carried.contents.get(SkillingContainer.LOG_BASKET).items);
-		assertEquals(-1, d.carried.inside(SkillingContainer.FISH_BARREL));
+		assertEquals(-1, Shorthand.inside(d.carried, SkillingContainer.FISH_BARREL));
 		assertEquals(sent.slots.size(), d.carried.slots.size());
 	}
 
@@ -149,7 +149,7 @@ public class MemberCardContainersTest
 	{
 		GroupCodec.Carried sent = carried(basketOf(19, items(FakeItems.YEW_LOGS, 19)));
 		JsonObject now = GSON.fromJson(GroupCodec.encodeCarried(GSON, sent), JsonObject.class);
-		JsonObject before = GSON.fromJson(GroupCodec.encodeCarried(GSON, sent.inventory, sent.worn, sent.slots),
+		JsonObject before = GSON.fromJson(Shorthand.encodeCarried(GSON, sent.inventory, sent.worn, sent.slots),
 			JsonObject.class);
 		assertTrue(now.has("cc"));
 		now.remove("cc");
@@ -160,7 +160,7 @@ public class MemberCardContainersTest
 	@Test
 	public void aMessageFromAnOldBuildHasNoNumbers()
 	{
-		String old = GroupCodec.encodeCarried(GSON, items(FakeItems.LOG_BASKET, 1), items(),
+		String old = Shorthand.encodeCarried(GSON, items(FakeItems.LOG_BASKET, 1), items(),
 			slots(FakeItems.LOG_BASKET, 1));
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, old);
 		assertTrue(d.carried.contents.isEmpty());
@@ -177,7 +177,7 @@ public class MemberCardContainersTest
 			+ "\"LOG_BASKET\":{\"n\":7,\"i\":[1515,7]}}}";
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, json);
 		assertEquals(Collections.singleton(SkillingContainer.LOG_BASKET), d.carried.contents.keySet());
-		assertEquals(7, d.carried.inside(SkillingContainer.LOG_BASKET));
+		assertEquals(7, Shorthand.inside(d.carried, SkillingContainer.LOG_BASKET));
 		assertEquals("a garbled cc is no container known", 0,
 			GroupCodec.decode(GSON, "{\"v\":1,\"k\":\"carried\",\"cc\":[1,2]}").carried.contents.size());
 	}
@@ -288,7 +288,7 @@ public class MemberCardContainersTest
 		SwingDriver.onEdt(() ->
 		{
 			GroupRoster roster = new GroupRoster();
-			roster.putCarried(SELF, new GroupCodec.Carried(items(FakeItems.SHARK, 1), items(), slots(FakeItems.SHARK, 1)));
+			roster.putCarried(SELF, Shorthand.carried(items(FakeItems.SHARK, 1), items(), slots(FakeItems.SHARK, 1)));
 			int silhouettes = 0;
 			for (GroupIronmanPanel.SmallItem cell : render(roster))
 			{
@@ -336,8 +336,8 @@ public class MemberCardContainersTest
 	@Test
 	public void silhouetteSpritesAreTheGamesEquipmentSlotSprites()
 	{
-		assertEquals(net.runelite.api.SpriteID.EQUIPMENT_SLOT_HEAD, WornSlotIcons.sprite(0));
-		assertEquals(net.runelite.api.SpriteID.EQUIPMENT_SLOT_WEAPON, WornSlotIcons.sprite(WEAPON_SLOT));
-		assertEquals(-1, WornSlotIcons.sprite(6));
+		assertEquals(net.runelite.api.SpriteID.EQUIPMENT_SLOT_HEAD, (int) WornSlotIcons.SPRITES.getOrDefault(0, -1));
+		assertEquals(net.runelite.api.SpriteID.EQUIPMENT_SLOT_WEAPON, (int) WornSlotIcons.SPRITES.getOrDefault(WEAPON_SLOT, -1));
+		assertEquals(-1, (int) WornSlotIcons.SPRITES.getOrDefault(6, -1));
 	}
 }

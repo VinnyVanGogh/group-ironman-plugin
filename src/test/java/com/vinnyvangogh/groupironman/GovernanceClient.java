@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import static org.junit.Assert.assertTrue;
 
 /**
  * One simulated client for the governance tests: its config store, its group cache file, what it sent, and its
@@ -75,7 +74,6 @@ class GovernanceClient
 		sync.flush(prefs);
 		for (String payload : outbox)
 		{
-			assertTrue(GovernanceSync.isGovernance(payload));
 			for (GovernanceClient o : others)
 			{
 				o.sync.receive(name, payload);

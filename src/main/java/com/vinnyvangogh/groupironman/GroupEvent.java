@@ -1,6 +1,9 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
+import lombok.experimental.Accessors;
 
 /**
  * One group event: a member's drop, collection log slot, pet, death, storage
@@ -21,17 +24,13 @@ import java.util.*;
 final class GroupEvent
 {
 	/** Which Discord webhook override an event goes to, and its embed colour. */
+	@RequiredArgsConstructor
 	enum Category
 	{
 		DROPS(0xF1C40F), DEATHS(0xC0392B), STORAGE(0xB8860B), PROGRESS(0x2ECC71), GROUP(0x3498DB),
 		ACTIVITIES(0x9B59B6);
 
 		final int colour;
-
-		Category(int colour)
-		{
-			this.colour = colour;
-		}
 	}
 
 	/** What an event must carry to be worth showing. */
@@ -48,6 +47,7 @@ final class GroupEvent
 	 * Storage kinds have no code that is ever sent: every receiver derives them
 	 * from the storage change it already gets.
 	 */
+	@RequiredArgsConstructor
 	enum Type
 	{
 		DROP("d", Category.DROPS, Need.ITEMS, false),
@@ -115,14 +115,6 @@ final class GroupEvent
 		final Need need;
 		/** Worth the configured Discord mention. */
 		final boolean big;
-
-		Type(String code, Category category, Need need, boolean big)
-		{
-			this.code = code;
-			this.category = category;
-			this.need = need;
-			this.big = big;
-		}
 
 		/** Null for a code this build does not know. */
 		static Type of(String code)
@@ -257,12 +249,6 @@ final class GroupEvent
 		}
 	}
 
-	/** Worth the Discord mention: a pet, a 99 or max total, a Hardcore group life lost. */
-	boolean isBig()
-	{
-		return type.big || type == Type.DEATH && number == LIFE_LOST;
-	}
-
 	/** The same event seen twice, e.g. once live and once in a resend. */
 	boolean sameAs(GroupEvent o)
 	{
@@ -271,12 +257,8 @@ final class GroupEvent
 			&& number == o.number;
 	}
 
-	/** "Vorkath dropped 2 x Dragon bones" or "new collection log slot, Draconic visage". */
-	String describe(ItemLookup lookup)
-	{
-		return EventText.describe(this, lookup);
-	}
-
+	@Setter
+	@Accessors(fluent = true)
 	static final class Builder
 	{
 		private final Type type;
@@ -297,66 +279,6 @@ final class GroupEvent
 			this.type = type;
 			this.at = at;
 			this.member = member;
-		}
-
-		Builder member(String v)
-		{
-			member = v;
-			return this;
-		}
-
-		Builder text(String v)
-		{
-			text = v;
-			return this;
-		}
-
-		Builder items(Map<Integer, Integer> v)
-		{
-			items = v;
-			return this;
-		}
-
-		Builder taken(Map<Integer, Integer> v)
-		{
-			taken = v;
-			return this;
-		}
-
-		Builder number(long v)
-		{
-			number = v;
-			return this;
-		}
-
-		Builder detail(String v)
-		{
-			detail = v;
-			return this;
-		}
-
-		Builder world(int v)
-		{
-			world = v;
-			return this;
-		}
-
-		Builder location(String v)
-		{
-			location = v;
-			return this;
-		}
-
-		Builder previous(long v)
-		{
-			previous = v;
-			return this;
-		}
-
-		Builder broadcast(boolean v)
-		{
-			broadcast = v;
-			return this;
 		}
 
 		GroupEvent build()

@@ -14,7 +14,7 @@ public class RegionNamesTest
 	public void theBundledTableLoadsAndKnowsLumbridge()
 	{
 		RegionNames names = RegionNames.load();
-		assertTrue("the table should have hundreds of regions, has " + names.size(), names.size() > 500);
+		assertTrue("the table should have hundreds of regions, has " + names.names.size(), names.names.size() > 500);
 		assertEquals("Lumbridge", names.name(12850));
 		assertEquals("Varrock", names.name(12853));
 		assertEquals("Grand Exchange", names.name(12598));
@@ -79,13 +79,13 @@ public class RegionNamesTest
 		RegionNames names = RegionNames.load();
 		RegionNames hand = RegionNames.parse(resource("regions.txt"));
 		RegionNames generated = RegionNames.parse(resource("regions-generated.txt"));
-		assertTrue(generated.size() > 0);
-		for (int id : generated.ids())
+		assertTrue(generated.names.size() > 0);
+		for (int id : generated.names.keySet())
 		{
 			String expected = hand.name(id) != null ? hand.name(id) : generated.name(id);
 			assertEquals("region " + id, expected, names.name(id));
 		}
-		for (int id : hand.ids())
+		for (int id : hand.names.keySet())
 		{
 			assertEquals("region " + id, hand.name(id), names.describe(id));
 		}
@@ -179,6 +179,6 @@ public class RegionNamesTest
 		assertEquals("City", names.name(2));
 		assertEquals("Dungeon", names.name(3));
 		assertEquals("Bad", names.name(4));
-		assertEquals(4, names.size());
+		assertEquals(4, names.names.size());
 	}
 }

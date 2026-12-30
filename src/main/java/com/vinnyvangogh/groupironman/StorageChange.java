@@ -1,6 +1,8 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.Map;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 
 /**
  * One visit to group storage by one member: what they took, what they
@@ -10,6 +12,8 @@ import java.util.Map;
  * list, never read from the payload, so a peer cannot attribute a change to
  * somebody else.
  */
+@Getter
+@Accessors(fluent = true)
 final class StorageChange
 {
 	/** Shown beside a visit this client kept to itself (Board 2026-11-13). */
@@ -19,6 +23,7 @@ final class StorageChange
 	private final String member;
 	private final Map<Integer, Integer> took;
 	private final Map<Integer, Integer> deposited;
+	/** Storage contents after the visit. */
 	private final Map<Integer, Integer> after;
 	/** False for this player's own visit made while "Share group storage changes" was off: logged, never sent. */
 	private final boolean shared;
@@ -40,40 +45,9 @@ final class StorageChange
 		this.shared = shared;
 	}
 
-	long at()
-	{
-		return at;
-	}
-
-	String member()
-	{
-		return member;
-	}
-
-	Map<Integer, Integer> took()
-	{
-		return took;
-	}
-
-	Map<Integer, Integer> deposited()
-	{
-		return deposited;
-	}
-
-	/** Storage contents after the visit. */
-	Map<Integer, Integer> after()
-	{
-		return after;
-	}
-
 	boolean isEmpty()
 	{
 		return took.isEmpty() && deposited.isEmpty();
-	}
-
-	boolean shared()
-	{
-		return shared;
 	}
 
 	StorageChange withMember(String name)

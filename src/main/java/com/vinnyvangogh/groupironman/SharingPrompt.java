@@ -62,17 +62,6 @@ final class SharingPrompt
 		}
 	}
 
-	/** What the card shows. Posting to Discord is Discord Runner's own switch, so the card has one button. */
-	static final class Card
-	{
-		final boolean sharing;
-
-		Card(boolean sharing)
-		{
-			this.sharing = sharing;
-		}
-	}
-
 	/** "Turn on sharing": exactly {@link #SHARING_KEYS}, each set to true through {@code set}. */
 	static void turnOnSharing(BiConsumer<String, Object> set)
 	{
@@ -103,28 +92,22 @@ final class SharingPrompt
 		openFor = null;
 	}
 
-	/** The card to draw now, or null for none. */
-	Card card(Settings s)
+	/** Whether to draw the card now. */
+	boolean shows(Settings s)
 	{
-		if (s.key.isEmpty() || s.key.equals(dismissedFor))
+		if (s == null || s.key.isEmpty() || s.key.equals(dismissedFor))
 		{
-			return null;
+			return false;
 		}
 		if (s.sync && !s.anyShare)
 		{
 			openFor = s.key;
 		}
-		if (!s.key.equals(openFor))
-		{
-			return null;
-		}
-		Card card = new Card(!s.allSharing);
-		if (!card.sharing)
+		if (s.allSharing)
 		{
 			// Done: a later change to one switch does not bring it back.
 			openFor = null;
-			return null;
 		}
-		return card;
+		return s.key.equals(openFor);
 	}
 }

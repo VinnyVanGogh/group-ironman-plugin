@@ -2,6 +2,7 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Sends each event to the outputs whose switch for its kind is on, after the
@@ -13,45 +14,17 @@ import java.util.function.Consumer;
  * member's own client is the one that posts it (if they turned Discord on),
  * so a group with everyone posting still posts each event once.
  */
+@RequiredArgsConstructor
 final class EventRouter
 {
 	private final Consumer<GroupEvent> discord;
 	private final Consumer<GroupEvent> overlay;
 	private final Consumer<GroupEvent> digest;
+	/**
+	 * The sidebar Log tab. It takes every event that passes the thresholds, yours and members', whichever Discord and
+	 * overlay switches are on (Board 2026-11-10): the Log has no switch of its own.
+	 */
 	private final Consumer<GroupEvent> log;
-
-	EventRouter(Consumer<GroupEvent> discord, Consumer<GroupEvent> overlay)
-	{
-		this(discord, overlay, e ->
-		{
-		});
-	}
-
-	/**
-	 * {@code digest} takes this player's own events for the daily digest. It
-	 * is a separate output: an event can post now and be in tonight's digest,
-	 * and a ticked digest never holds an instant post back.
-	 */
-	EventRouter(Consumer<GroupEvent> discord, Consumer<GroupEvent> overlay, Consumer<GroupEvent> digest)
-	{
-		this(discord, overlay, digest, e ->
-		{
-		});
-	}
-
-	/**
-	 * {@code log} is the sidebar Log tab. It takes every event that passes the
-	 * thresholds, yours and members', whichever Discord and overlay switches
-	 * are on (Board 2026-11-10): the Log has no switch of its own.
-	 */
-	EventRouter(Consumer<GroupEvent> discord, Consumer<GroupEvent> overlay, Consumer<GroupEvent> digest,
-		Consumer<GroupEvent> log)
-	{
-		this.discord = discord;
-		this.overlay = overlay;
-		this.digest = digest;
-		this.log = log;
-	}
 
 	/** {@code own}: this player's event, from this client; false for a member's from the party. */
 	void route(GroupEvent event, boolean own, EventSettings settings, ItemLookup lookup)

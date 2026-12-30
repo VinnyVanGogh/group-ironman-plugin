@@ -38,7 +38,7 @@ public class GroupPageCompanionsUiTest
 		GimPanelFixture.Scene s = GimPanelFixture.groupScene();
 		s.shoppingInstalled = shopping;
 		s.compareInstalled = compare;
-		s.gear = GearTab.empty(GimPanelFixture.SELF, 12850, new FakeItems());
+		s.gear = Shorthand.gearView(GimPanelFixture.SELF, 12850, new FakeItems());
 		return s;
 	}
 

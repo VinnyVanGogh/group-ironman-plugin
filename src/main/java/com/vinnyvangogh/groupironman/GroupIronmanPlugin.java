@@ -149,7 +149,6 @@ public class GroupIronmanPlugin extends Plugin
 
 	private GroupIronmanPanel panel;
 	private NavigationButton navButton;
-	private SidebarButton sidebar;
 
 	@Provides
 	GroupIronmanConfig provideConfig(ConfigManager configManager)
@@ -182,14 +181,11 @@ public class GroupIronmanPlugin extends Plugin
 			.priority(9)
 			.panel(panel)
 			.build();
-		final NavigationButton button = navButton;
-		sidebar = new SidebarButton(() -> clientToolbar.addNavigation(button),
-			() -> clientToolbar.removeNavigation(button));
 		group.startUp(this::redraw, this::getPluginDirectory, this::openOwnSettings);
 		events.startUp(group);
 		eventBus.register(events);
 		events.greetRunner();
-		sidebar.startUp();
+		clientToolbar.addNavigation(navButton);
 		redraw();
 
 		// Installed or turned on mid-session: no LOGGED_IN is coming, so say it now.
@@ -318,8 +314,7 @@ public class GroupIronmanPlugin extends Plugin
 		group.shutDown();
 		partyDataService.unsubscribe(this, PartyDataType.values());
 		markers.clear();
-		sidebar.shutDown();
-		sidebar = null;
+		clientToolbar.removeNavigation(navButton);
 		panel = null;
 		navButton = null;
 	}

@@ -39,12 +39,6 @@ final class WornSlotIcons
 	{
 	}
 
-	/** The silhouette sprite for an equipment slot, or -1 for none. */
-	static int sprite(int slot)
-	{
-		return SPRITES.getOrDefault(slot, -1);
-	}
-
 	/** The grey a silhouette pixel of no brightness at all is lifted to. */
 	private static final int LIFT = 96;
 

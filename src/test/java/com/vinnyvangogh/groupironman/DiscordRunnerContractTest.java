@@ -175,7 +175,7 @@ public class DiscordRunnerContractTest
 	@Test
 	public void settingsWithTheLeadersSharedWebhooks()
 	{
-		EventSettings s = new EventSettings(EnumSet.of(GroupEvent.Type.DROP, GroupEvent.Type.LEVEL_UP,
+		EventSettings s = Shorthand.events(EnumSet.of(GroupEvent.Type.DROP, GroupEvent.Type.LEVEL_UP,
 			GroupEvent.Type.GRAVESTONE_EXPIRING), EnumSet.noneOf(GroupEvent.Type.class), 100_000, 50_000, 1, 7, true,
 			0, 100, 5, EnumSet.of(GroupEvent.Category.DROPS, GroupEvent.Category.PROGRESS), 20);
 		Map<Webhook, Webhooks.Setting> hooks = new EnumMap<>(Webhook.class);
@@ -187,7 +187,7 @@ public class DiscordRunnerContractTest
 			DiscordPosterName.GIM_UTILITIES, ""));
 		hooks.put(Webhook.DEATHS, new Webhooks.Setting("", DiscordPosterName.CUSTOM, "Grim"));
 		GroupWebhooks shared = new GroupWebhooks("group", 1, AT, "Alice", "key", true, hooks, "sig");
-		matches("settings", DiscordRunner.SETTINGS, DiscordRunner.settings(s, 23, 7, 2,
+		matches("settings", DiscordRunner.SETTINGS, Shorthand.runnerSettings(s, 23, 7, 2,
 			new EasterEggs.Settings(true, 1_000_000, 1_000_000), OnlineStatus.LIVE_BOARD, shared));
 	}
 
@@ -198,7 +198,7 @@ public class DiscordRunnerContractTest
 	@Test
 	public void settingsWithTheGroupsHowToPost()
 	{
-		EventSettings s = new EventSettings(EnumSet.of(GroupEvent.Type.DROP), EnumSet.noneOf(GroupEvent.Type.class),
+		EventSettings s = Shorthand.events(EnumSet.of(GroupEvent.Type.DROP), EnumSet.noneOf(GroupEvent.Type.class),
 			100_000, 50_000, 1, 7, true, 0, 100, 5, EnumSet.noneOf(GroupEvent.Category.class), 20);
 		Map<String, Long> values = new TreeMap<>();
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 90L);
@@ -258,7 +258,6 @@ public class DiscordRunnerContractTest
 		Webhooks own = runner.receive(inbound("ready"));
 		assertTrue(runner.installed());
 		assertTrue(runner.posting());
-		assertEquals("1.0.0", runner.runnerVersion());
 		assertNotNull(own);
 		assertEquals("https://discord.com/api/webhooks/333/onlinetoken", own.url(Webhook.ONLINE));
 		assertEquals("Drops falls back to Main", "https://discord.com/api/webhooks/111/maintoken",
@@ -276,7 +275,7 @@ public class DiscordRunnerContractTest
 		bye.put("source", DiscordRunner.RUNNER);
 		Webhooks own = runner.receive(new PluginMessage(DiscordRunner.NAMESPACE, DiscordRunner.BYE, bye));
 		assertFalse(runner.installed());
-		assertFalse(own.any());
+		assertFalse(Shorthand.anyWebhook(own));
 	}
 
 	@Test

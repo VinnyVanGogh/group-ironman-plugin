@@ -28,7 +28,7 @@ public class GovernanceSyncTest
 
 	private static Map<String, Long> levelMin(long level)
 	{
-		Map<String, Long> v = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> v = Shorthand.seed(DEFAULTS);
 		v.put("eventLevelMin", level);
 		return v;
 	}

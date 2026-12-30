@@ -49,7 +49,7 @@ final class DryStreak
 	 */
 	static final long HOLD_MS = 10_000L;
 
-	private final Map<String, Integer> kills = new TreeMap<>();
+	final Map<String, Integer> kills = new TreeMap<>();
 	private final Map<String, GroupEvent> held = new TreeMap<>();
 	private final Map<String, Long> lastKillAt = new TreeMap<>();
 	private final Map<String, Long> uniqueAt = new TreeMap<>();
@@ -58,7 +58,7 @@ final class DryStreak
 	{
 	}
 
-	private static String key(String boss)
+	static String key(String boss)
 	{
 		return boss == null ? "" : boss.trim().toLowerCase(Locale.ROOT);
 	}
@@ -130,11 +130,6 @@ final class DryStreak
 			}
 		}
 		return out;
-	}
-
-	int kills(String boss)
-	{
-		return kills.getOrDefault(key(boss), 0);
 	}
 
 	String save()

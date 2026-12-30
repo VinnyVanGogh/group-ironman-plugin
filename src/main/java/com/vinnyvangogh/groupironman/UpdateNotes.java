@@ -52,17 +52,6 @@ final class UpdateNotes
 	{
 	}
 
-	/**
-	 * What to post on this login, first line first; empty when nothing.
-	 *
-	 * @param lastSeen the stored last-seen version, "" when none
-	 * @param enabled  the "Show update notes" setting
-	 */
-	static List<String> toShow(String lastSeen, boolean enabled)
-	{
-		return toShow(lastSeen, enabled, VERSION);
-	}
-
 	/** As above, for a build whose seen-marker is {@code current} (see {@link #current()}). */
 	static List<String> toShow(String lastSeen, boolean enabled, String current)
 	{
@@ -101,12 +90,6 @@ final class UpdateNotes
 	static String current()
 	{
 		return BUILD.isEmpty() ? VERSION : VERSION + "+" + BUILD;
-	}
-
-	/** Whether this version still has to be stored as seen; true with the setting off too. */
-	static boolean needsRecord(String lastSeen)
-	{
-		return needsRecord(lastSeen, VERSION);
 	}
 
 	static boolean needsRecord(String lastSeen, String current)

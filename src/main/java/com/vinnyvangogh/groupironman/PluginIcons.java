@@ -2,6 +2,7 @@ package com.vinnyvangogh.groupironman;
 
 import java.awt.image.BufferedImage;
 import java.util.Locale;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Skill;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.gameval.SpriteID;
@@ -10,18 +11,12 @@ import net.runelite.client.game.SkillIconManager;
 import net.runelite.client.game.SpriteManager;
 
 /** The Group box's pictures from RuneLite's own managers; all of them cache, so asking every frame is cheap. */
+@RequiredArgsConstructor
 final class PluginIcons implements BoxIcons.Source
 {
 	private final SkillIconManager skills;
 	private final ItemManager items;
 	private final SpriteManager sprites;
-
-	PluginIcons(SkillIconManager skills, ItemManager items, SpriteManager sprites)
-	{
-		this.skills = skills;
-		this.items = items;
-		this.sprites = sprites;
-	}
 
 	@Override
 	public BufferedImage skill(String name)

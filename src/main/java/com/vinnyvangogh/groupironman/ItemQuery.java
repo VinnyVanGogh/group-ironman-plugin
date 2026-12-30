@@ -102,10 +102,4 @@ final class ItemQuery
 		}
 		return true;
 	}
-
-	/** The query as typed, normalized. */
-	String text()
-	{
-		return whole;
-	}
 }

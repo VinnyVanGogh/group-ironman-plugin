@@ -26,15 +26,15 @@ public class BannerAnchorTest
 	@Test
 	public void theStackSitsCentredAboveTheHead()
 	{
-		assertEquals(new Point(400 - 100, 300 - 60), BannerAnchor.place(new Point(400, 300), 1000, 700, 200, 60));
+		assertEquals(new Point(400 - 100, 300 - 60), Shorthand.place(new Point(400, 300), 1000, 700, 200, 60));
 	}
 
 	@Test
 	public void anOffScreenPlayerFallsBackToTopCentre()
 	{
 		Point top = new Point((1000 - 200) / 2, 10);
-		assertEquals(top, BannerAnchor.place(null, 1000, 700, 200, 60));
-		assertEquals(top, BannerAnchor.place(new Point(-5, 300), 1000, 700, 200, 60));
-		assertEquals(top, BannerAnchor.place(new Point(400, 900), 1000, 700, 200, 60));
+		assertEquals(top, Shorthand.place(null, 1000, 700, 200, 60));
+		assertEquals(top, Shorthand.place(new Point(-5, 300), 1000, 700, 200, 60));
+		assertEquals(top, Shorthand.place(new Point(400, 900), 1000, 700, 200, 60));
 	}
 }

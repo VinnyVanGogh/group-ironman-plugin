@@ -56,10 +56,4 @@ enum StatCategory
 		}
 		return s.getType() == HiscoreSkillType.BOSS ? BOSSING : ACTIVITIES;
 	}
-
-	/** Every count this category can show, in the hiscores' own order. Empty for Skilling. */
-	List<String> names()
-	{
-		return Collections.unmodifiableList(NAMES.get(this));
-	}
 }

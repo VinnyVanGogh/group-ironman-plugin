@@ -2,6 +2,8 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.List;
+import lombok.EqualsAndHashCode;
+import lombok.RequiredArgsConstructor;
 
 /**
  * What each tab of the side panel shows, built from {@link GroupRoster}
@@ -36,26 +38,16 @@ final class PanelModel
 
 		Bar(String label, int current, int max)
 		{
-			this(label, current, max, false, null);
+			this(label, current, max, null, -1);
 		}
 
-		Bar(String label, int current, int max, int on)
-		{
-			this(label, current, max, false, null, on);
-		}
-
-		Bar(String label, int current, int max, boolean assumed, String note)
-		{
-			this(label, current, max, assumed, note, -1);
-		}
-
-		Bar(String label, int current, int max, boolean assumed, String note, int on)
+		Bar(String label, int current, int max, String note, int on)
 		{
 			this.on = on;
 			this.label = label;
 			this.current = current;
 			this.max = max;
-			this.assumed = assumed;
+			this.assumed = ASSUMED.equals(note);
 			this.note = note;
 		}
 
@@ -72,18 +64,12 @@ final class PanelModel
 		}
 	}
 
+	@RequiredArgsConstructor
 	static final class SkillCell
 	{
 		final String skill;
 		final int real;
 		final int boosted;
-
-		SkillCell(String skill, int real, int boosted)
-		{
-			this.skill = skill;
-			this.real = real;
-			this.boosted = boosted;
-		}
 
 		/** "99", or "112" when boosted: the grid shows the boosted level like the game does. */
 		String text()
@@ -97,6 +83,9 @@ final class PanelModel
 		}
 	}
 
+	/** Equal when it draws the same, here and in the classes below: what decides a tab needs no redraw. */
+	@RequiredArgsConstructor
+	@EqualsAndHashCode
 	static final class ItemCell
 	{
 		final int id;
@@ -107,70 +96,22 @@ final class PanelModel
 
 		/** What a log basket, fish barrel or coal bag holds, drawn on its slot; -1 when unknown or not one. */
 		final int inside;
-		/** What High Alchemy pays for the whole stack in gp, 0 when unknown: the secondary figure in the tooltip. */
-		final long highAlch;
-
-		ItemCell(int id, String name, long quantity, long value)
-		{
-			this(id, name, quantity, value, -1);
-		}
-
 		/** The items a container holds, by name, when its sender knows each one; empty otherwise. */
 		final List<String> held;
+
 		/** What {@link #held} is worth in gp; 0 when not known or worth nothing. */
 		final long heldValue;
 		/** Whether {@link #heldValue} belongs in the tooltip (a looting bag's contents are its value). */
 		final boolean showHeldValue;
-
-		ItemCell(int id, String name, long quantity, long value, int inside)
-		{
-			this(id, name, quantity, value, inside, 0);
-		}
-
-		ItemCell(int id, String name, long quantity, long value, int inside, long highAlch)
-		{
-			this(id, name, quantity, value, inside, Collections.emptyList(), 0, false, highAlch);
-		}
-
-		ItemCell(int id, String name, long quantity, long value, int inside, List<String> held, long heldValue,
-			boolean showHeldValue)
-		{
-			this(id, name, quantity, value, inside, held, heldValue, showHeldValue, 0);
-		}
-
-		ItemCell(int id, String name, long quantity, long value, int inside, List<String> held, long heldValue,
-			boolean showHeldValue, long highAlch)
-		{
-			this.id = id;
-			this.name = name;
-			this.quantity = quantity;
-			this.value = value;
-			this.inside = inside;
-			this.held = held;
-			this.heldValue = heldValue;
-			this.showHeldValue = showHeldValue;
-			this.highAlch = highAlch;
-		}
+		/** What High Alchemy pays for the whole stack in gp, 0 when unknown: the secondary figure in the tooltip. */
+		final long highAlch;
 
 		/** An empty inventory slot, kept so the items after it stay in their own slots. */
-		static final ItemCell EMPTY = new ItemCell(0, "", 0, 0);
+		static final ItemCell EMPTY = new ItemCell(0, "", 0, 0, -1, Collections.emptyList(), 0, false, 0);
 
 		boolean empty()
 		{
 			return id <= 0;
-		}
-
-		/** Draws the same as {@code o}: same item, stack, value and contents. */
-		boolean sameAs(ItemCell o)
-		{
-			return o != null && id == o.id && quantity == o.quantity && value == o.value && inside == o.inside
-				&& highAlch == o.highAlch && heldValue == o.heldValue && showHeldValue == o.showHeldValue
-				&& name.equals(o.name) && held.equals(o.held);
-		}
-
-		static boolean same(List<ItemCell> a, List<ItemCell> b)
-		{
-			return sameLists(a, b, ItemCell::sameAs);
 		}
 
 		/** "450,001 x Coins": the exact amount, which the icon's own stack text shortens; "Log basket (19 inside)". */
@@ -188,18 +129,14 @@ final class PanelModel
 	}
 
 	/** One titled icon grid inside a member card: "Worn", "Inventory", "Rune pouch", "Quiver". */
+	@RequiredArgsConstructor
 	static final class ItemGroup
 	{
 		final String title;
 		final List<ItemCell> items;
-
-		ItemGroup(String title, List<ItemCell> items)
-		{
-			this.title = title;
-			this.items = items;
-		}
 	}
 
+	@RequiredArgsConstructor
 	static final class MemberCard
 	{
 		final String name;
@@ -229,32 +166,13 @@ final class PanelModel
 		int combat;
 		/** The Slayer task line ("Task: 113 Magic axes (Krystilia)", "No task", "Task: —"), "" when no card stats. */
 		String task = "";
-
-		MemberCard(String name, boolean you, boolean online, String status, List<Bar> bars, List<SkillCell> skills,
-			List<ItemGroup> items, String seedVault, String source)
-		{
-			this(name, you, online, status, bars, skills, items, seedVault, source, null);
-		}
-
-		MemberCard(String name, boolean you, boolean online, String status, List<Bar> bars, List<SkillCell> skills,
-			List<ItemGroup> items, String seedVault, String source, String charges)
-		{
-			this.charges = charges;
-			this.name = name;
-			this.you = you;
-			this.online = online;
-			this.status = status;
-			this.bars = bars;
-			this.skills = skills;
-			this.items = items;
-			this.seedVault = seedVault;
-			this.source = source;
-		}
 	}
 
 	static final String FROM_HISCORES = "from hiscores";
 	static final String ASSUMED = "assumed, not shared";
 
+	@RequiredArgsConstructor
+	@EqualsAndHashCode
 	static final class BankCard
 	{
 		final String member;
@@ -267,35 +185,10 @@ final class PanelModel
 		final List<ItemCell> items;
 		/** Matching stacks left out of {@link #items} by the preview; 0 when everything matching is drawn. */
 		final int hidden;
-
-		BankCard(String member, String summary, String exact, long value, List<ItemCell> items, int hidden)
-		{
-			this.member = member;
-			this.summary = summary;
-			this.exact = exact;
-			this.value = value;
-			this.items = items;
-			this.hidden = hidden;
-		}
-
-		/** Draws the same card as {@code o}: the Banks tab leaves it alone. */
-		boolean sameAs(BankCard o)
-		{
-			return member.equals(o.member) && summary.equals(o.summary) && exact.equals(o.exact)
-				&& hidden == o.hidden && ItemCell.same(items, o.items);
-		}
-
-		/** Whether two Banks tabs draw the same; null is "bank sharing is off". */
-		static boolean same(List<BankCard> a, List<BankCard> b)
-		{
-			if (a == null || b == null)
-			{
-				return a == b;
-			}
-			return sameLists(a, b, BankCard::sameAs);
-		}
 	}
 
+	@RequiredArgsConstructor
+	@EqualsAndHashCode
 	static final class LogRow
 	{
 		/** "You deposited 5 Trout" or "Alex took 40K Coins". */
@@ -303,20 +196,10 @@ final class PanelModel
 		/** {@link #text} with every digit, for its tooltip: "Alex took 40,000 Coins". */
 		final String exact;
 		final String ago;
-
-		LogRow(String text, String exact, String ago)
-		{
-			this.text = text;
-			this.exact = exact;
-			this.ago = ago;
-		}
-
-		boolean sameAs(LogRow o)
-		{
-			return text.equals(o.text) && exact.equals(o.exact) && ago.equals(o.ago);
-		}
 	}
 
+	@RequiredArgsConstructor
+	@EqualsAndHashCode
 	static final class StorageView
 	{
 		/** "Last seen 3m ago, after You saved", or null when storage was never opened. */
@@ -324,40 +207,9 @@ final class PanelModel
 		final long value;
 		final List<ItemCell> items;
 		final List<LogRow> log;
-
-		StorageView(String snapshot, long value, List<ItemCell> items, List<LogRow> log)
-		{
-			this.snapshot = snapshot;
-			this.value = value;
-			this.items = items;
-			this.log = log;
-		}
-
-		/** Draws the same Storage tab as {@code o}; {@code o} may be null (nothing drawn yet). */
-		boolean sameAs(StorageView o)
-		{
-			return o != null && value == o.value && java.util.Objects.equals(snapshot, o.snapshot)
-				&& ItemCell.same(items, o.items) && sameLists(log, o.log, LogRow::sameAs);
-		}
 	}
 
-	/** Same length and {@code same} pair by pair: what decides a panel tab needs no redraw. */
-	static <T> boolean sameLists(List<T> a, List<T> b, java.util.function.BiPredicate<T, T> same)
-	{
-		if (a.size() != b.size())
-		{
-			return false;
-		}
-		for (int i = 0; i < a.size(); i++)
-		{
-			if (!same.test(a.get(i), b.get(i)))
-			{
-				return false;
-			}
-		}
-		return true;
-	}
-
+	@RequiredArgsConstructor
 	static final class FindRow
 	{
 		final int itemId;
@@ -369,30 +221,10 @@ final class PanelModel
 		final String tooltip;
 		/** "2h ago", or "" for live data. */
 		final String ago;
-
-		FindRow(int itemId, long quantity, String text, String tooltip, String ago)
-		{
-			this.itemId = itemId;
-			this.quantity = quantity;
-			this.text = text;
-			this.tooltip = tooltip;
-			this.ago = ago;
-		}
 	}
 
 	private PanelModel()
 	{
-	}
-
-	/**
-	 * One card per member: the in-game roster first, then anyone else this
-	 * client holds data for, in {@link #MEMBER_ORDER}. Offline members keep
-	 * their last stats and items.
-	 */
-	static List<MemberCard> members(GroupRoster group, Collection<String> roster, RegionNames regions, ItemLookup items,
-		String self, long now)
-	{
-		return members(group, roster, regions, items, self, GamePresence.UNKNOWN, now);
 	}
 
 	/**
@@ -482,14 +314,14 @@ final class PanelModel
 		Integer prayer = h.levels.get("Prayer");
 		if (hp != null)
 		{
-			out.add(new Bar("HP", hp, hp, false, FROM_HISCORES));
+			out.add(new Bar("HP", hp, hp, FROM_HISCORES, -1));
 		}
 		if (prayer != null)
 		{
-			out.add(new Bar("Prayer", prayer, prayer, false, FROM_HISCORES));
+			out.add(new Bar("Prayer", prayer, prayer, FROM_HISCORES, -1));
 		}
-		out.add(new Bar("Run", 100, 100, true, ASSUMED));
-		out.add(new Bar("Spec", 100, 100, true, ASSUMED));
+		out.add(new Bar("Run", 100, 100, ASSUMED, -1));
+		out.add(new Bar("Spec", 100, 100, ASSUMED, -1));
 		return out;
 	}
 
@@ -578,7 +410,7 @@ final class PanelModel
 		if (prayer != null)
 		{
 			MemberStatus status = s.status();
-			out.add(new Bar("Prayer", prayer.boosted, prayer.real,
+			out.add(new Bar("Prayer", prayer.boosted, prayer.real, null,
 				!status.known() ? -1 : status.prayerOn() ? 1 : 0));
 		}
 		out.add(new Bar("Run", s.runEnergy(), 100));
@@ -642,8 +474,10 @@ final class PanelModel
 		}
 	}
 
-	/** One cell per slot in the game's order, {@link ItemCell#EMPTY} for an empty one; noted ids stay noted. */
-	/** A known container's contents go on its slot (Board 2026-11-14); unknown draws no number. */
+	/**
+	 * One cell per slot in the game's order, {@link ItemCell#EMPTY} for an empty one; noted ids stay noted. A known
+	 * container's contents go on its slot (Board 2026-11-14); unknown draws no number.
+	 */
 	static List<ItemCell> slotCells(GroupCodec.Carried c, ItemLookup items)
 	{
 		List<ItemCell> out = new ArrayList<>();
@@ -657,20 +491,16 @@ final class PanelModel
 			String name = items.name(s.id);
 			SkillingContainer kind = SkillingContainer.fromItemName(name);
 			GroupCodec.Held h = kind == null ? null : c.contents.get(kind);
-			if (h == null)
-			{
-				out.add(new ItemCell(s.id, name, s.quantity, items.price(s.id) * s.quantity, -1));
-				continue;
-			}
 			List<String> held = new ArrayList<>();
 			long worth = 0;
-			for (Map.Entry<Integer, Integer> e : h.items.entrySet())
+			Map<Integer, Integer> inside = h == null ? Collections.emptyMap() : h.items;
+			for (Map.Entry<Integer, Integer> e : inside.entrySet())
 			{
 				held.add(Amounts.EXACT.of(e.getValue()) + " x " + items.name(e.getKey()));
 				worth += items.price(e.getKey()) * e.getValue();
 			}
-			out.add(new ItemCell(s.id, name, s.quantity, items.price(s.id) * s.quantity, h.count, held, worth,
-				kind == SkillingContainer.LOOTING_BAG));
+			out.add(new ItemCell(s.id, name, s.quantity, items.price(s.id) * s.quantity,
+				h == null ? -1 : h.count, held, worth, kind == SkillingContainer.LOOTING_BAG, 0));
 		}
 		return out;
 	}
@@ -690,16 +520,6 @@ final class PanelModel
 			+ BoostText.ago(now, x.seedVaultAt) + ")";
 	}
 
-	/**
-	 * Icon cells for {@code counts}, only the ones whose name matches
-	 * {@code filter} when it is a query, in container order or, with
-	 * {@code byValue}, most valuable stack first.
-	 */
-	static List<ItemCell> cells(Map<Integer, Integer> counts, ItemLookup items, String filter, boolean byValue)
-	{
-		return cells(counts, items, GridFilter.of(filter), byValue);
-	}
-
 	/** {@link #cells(Map, ItemLookup, String, boolean)} for the search box and the category pill of {@code filter}. */
 	static List<ItemCell> cells(Map<Integer, Integer> counts, ItemLookup items, GridFilter filter, boolean byValue)
 	{
@@ -712,7 +532,7 @@ final class PanelModel
 			if ((q == null || q.matches(name)) && filter.category.matches(id, items))
 			{
 				out.add(new ItemCell(id, name, e.getValue(), items.price(id) * e.getValue(), -1,
-					items.highAlch(id) * e.getValue()));
+					Collections.emptyList(), 0, false, items.highAlch(id) * e.getValue()));
 			}
 		}
 		if (byValue)
@@ -722,23 +542,8 @@ final class PanelModel
 		return out;
 	}
 
-	private static long total(Map<Integer, Integer> counts, ItemLookup items)
-	{
-		long value = 0;
-		for (Map.Entry<Integer, Integer> e : counts.entrySet())
-		{
-			value += items.price(e.getKey()) * e.getValue();
-		}
-		return value;
-	}
-
 	/** Stacks a bank card draws before a search, a category's "Show all" or the search box asks for more. */
 	static final int BANK_PREVIEW = 20;
-
-	static List<BankCard> banks(GroupRoster group, ItemLookup items, String filter, long now)
-	{
-		return banks(group, items, GridFilter.of(filter), now);
-	}
 
 	/**
 	 * One card per member's last bank, sorted by name, each grid most valuable first (Grand Exchange price times
@@ -756,7 +561,7 @@ final class PanelModel
 			{
 				count += n;
 			}
-			long value = total(bank, items);
+			long value = EventText.value(bank, items);
 			String seen = " gp, seen " + BoostText.ago(now, e.getValue().takenAt());
 			String summary = Amounts.GAME.of(count) + " items, " + Amounts.GAME.of(value) + seen;
 			String exact = Amounts.EXACT.of(count) + " items, " + Amounts.EXACT.of(value) + seen;
@@ -791,7 +596,7 @@ final class PanelModel
 		String snapshot = "Last seen " + BoostText.ago(now, at)
 			+ (by.isEmpty() ? "" : ", by " + (by.equalsIgnoreCase(self) ? "you" : by));
 		Map<Integer, Integer> contents = group.storageItems();
-		return new StorageView(snapshot, total(contents, items), cells(contents, items, filter, true), log);
+		return new StorageView(snapshot, EventText.value(contents, items), cells(contents, items, filter, true), log);
 	}
 
 	/**
@@ -814,7 +619,7 @@ final class PanelModel
 		return new StorageChange(c.at(), c.member(), took, deposited, c.after(), c.shared());
 	}
 
-	private static Map<Integer, Integer> keep(Map<Integer, Integer> counts, ItemLookup items, ItemQuery q,
+	static Map<Integer, Integer> keep(Map<Integer, Integer> counts, ItemLookup items, ItemQuery q,
 		ItemCategory category)
 	{
 		Map<Integer, Integer> out = new java.util.LinkedHashMap<>();
@@ -858,23 +663,11 @@ final class PanelModel
 		return String.join(", ", parts);
 	}
 
-	/** "Grimy guam leaf 15 - GroupShip bank", one row per item and place. */
-	static List<FindRow> find(String query, GroupRoster group, ItemLookup items, long now)
-	{
-		return find(query, group, items, now, "");
-	}
-
-	/** Rows read from your side: "Trout - 15 in your bank", "Trout - 140 in group storage". */
-	static List<FindRow> find(String query, GroupRoster group, ItemLookup items, long now, String self)
-	{
-		return find(query, group, items, now, self, FindFilter.NONE);
-	}
-
 	/** {@link #find(String, GroupRoster, ItemLookup, long, String)} narrowed by the quick-find dropdowns. */
 	static List<FindRow> find(String query, GroupRoster group, ItemLookup items, long now, String self,
 		FindFilter filter)
 	{
-		FindStyle words = new FindStyle(self, null, null, null, null, null, null);
+		FindStyle words = FindStyle.plain(self);
 		List<FindRow> out = new ArrayList<>();
 		for (GroupSearch.Hit h : GroupSearch.hits(query, group.searchSources(), items, filter))
 		{

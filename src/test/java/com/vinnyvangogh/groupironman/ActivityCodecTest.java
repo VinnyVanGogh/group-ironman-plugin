@@ -144,11 +144,11 @@ public class ActivityCodecTest
 	}
 
 	@Test
-	public void isActivityLooksOnlyForTheKind()
+	public void theKindIsReadBeforeAnythingElse()
 	{
-		assertTrue(ActivityCodec.isActivity(ActivityCodec.encode(GSON, inferno(1))));
-		assertFalse(ActivityCodec.isActivity("{\"v\":1,\"k\":\"stats\"}"));
-		assertFalse(ActivityCodec.isActivity(null));
+		assertEquals(ActivityCodec.KIND, GroupCodec.kind(GSON, ActivityCodec.encode(GSON, inferno(1))));
+		assertEquals("stats", GroupCodec.kind(GSON, "{\"v\":1,\"k\":\"stats\"}"));
+		assertEquals("", GroupCodec.kind(GSON, null));
 	}
 
 	static String repeat(String s, int n)

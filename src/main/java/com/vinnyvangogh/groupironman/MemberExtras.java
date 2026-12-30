@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
+import lombok.EqualsAndHashCode;
 
 /**
  * The item stores that are neither bank, inventory nor equipment: the rune
@@ -12,6 +13,7 @@ import java.util.*;
  * receiver keeps the vault it already knows rather than replacing it with an
  * unknown one ({@link GroupRoster#putExtras}).
  */
+@EqualsAndHashCode
 final class MemberExtras
 {
 	final Map<Integer, Integer> runePouch;
@@ -31,28 +33,5 @@ final class MemberExtras
 	MemberExtras withSeedVault(Map<Integer, Integer> vault, long at)
 	{
 		return new MemberExtras(runePouch, quiver, vault, at);
-	}
-
-	boolean isEmpty()
-	{
-		return runePouch.isEmpty() && quiver.isEmpty() && seedVault.isEmpty() && seedVaultAt < 0;
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof MemberExtras))
-		{
-			return false;
-		}
-		MemberExtras m = (MemberExtras) o;
-		return runePouch.equals(m.runePouch) && quiver.equals(m.quiver) && seedVault.equals(m.seedVault)
-			&& seedVaultAt == m.seedVaultAt;
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return Objects.hash(runePouch, quiver, seedVault, seedVaultAt);
 	}
 }

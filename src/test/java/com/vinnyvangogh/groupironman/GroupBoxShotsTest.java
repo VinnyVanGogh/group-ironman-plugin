@@ -132,7 +132,7 @@ public class GroupBoxShotsTest
 		online.put("Member 1", 480);
 		online.put("Member 2", 315);
 		PanelComponent panel = new PanelComponent();
-		GroupBoxOverlay.build(panel, online, new LinkedHashMap<>(), lines, size, PICTURES);
+		Shorthand.buildBox(panel, online, new LinkedHashMap<>(), lines, size, PICTURES);
 		BufferedImage img = new BufferedImage(size.maxWidth() + 4, 400, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();
 		g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);

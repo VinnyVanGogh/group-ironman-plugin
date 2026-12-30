@@ -16,8 +16,8 @@ import static org.junit.Assert.assertTrue;
 public class GroupOutboxTest
 {
 	private static final Gson GSON = new Gson();
-	private static final GroupOutbox.Switches ALL_OFF = new GroupOutbox.Switches(false, false, false, false);
-	private static final GroupOutbox.Switches ALL_ON = new GroupOutbox.Switches(true, true, true, true);
+	private static final GroupOutbox.Switches ALL_OFF = Shorthand.switches(false, false, false, false);
+	private static final GroupOutbox.Switches ALL_ON = Shorthand.switches(true, true, true, true);
 
 	private static Map<Integer, Integer> one()
 	{
@@ -28,7 +28,7 @@ public class GroupOutboxTest
 
 	private static GroupCodec.Carried carried()
 	{
-		return new GroupCodec.Carried(one(), one());
+		return Shorthand.carried(one(), one());
 	}
 
 	private static MemberStats stats()
@@ -56,7 +56,7 @@ public class GroupOutboxTest
 	@Test
 	public void eachSwitchOnlyOpensItsOwnFeature()
 	{
-		GroupOutbox.Switches bankOnly = new GroupOutbox.Switches(true, false, false, false);
+		GroupOutbox.Switches bankOnly = Shorthand.switches(true, false, false, false);
 		assertEquals(1, GroupOutbox.bank(GSON, bankOnly, new BankSnapshot(1, one())).size());
 		assertNull(GroupOutbox.storage(GSON, bankOnly, new StorageChange(1, "", one(), one(), one())));
 		assertNull(GroupOutbox.stats(GSON, bankOnly, stats()));

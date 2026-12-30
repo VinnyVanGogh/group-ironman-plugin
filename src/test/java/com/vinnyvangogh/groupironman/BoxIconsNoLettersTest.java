@@ -18,7 +18,7 @@ public class BoxIconsNoLettersTest
 	{
 		BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 		Graphics2D g = img.createGraphics();
-		BoxIcons.draw(g, icon, BoxIcons.none(), 2, 2, 12);
+		BoxIcons.draw(g, icon, Shorthand.NO_ICONS, 2, 2, 12);
 		g.dispose();
 		for (int y = 0; y < 16; y++)
 		{
@@ -42,32 +42,30 @@ public class BoxIconsNoLettersTest
 		assertFalse("BoxIcons must not set a font", src.contains("setFont"));
 	}
 
+	/** Drawn by hand, or one of the game's own pictures. */
+	private static boolean hasPicture(BoxText.Icon icon)
+	{
+		return drewSomething(icon) || icon.skill != null || icon.itemId >= 0
+			|| PluginIcons.spriteOf(icon.glyph) >= 0 || PluginIcons.itemOf(icon.glyph) >= 0;
+	}
+
 	@Test
-	public void everyGlyphIsDrawnAsAPicture()
+	public void everyGlyphHasAPicture()
 	{
 		for (BoxText.Glyph glyph : BoxText.Glyph.values())
 		{
-			assertTrue(glyph + " draws nothing", drewSomething(BoxText.Icon.glyph(glyph)));
+			assertTrue(glyph + " has none", hasPicture(BoxText.Icon.glyph(glyph)));
 		}
 	}
 
 	@Test
-	public void skillWithoutSpriteStillDrawsAPicture()
-	{
-		assertTrue(drewSomething(BoxText.Icon.skill("Attack")));
-	}
-
-	@Test
-	public void everyEventTypeIconIsAPictureEvenWithNoSprites()
+	public void everyEventTypeIconHasAPicture()
 	{
 		for (Map.Entry<GroupEvent.Type, GroupEvent> e : EventFixtures.samples().entrySet())
 		{
 			BoxText.Line line = BoxText.format(e.getValue(), new FakeItems(), BoxSize.MEDIUM, true, BoxTimes.SHORT,
 				EventFixtures.NOW);
-			if (line.icon != null && line.icon.itemId < 0)
-			{
-				assertTrue(e.getKey() + " has no drawn icon", drewSomething(line.icon));
-			}
+			assertTrue(e.getKey() + " has none", line.icon == null || hasPicture(line.icon));
 		}
 	}
 }

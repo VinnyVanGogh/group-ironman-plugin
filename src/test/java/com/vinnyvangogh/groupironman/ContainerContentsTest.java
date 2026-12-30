@@ -54,9 +54,9 @@ public class ContainerContentsTest
 	public void unrelatedAndNullLinesChangeNothing()
 	{
 		ContainerContents c = openBasket();
-		assertFalse(c.message(null));
-		assertFalse(c.message("Welcome to Old School RuneScape."));
-		assertFalse(c.message("The basket is full of good intentions"));
+		assertFalse(Shorthand.message(c, null));
+		assertFalse(Shorthand.message(c, "Welcome to Old School RuneScape."));
+		assertFalse(Shorthand.message(c, "The basket is full of good intentions"));
 		assertEquals(-1, c.contents(LOG_BASKET));
 	}
 
@@ -66,15 +66,15 @@ public class ContainerContentsTest
 	public void checkDialogSumsEveryStackAndKeepsTheNames()
 	{
 		ContainerContents c = openBasket();
-		assertTrue(c.message("The basket contains: 14 x Yew logs"));
+		assertTrue(Shorthand.message(c, "The basket contains: 14 x Yew logs"));
 		assertEquals(14, c.contents(LOG_BASKET));
 		assertEquals(named("Yew logs", 14), c.named(LOG_BASKET));
 
 		// Dialog lines joined with spaces, or a comma list: both read the same.
-		assertTrue(c.message("The basket contains: 5 x Logs 3 x Oak logs"));
+		assertTrue(Shorthand.message(c, "The basket contains: 5 x Logs 3 x Oak logs"));
 		assertEquals(8, c.contents(LOG_BASKET));
 		assertEquals(named("Logs", 5, "Oak logs", 3), c.named(LOG_BASKET));
-		assertTrue(c.message("The basket contains: 5 x Logs, 3 x Oak logs"));
+		assertTrue(Shorthand.message(c, "The basket contains: 5 x Logs, 3 x Oak logs"));
 		assertEquals(named("Logs", 5, "Oak logs", 3), c.named(LOG_BASKET));
 	}
 
@@ -86,8 +86,8 @@ public class ContainerContentsTest
 		for (String line : lines)
 		{
 			ContainerContents c = openBasket();
-			c.message("The basket contains: 19 x Logs");
-			assertTrue(line, c.message(line));
+			Shorthand.message(c, "The basket contains: 19 x Logs");
+			assertTrue(line, Shorthand.message(c, line));
 			assertEquals(line, 0, c.contents(LOG_BASKET));
 			assertEquals(line, Collections.emptyMap(), c.named(LOG_BASKET));
 		}
@@ -97,7 +97,7 @@ public class ContainerContentsTest
 	public void gatheredIntoAnOpenBasketCountsOneAndNamesIt()
 	{
 		ContainerContents c = openBasket();
-		c.message("The basket contains: 18 x Yew logs");
+		Shorthand.message(c, "The basket contains: 18 x Yew logs");
 		assertTrue(c.message("You get some yew logs.", 20));
 		assertEquals(19, c.contents(LOG_BASKET));
 		assertEquals(named("Yew logs", 19), c.named(LOG_BASKET));
@@ -110,7 +110,7 @@ public class ContainerContentsTest
 	{
 		ContainerContents c = new ContainerContents();
 		c.carried(EnumSet.noneOf(SkillingContainer.class), Collections.emptyMap());
-		c.message("The basket contains: 3 x Logs");
+		Shorthand.message(c, "The basket contains: 3 x Logs");
 		assertFalse(c.message("You get some logs.", 5));
 		assertEquals(3, c.contents(LOG_BASKET));
 	}
@@ -119,7 +119,7 @@ public class ContainerContentsTest
 	public void anUnnamedExtraLogKeepsTheCountButForgetsTheNames()
 	{
 		ContainerContents c = openBasket();
-		c.message("The basket contains: 4 x Yew logs");
+		Shorthand.message(c, "The basket contains: 4 x Yew logs");
 		assertTrue(c.message("The nature offerings enabled you to chop an extra log.", 7));
 		assertEquals(5, c.contents(LOG_BASKET));
 		assertNull("which log is not said, so Find says nothing", c.named(LOG_BASKET));
@@ -129,7 +129,7 @@ public class ContainerContentsTest
 	public void anItemLandingInTheInventoryWhileOpenMeansFull()
 	{
 		ContainerContents c = openBasket();
-		c.message("The basket contains: 20 x Logs");
+		Shorthand.message(c, "The basket contains: 20 x Logs");
 		c.message("You get some logs.", 30);
 		// The inventory grew on the same tick with no Fill or Empty: it missed the basket.
 		assertTrue(c.inventoryChanged(10, 11, 30));
@@ -140,7 +140,7 @@ public class ContainerContentsTest
 	public void fillAndEmptyMoveWhatTheInventoryShows()
 	{
 		ContainerContents c = openBasket();
-		c.message("The basket contains: 10 x Logs");
+		Shorthand.message(c, "The basket contains: 10 x Logs");
 		c.clicked(LOG_BASKET, "Fill", 40);
 		assertTrue(c.inventoryChanged(12, 4, 41));
 		assertEquals(18, c.contents(LOG_BASKET));
@@ -158,12 +158,12 @@ public class ContainerContentsTest
 	public void coalBagWordingIncludingOne()
 	{
 		ContainerContents c = new ContainerContents();
-		assertTrue(c.message("The coal bag contains 27 pieces of coal."));
+		assertTrue(Shorthand.message(c, "The coal bag contains 27 pieces of coal."));
 		assertEquals(27, c.contents(COAL_BAG));
 		assertEquals(named("Coal", 27), c.named(COAL_BAG));
-		assertTrue(c.message("The coal bag still contains one piece of coal."));
+		assertTrue(Shorthand.message(c, "The coal bag still contains one piece of coal."));
 		assertEquals(1, c.contents(COAL_BAG));
-		assertTrue(c.message("The coal bag is now empty."));
+		assertTrue(Shorthand.message(c, "The coal bag is now empty."));
 		assertEquals(0, c.contents(COAL_BAG));
 	}
 
@@ -172,11 +172,11 @@ public class ContainerContentsTest
 	{
 		ContainerContents c = new ContainerContents();
 		c.carried(EnumSet.of(FISH_BARREL), Collections.emptyMap());
-		assertTrue(c.message("The barrel contains: 3 x Raw trout, 2 x Raw salmon"));
+		assertTrue(Shorthand.message(c, "The barrel contains: 3 x Raw trout, 2 x Raw salmon"));
 		assertEquals(5, c.contents(FISH_BARREL));
 		assertTrue(c.fishCaught(70));
 		assertEquals(6, c.contents(FISH_BARREL));
-		assertTrue(c.message("The barrel is full. It may be emptied at a bank."));
+		assertTrue(Shorthand.message(c, "The barrel is full. It may be emptied at a bank."));
 		assertEquals(28, c.contents(FISH_BARREL));
 	}
 
@@ -184,7 +184,7 @@ public class ContainerContentsTest
 	public void restoredCountsNeverOverrideThisSession()
 	{
 		ContainerContents c = openBasket();
-		c.message("The basket contains: 9 x Logs");
+		Shorthand.message(c, "The basket contains: 9 x Logs");
 		c.restore(LOG_BASKET, 3);
 		assertEquals(9, c.contents(LOG_BASKET));
 		c.restore(FISH_BARREL, 12);

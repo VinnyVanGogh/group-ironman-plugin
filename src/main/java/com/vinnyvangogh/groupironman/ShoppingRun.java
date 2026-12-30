@@ -73,7 +73,6 @@ final class ShoppingRun
 	private final Consumer<Object> bus;
 	private final Map<String, ListInfo> lists = new java.util.concurrent.ConcurrentHashMap<>();
 	private volatile boolean installed;
-	private volatile String version = "";
 
 	ShoppingRun(Consumer<Object> bus)
 	{
@@ -84,11 +83,6 @@ final class ShoppingRun
 	boolean installed()
 	{
 		return installed;
-	}
-
-	String version()
-	{
-		return version;
 	}
 
 	/** The lists Shopping Run has announced and not removed, by name. Empty until it says so. */
@@ -117,7 +111,6 @@ final class ShoppingRun
 		{
 			case STARTED:
 				installed = true;
-				version = String.valueOf(data.getOrDefault("version", ""));
 				return Inbound.STARTED;
 			case STOPPING:
 				installed = false;

@@ -110,7 +110,7 @@ final class GroupGovernance
 	private boolean fromLeader(GroupWebhooks w)
 	{
 		return w != null && roles != null && w.group.equals(group) && roles.isLeader(w.by)
-			&& roles.leaderKey.equals(w.byKey);
+			&& roles.byKey.equals(w.byKey);
 	}
 
 	synchronized Map<String, MemberPrefs> prefs()
@@ -127,20 +127,6 @@ final class GroupGovernance
 	synchronized boolean unclaimed()
 	{
 		return roles == null && !group.isEmpty();
-	}
-
-	/** {@code name}'s role as the roles say, whatever key they sign with. */
-	synchronized Role role(String name)
-	{
-		if (roles == null)
-		{
-			return Role.MEMBER;
-		}
-		if (roles.isLeader(name))
-		{
-			return Role.LEADER;
-		}
-		return roles.editorKey(name) != null ? Role.EDITOR : Role.MEMBER;
 	}
 
 	/** This client's role: as {@link #role}, and only when it holds the key the roles name. */
@@ -281,18 +267,18 @@ final class GroupGovernance
 	/** No leader pinned yet: accepted only with the key the claimant announced themselves. */
 	private Verdict checkClaim(GroupRoles r)
 	{
-		String claimant = keys.get(GroupMembers.key(r.leader));
+		String claimant = keys.get(GroupMembers.key(r.by));
 		if (claimant == null)
 		{
 			return Verdict.PENDING;
 		}
-		return claimant.equals(r.leaderKey) ? Verdict.ACCEPTED : Verdict.REFUSED;
+		return claimant.equals(r.byKey) ? Verdict.ACCEPTED : Verdict.REFUSED;
 	}
 
 	/** A leader is pinned: same leader and key, and newer. */
 	private Verdict checkUpdate(GroupRoles r)
 	{
-		if (!r.leaderKey.equals(roles.leaderKey) || !r.isLeader(roles.leader))
+		if (!r.byKey.equals(roles.byKey) || !r.isLeader(roles.by))
 		{
 			return Verdict.REFUSED;
 		}

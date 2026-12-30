@@ -3,12 +3,10 @@ package com.vinnyvangogh.groupironman;
 import com.google.gson.Gson;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 
 /** Boss personal bests shared with the group: hostile input first, then beaten detection, then the wire. */
 public class PersonalBestsTest
@@ -43,20 +41,6 @@ public class PersonalBestsTest
 	}
 
 	@Test
-	public void beatenListsOnlyFasterTimes()
-	{
-		PersonalBests before = pbs("Zulrah", 70.2, "Vorkath", 90);
-		PersonalBests after = pbs("Zulrah", 65.0, "Vorkath", 95, "Nex", 200);
-		List<PersonalBests.Beaten> b = after.beaten(before);
-		assertEquals(2, b.size());
-		assertEquals("Nex", b.get(0).boss);
-		assertNull(b.get(0).previous);
-		assertEquals("Zulrah", b.get(1).boss);
-		assertEquals(70.2, b.get(1).previous, 0.001);
-		assertTrue(before.beaten(before).isEmpty());
-	}
-
-	@Test
 	public void formatsMinutesAndHours()
 	{
 		assertEquals("0:45.6", PersonalBests.format(45.6));
@@ -72,6 +56,5 @@ public class PersonalBestsTest
 		assertEquals(p, MemberProgressCodec.decodeBests(gson, MemberProgressCodec.encode(gson, p)));
 		assertNull(MemberProgressCodec.decodeBests(gson, "{\"v\":1,\"k\":\"pbs\",\"b\":\"nope\"}"));
 		assertNull(MemberProgressCodec.decodeBests(gson, "not json"));
-		assertTrue(MemberProgressCodec.isProgress(MemberProgressCodec.encode(gson, p)));
 	}
 }

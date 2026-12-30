@@ -38,37 +38,13 @@ final class ActivityCodec
 	/** This player's state, or a clear frame ({@code "id":""}) for {@link ActivityState#NONE}. */
 	static String encode(Gson gson, ActivityState s)
 	{
-		JsonObject o = new JsonObject();
-		o.addProperty("v", 1);
+		// The wire keys are ActivityState's field names. An idle state only needs its id and time.
+		JsonObject o = s.active() ? gson.toJsonTree(s).getAsJsonObject() : new JsonObject();
+		o.addProperty("v", GroupCodec.PROTOCOL);
 		o.addProperty("k", KIND);
 		o.addProperty("at", s.at);
 		o.addProperty("id", s.id);
-		if (s.active())
-		{
-			o.addProperty("cat", s.cat);
-			o.addProperty("name", s.name);
-			o.addProperty("mode", s.mode);
-			o.addProperty("phase", s.phase);
-			o.addProperty("board", s.board);
-			o.addProperty("wave", s.wave);
-			o.addProperty("max", s.max);
-			o.addProperty("startedAt", s.startedAt);
-			o.addProperty("elapsedMs", s.elapsedMs);
-			o.addProperty("stats", s.stats);
-			o.addProperty("mods", s.mods);
-			o.addProperty("team", s.team);
-			o.addProperty("rotation", s.rotation);
-			o.addProperty("waveMs", s.waveMs);
-			o.addProperty("splits", s.splits);
-			o.addProperty("bests", s.bests);
-		}
 		return gson.toJson(o);
-	}
-
-	/** A cheap first look, so other kinds are not parsed twice. */
-	static boolean isActivity(String json)
-	{
-		return json != null && json.contains("\"" + KIND + "\"");
 	}
 
 	/** The state sent, {@link ActivityState#NONE} for a clear frame, or null for anything malformed. */

@@ -92,7 +92,7 @@ public class ItemCountsPlaceholderTest
 		long now = 1_000_000_000L;
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("Member 1", new BankSnapshot(now - 60_000, bank));
-		roster.putCarried("Member 1", new GroupCodec.Carried(Collections.emptyMap(), worn));
+		roster.putCarried("Member 1", Shorthand.carried(Collections.emptyMap(), worn));
 
 		ItemLookup lookup = new ItemLookup()
 		{
@@ -117,7 +117,7 @@ public class ItemCountsPlaceholderTest
 		long total = hits.stream().mapToLong(h -> h.quantity).sum();
 		assertEquals(1L, total);
 
-		List<PanelModel.FindRow> rows = PanelModel.find("zombie axe", roster, lookup, now);
+		List<PanelModel.FindRow> rows = Shorthand.find("zombie axe", roster, lookup, now);
 		assertEquals(1, rows.size());
 		assertEquals("Zombie axe - 1 equipped by Member 1", rows.get(0).text);
 	}

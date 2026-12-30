@@ -120,7 +120,7 @@ public class GroupExtrasCodecTest
 			// Gson escapes '<' as six characters; the split must count what is actually sent.
 			name.append('<');
 		}
-		for (int i = 0; i < DropLog.MAX_RESEND; i++)
+		for (int i = 0; i < 50; i++)
 		{
 			events.add(GroupEvent.drop(NOW + i, "Me", name.toString(), loot));
 		}

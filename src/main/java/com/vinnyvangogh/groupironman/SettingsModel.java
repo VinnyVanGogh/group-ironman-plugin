@@ -95,7 +95,7 @@ final class SettingsModel
 			out.add("No group leader yet. Until one saves group settings, each member uses their own.");
 			return out;
 		}
-		out.add("Leader: " + roles.leader + (roles.editors.isEmpty() ? ""
+		out.add("Leader: " + roles.by + (roles.editors.isEmpty() ? ""
 			: ". Editors: " + String.join(", ", roles.editors.keySet())));
 		out.add("You are " + (mine == GroupGovernance.Role.LEADER ? "the leader"
 			: mine == GroupGovernance.Role.EDITOR ? "an editor" : "a member: view only") + ".");

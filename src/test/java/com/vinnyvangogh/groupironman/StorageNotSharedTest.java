@@ -24,7 +24,7 @@ public class StorageNotSharedTest
 	private static final long NOW = 1_762_776_000_000L;
 	private static final GroupOutbox.Switches STORAGE_OFF = new GroupOutbox.Switches(true, false, true, true, true,
 		true);
-	private static final GroupOutbox.Switches STORAGE_ON = new GroupOutbox.Switches(false, true, false, false);
+	private static final GroupOutbox.Switches STORAGE_ON = Shorthand.switches(false, true, false, false);
 
 	private final FakeItems items = new FakeItems();
 
@@ -107,7 +107,7 @@ public class StorageNotSharedTest
 		assertFalse(ActivityLog.row(otherVisit, items, NOW, UTC, roster.log()).text.contains(StorageChange.NOT_SHARED));
 		assertFalse("only storage rows", ActivityLog.row(drop, items, NOW, UTC, roster.log()).text
 			.contains(StorageChange.NOT_SHARED));
-		assertEquals(ActivityLog.row(drop, items, NOW, UTC).text, ActivityLog.row(drop, items, NOW, UTC,
+		assertEquals(Shorthand.logRow(drop, items, NOW, UTC).text, ActivityLog.row(drop, items, NOW, UTC,
 			roster.log()).text);
 	}
 
@@ -119,7 +119,7 @@ public class StorageNotSharedTest
 		before.putStorage(new StorageChange(NOW + 5, "Sam", items(SHARK, 1), items(), items()));
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		assertEquals(2, after.log().entries().size());
 		assertTrue(after.log().notShared(NOW, "Friend"));
 		assertFalse(after.log().notShared(NOW + 5, "Sam"));
@@ -130,7 +130,7 @@ public class StorageNotSharedTest
 	{
 		GroupRoster before = new GroupRoster();
 		before.putStorage(tookPots(NOW));
-		String json = GroupCache.write(GSON, before);
+		String json = Shorthand.writeCache(GSON, before);
 		assertFalse("only written when set", json.contains("\"ns\""));
 
 		GroupRoster after = new GroupRoster();

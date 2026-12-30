@@ -5,8 +5,6 @@ import java.lang.reflect.Method;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.ArrayList;
-import java.util.List;
 import net.runelite.client.events.OverlayMenuClicked;
 import net.runelite.client.plugins.config.ConfigPlugin;
 import org.junit.Test;
@@ -21,69 +19,29 @@ import static org.junit.Assert.assertTrue;
  */
 public class SidebarButtonTest
 {
-	private final List<String> calls = new ArrayList<>();
-	private final SidebarButton button = new SidebarButton(() -> calls.add("add"), () -> calls.add("remove"));
-
-	@Test
-	public void startUpAddsTheButtonWithEverySwitchOff()
-	{
-		button.startUp();
-		assertTrue(button.shown());
-		assertEquals(List.of("add"), calls);
-	}
-
-	@Test
-	public void startingTwiceAddsItOnce()
-	{
-		button.startUp();
-		button.startUp();
-		assertEquals(List.of("add"), calls);
-	}
-
-	@Test
-	public void shutDownRemovesIt()
-	{
-		button.startUp();
-		button.shutDown();
-		assertFalse(button.shown());
-		assertEquals(List.of("add", "remove"), calls);
-	}
-
-	@Test
-	public void shutDownWithoutStartUpRemovesNothing()
-	{
-		button.shutDown();
-		assertTrue(calls.isEmpty());
-	}
-
-	@Test
-	public void offNoticeOnlyWhenEverythingIsOff()
-	{
-		assertTrue(SidebarButton.offNotice(false));
-		assertFalse(SidebarButton.offNotice(true));
-	}
-
-	@Test
-	public void offNoticeWording()
-	{
-		assertEquals("Everything is off. Turn on what you want to share.", SidebarButton.OFF_TEXT);
-	}
-
 	/** Toggling switches arrives as ConfigChanged; the plugin's handler must never touch the toolbar. */
 	@Test
 	public void configChangesNeverTouchTheToolbar() throws IOException
 	{
 		String plugin = new String(Files.readAllBytes(
 			Paths.get("src/main/java/com/vinnyvangogh/groupironman/GroupIronmanPlugin.java")), StandardCharsets.UTF_8);
-		assertFalse("the plugin adds or removes the button only through SidebarButton",
-			plugin.contains("addNavigation(") && !plugin.contains("new SidebarButton("));
+		int start = plugin.indexOf("protected void startUp(");
+		int stop = plugin.indexOf("protected void shutDown(");
+		assertTrue("added once, on startUp", within(plugin, "addNavigation(", start));
+		assertTrue("removed once, on shutDown", within(plugin, "removeNavigation(", stop));
 		int handler = plugin.indexOf("public void onConfigChanged(");
 		assertTrue(handler > 0);
 		int end = plugin.indexOf("\n\t}\n", handler);
 		String body = plugin.substring(handler, end);
 		assertFalse(body, body.contains("Navigation"));
-		assertFalse(body, body.contains("sidebar."));
 		assertFalse(plugin, plugin.contains("updateNavButton"));
+	}
+
+	/** {@code call} is made once in {@code source}, in the method that starts at {@code method}. */
+	private static boolean within(String source, String call, int method)
+	{
+		int at = source.indexOf(call);
+		return method >= 0 && at > method && at < source.indexOf("\n\t}\n", method) && at == source.lastIndexOf(call);
 	}
 
 	/**

@@ -35,12 +35,6 @@ final class EventBackfill
 		DUPLICATE
 	}
 
-	/** How a member's event arriving at {@code now} is treated, given the Log {@code feed} already holds. */
-	static Arrival classify(DropLog feed, GroupEvent event, long now)
-	{
-		return classify(feed, event, now, 1);
-	}
-
 	/**
 	 * As {@link #classify(DropLog, GroupEvent, long)}, for an event that came in one message with {@code batch}
 	 * events. A live event is always sent on its own, so a message carrying several is catch-up (joining the sync,

@@ -70,7 +70,7 @@ public class GroupGovernanceTest
 
 	private static Map<String, Long> values(long levelMin)
 	{
-		Map<String, Long> v = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> v = Shorthand.seed(DEFAULTS);
 		v.put("eventLevelMin", levelMin);
 		return v;
 	}
@@ -84,7 +84,7 @@ public class GroupGovernanceTest
 		assertNotNull(roles);
 		assertEquals(GroupGovernance.Role.LEADER, alex.myRole("Alex"));
 		assertEquals(GroupGovernance.Verdict.ACCEPTED, sam.receiveRoles(wire(roles)));
-		assertEquals(GroupGovernance.Role.LEADER, sam.role("Alex"));
+		assertEquals(GroupGovernance.Role.LEADER, Shorthand.role(sam, "Alex"));
 		assertEquals(GroupGovernance.Role.MEMBER, sam.myRole("Sam"));
 	}
 
@@ -107,7 +107,7 @@ public class GroupGovernanceTest
 		rogue.receiveMember("Sam", samId.publicKey(), MemberPrefs.NONE);
 		GroupRoles forged = rogue.claim("Sam", NOW + 5);
 		assertEquals(GroupGovernance.Verdict.REFUSED, kim.receiveRoles(wire(forged)));
-		assertEquals(GroupGovernance.Role.LEADER, kim.role("Alex"));
+		assertEquals(GroupGovernance.Role.LEADER, Shorthand.role(kim, "Alex"));
 
 		// Sam edits Alex's roles to add himself as editor, without Alex's key to re-sign.
 		JsonObject json = GovernanceCodec.json(alex.roles());
@@ -115,7 +115,7 @@ public class GroupGovernanceTest
 		json.addProperty("ver", 9);
 		GroupRoles tampered = GovernanceCodec.decode(gson, json.toString()).roles;
 		assertEquals(GroupGovernance.Verdict.REFUSED, kim.receiveRoles(tampered));
-		assertEquals(GroupGovernance.Role.MEMBER, kim.role("Sam"));
+		assertEquals(GroupGovernance.Role.MEMBER, Shorthand.role(kim, "Sam"));
 
 		// And his own client will not let him save.
 		assertNull(sam.save("Sam", values(70), NOW + 6));

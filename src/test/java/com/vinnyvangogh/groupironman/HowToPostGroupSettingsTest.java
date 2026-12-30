@@ -56,7 +56,7 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void aNewGroupLeavesHowToPostToEachMember()
 	{
-		Map<String, Long> seeded = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> seeded = Shorthand.seed(DEFAULTS);
 		for (String key : KEYS)
 		{
 			assertEquals(key, GroupSettingsSchema.OWN, (long) seeded.get(key));
@@ -67,7 +67,7 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void leaderChangesADiscordSettingAndTheMemberFollowsAfterSync()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 120L);
 		Map<String, Object> how = DiscordRunner.howToPost(afterSync(values));
@@ -85,7 +85,7 @@ public class HowToPostGroupSettingsTest
 			assertFalse(s.label, s.label.toLowerCase(java.util.Locale.ROOT).contains("post style"));
 			assertFalse(s.label, s.display(s.max).toLowerCase(java.util.Locale.ROOT).contains("plain text"));
 		}
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		for (String key : KEYS)
 		{
 			values.put(key, GroupSettingsSchema.get(key).max);
@@ -98,7 +98,7 @@ public class HowToPostGroupSettingsTest
 	{
 		// A document an older build signed with Post style = Plain text (1): its signature covers that value.
 		GroupSigner.Identity leader = GroupSigner.Identity.create();
-		Map<String, Long> saved = new java.util.TreeMap<>(GroupSettingsSchema.seed(DEFAULTS));
+		Map<String, Long> saved = new java.util.TreeMap<>(Shorthand.seed(DEFAULTS));
 		saved.put(OLD_STYLE, 1L);
 		saved.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		GroupSettings unsigned = new GroupSettings(1, NOW, "Alex", leader.publicKey(), saved,
@@ -123,7 +123,7 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void personalSettingsAreNeverCarried()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		for (String key : KEYS)
 		{
 			values.put(key, GroupSettingsSchema.get(key).max);
@@ -142,7 +142,7 @@ public class HowToPostGroupSettingsTest
 	public void anOlderClientKeepsItsOwnValueForKeysItDoesNotKnow()
 	{
 		// A newer build's key this build does not know: signed and kept, never read.
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.put("post.someFutureChoice", 1L);
 		GroupSettings doc = GroupSettings.next(null, values, "Alex", GroupSigner.Identity.create(), NOW);
 		assertFalse(doc.values.containsKey("post.someFutureChoice"));
@@ -156,7 +156,7 @@ public class HowToPostGroupSettingsTest
 		assertTrue(DiscordRunner.howToPost(r).isEmpty());
 
 		// A group document from before how-to-post existed: every member keeps their own Runner setting.
-		Map<String, Long> old = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> old = Shorthand.seed(DEFAULTS);
 		for (String key : KEYS)
 		{
 			old.remove(key);
@@ -167,7 +167,7 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void aMembersOptOutWinsOverTheGroupsPosting()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.put(GroupSettingsSchema.discordKey(GroupEvent.Type.DROP), 1L);
 		values.put(GroupSettingsSchema.SCREENSHOT, 1L);
 		GroupSettingsSchema.Resolved r = afterSync(values);
@@ -183,7 +183,7 @@ public class HowToPostGroupSettingsTest
 	@Test
 	public void outOfRangeValuesAreClampedOnTheWire()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.put(GroupSettingsSchema.PICKUP_MINUTES, 0L);
 		values.put(GroupSettingsSchema.COMBINE_LEVELS, 9999L);
 		values.put(GroupSettingsSchema.GRAVE_SHOT, 42L);

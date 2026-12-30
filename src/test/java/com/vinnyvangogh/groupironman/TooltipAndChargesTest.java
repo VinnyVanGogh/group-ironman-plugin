@@ -58,7 +58,7 @@ public class TooltipAndChargesTest
 	{
 		Map<SkillingContainer, GroupCodec.Held> contents = new EnumMap<>(SkillingContainer.class);
 		contents.put(kind, held);
-		return new GroupCodec.Carried(counts(id, 1), counts(), slot(id), contents);
+		return Shorthand.carried(counts(id, 1), counts(), slot(id), contents);
 	}
 
 	// ---- (a) log basket says which logs ----
@@ -97,7 +97,7 @@ public class TooltipAndChargesTest
 		GroupCodec.Carried sent = carriedWith(LOOTING_BAG, SkillingContainer.LOOTING_BAG,
 			new GroupCodec.Held(2, counts(FakeItems.COINS, 1000, FakeItems.SHARK, 3)));
 		GroupCodec.Decoded d = GroupCodec.decode(GSON, GroupCodec.encodeCarried(GSON, sent));
-		assertEquals(2, d.carried.inside(SkillingContainer.LOOTING_BAG));
+		assertEquals(2, Shorthand.inside(d.carried, SkillingContainer.LOOTING_BAG));
 		assertEquals(counts(FakeItems.COINS, 1000, FakeItems.SHARK, 3),
 			d.carried.contents.get(SkillingContainer.LOOTING_BAG).items);
 	}
@@ -193,7 +193,7 @@ public class TooltipAndChargesTest
 	@Test
 	public void noChargesAddsNothingToTheMessage()
 	{
-		GroupCodec.Carried sent = new GroupCodec.Carried(counts(), counts());
+		GroupCodec.Carried sent = Shorthand.carried(counts(), counts());
 		assertTrue(!GroupCodec.encodeCarried(GSON, sent).contains("jc"));
 	}
 

@@ -19,7 +19,7 @@ public class GroupBoxOverlayCacheTest
 		GroupService service = new GroupService()
 		{
 			@Override
-			GroupRoster roster()
+			public GroupRoster roster()
 			{
 				rosterReads.incrementAndGet();
 				return super.roster();
@@ -40,7 +40,7 @@ public class GroupBoxOverlayCacheTest
 			}
 		};
 		GroupBoxOverlay box = new GroupBoxOverlay(new ToastQueue(), cfg, service,
-			() -> new EasterEggs.Settings(false, 0, 0), BoxIcons.none());
+			() -> new EasterEggs.Settings(false, 0, 0), Shorthand.NO_ICONS);
 		Graphics2D g = new BufferedImage(400, 200, BufferedImage.TYPE_INT_ARGB).createGraphics();
 		g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
 		try

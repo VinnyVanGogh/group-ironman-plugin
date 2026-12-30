@@ -24,12 +24,6 @@ final class BannerAnchor
 	{
 	}
 
-	/** As {@link #place(Point, Point, int, int, int, int)} with no earlier placement. */
-	static Point place(Point head, int canvasW, int canvasH, int w, int h)
-	{
-		return place(head, null, canvasW, canvasH, w, h);
-	}
-
 	/**
 	 * The top-left corner, in canvas pixels, for a panel of the given size. {@code head} is null when the player is
 	 * off screen; {@code last} is the corner drawn last time, or null.

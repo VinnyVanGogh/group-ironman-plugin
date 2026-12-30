@@ -275,7 +275,7 @@ public class SharedWebhooksTest
 	public void theGroupsOnlineStatusRulesTheSharedWebhookOnly()
 	{
 		Client member = sharing()[2];
-		Map<String, Long> v = new java.util.TreeMap<>(GroupSettingsSchema.seed(new GroupIronmanConfig()
+		Map<String, Long> v = new java.util.TreeMap<>(Shorthand.seed(new GroupIronmanConfig()
 		{
 		}));
 		v.put(GroupSettingsSchema.ONLINE_STATUS, (long) OnlineStatus.LIVE_BOARD.ordinal());

@@ -142,11 +142,11 @@ public class FindQuickTest
 	@Test
 	public void presetsSetTheDropdownsForOneClick()
 	{
-		FindFilter runes = FindQuick.RUNES_ANYWHERE;
+		FindFilter runes = Shorthand.RUNES_ANYWHERE;
 		assertEquals(FindQuick.Kind.RUNES, runes.kind);
 		assertNull("anywhere", runes.holder);
-		assertEquals(FindQuick.Kind.FOOD, FindQuick.FOOD.kind);
-		assertEquals(FindQuick.Kind.TELEPORTS, FindQuick.TELEPORTS.kind);
+		assertEquals(FindQuick.Kind.FOOD, Shorthand.FOOD.kind);
+		assertEquals(FindQuick.Kind.TELEPORTS, Shorthand.TELEPORTS.kind);
 	}
 
 	@Test
@@ -154,7 +154,7 @@ public class FindQuickTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("Alex", new BankSnapshot(NOW, new TreeMap<>()));
-		roster.putCarried("Sam", new GroupCodec.Carried(new TreeMap<>(), new TreeMap<>()));
+		roster.putCarried("Sam", Shorthand.carried(new TreeMap<>(), new TreeMap<>()));
 		roster.putStorage(new StorageChange(NOW, "Sam", new TreeMap<>(), new TreeMap<>(), new TreeMap<>()));
 		List<String> holders = FindQuick.holders(roster.searchSources());
 		assertEquals(Arrays.asList(FindQuick.ANYWHERE, FindQuick.GROUP_STORAGE, "Alex", "Sam"), holders);
@@ -173,7 +173,7 @@ public class FindQuickTest
 		storage.put(id(i, "Air rune"), 1000);
 		roster.putStorage(new StorageChange(NOW - 1000, "Sam", new TreeMap<>(), storage, storage));
 
-		List<PanelModel.FindRow> runes = PanelModel.find("", roster, i, NOW, "Me", FindQuick.RUNES_ANYWHERE);
+		List<PanelModel.FindRow> runes = PanelModel.find("", roster, i, NOW, "Me", Shorthand.RUNES_ANYWHERE);
 		assertEquals(2, runes.size());
 		assertTrue(runes.get(0).text.startsWith("Air rune - "));
 

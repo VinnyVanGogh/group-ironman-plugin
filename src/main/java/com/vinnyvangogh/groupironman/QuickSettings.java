@@ -1,9 +1,9 @@
 package com.vinnyvangogh.groupironman;
 
-import java.awt.Color;
 import java.util.*;
 import java.util.function.*;
 import javax.swing.*;
+import lombok.RequiredArgsConstructor;
 import net.runelite.client.ui.*;
 
 /**
@@ -15,20 +15,13 @@ import net.runelite.client.ui.*;
 final class QuickSettings
 {
 	/** One switch: its config key, the words on the card, and how to read it with its default. */
+	@RequiredArgsConstructor
 	static final class Item
 	{
 		final String key;
 		final String label;
 		final String tooltip;
 		final Predicate<GroupIronmanConfig> read;
-
-		Item(String key, String label, String tooltip, Predicate<GroupIronmanConfig> read)
-		{
-			this.key = key;
-			this.label = label;
-			this.tooltip = tooltip;
-			this.read = read;
-		}
 	}
 
 	static final String TITLE = "Quick settings";
@@ -74,13 +67,10 @@ final class QuickSettings
 		for (int i = 0; i < ITEMS.size(); i++)
 		{
 			Item item = ITEMS.get(i);
-			JCheckBox cb = new JCheckBox(item.label, values[i]);
-			cb.setFont(FontManager.getRunescapeSmallFont());
-			cb.setForeground(Color.WHITE);
+			JCheckBox cb = Ui.checkBox(item.label, values[i], on -> set.accept(item.key, on));
 			cb.setBackground(ColorScheme.DARKER_GRAY_COLOR);
 			cb.setFocusable(false);
 			cb.setToolTipText(item.tooltip);
-			cb.addActionListener(e -> set.accept(item.key, cb.isSelected()));
 			box.add(cb);
 		}
 	}

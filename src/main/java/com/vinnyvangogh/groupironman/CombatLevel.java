@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.Map;
+import net.runelite.api.Experience;
 
 /** The game's combat level formula, from real (not boosted) levels. */
 final class CombatLevel
@@ -23,11 +24,7 @@ final class CombatLevel
 		{
 			return 0;
 		}
-		double base = 0.25 * (defence + hitpoints + prayer / 2);
-		double melee = 0.325 * (attack + strength);
-		double range = 0.325 * (ranged / 2 + ranged);
-		double mage = 0.325 * (magic / 2 + magic);
-		return (int) (base + Math.max(melee, Math.max(range, mage)));
+		return Experience.getCombatLevel(attack, strength, defence, hitpoints, magic, ranged, prayer);
 	}
 
 	private static int real(Map<String, MemberStats.Level> skills, String name)

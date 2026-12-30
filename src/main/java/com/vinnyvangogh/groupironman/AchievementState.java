@@ -1,6 +1,9 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 
 /**
  * One member's quest points, quest states and achievement diary tiers, shared with the group so the Compare tab,
@@ -9,6 +12,8 @@ import java.util.*;
  *
  * <p>Diaries are one 4-bit mask per area, bit 0 easy up to bit 3 elite ({@link Tier}).
  */
+@Accessors(fluent = true)
+@EqualsAndHashCode
 final class AchievementState
 {
 	static final int MAX_QUESTS = 400;
@@ -22,9 +27,12 @@ final class AchievementState
 		EASY, MEDIUM, HARD, ELITE
 	}
 
+	@Getter
 	private final int questPoints;
+	@Getter
 	private final Set<String> finished;
 	private final Set<String> started;
+	@Getter
 	private final Map<String, Integer> diaries;
 
 	private AchievementState(int qp, Set<String> finished, Set<String> started, Map<String, Integer> diaries)
@@ -77,30 +85,10 @@ final class AchievementState
 		return out;
 	}
 
-	int questPoints()
-	{
-		return questPoints;
-	}
-
-	boolean finished(String quest)
-	{
-		return finished.contains(quest);
-	}
-
-	Set<String> finished()
-	{
-		return finished;
-	}
-
 	/** Started and not finished. */
 	Set<String> inProgress()
 	{
 		return started;
-	}
-
-	Map<String, Integer> diaries()
-	{
-		return diaries;
 	}
 
 	/** Tiers done across every area, for a one-number comparison. */
@@ -112,23 +100,5 @@ final class AchievementState
 			n += Integer.bitCount(m);
 		}
 		return n;
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof AchievementState))
-		{
-			return false;
-		}
-		AchievementState a = (AchievementState) o;
-		return questPoints == a.questPoints && finished.equals(a.finished) && started.equals(a.started)
-			&& diaries.equals(a.diaries);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return Objects.hash(questPoints, finished, started, diaries);
 	}
 }

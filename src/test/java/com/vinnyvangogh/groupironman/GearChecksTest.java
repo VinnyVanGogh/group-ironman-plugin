@@ -72,7 +72,7 @@ public class GearChecksTest
 	private static List<GearChecks.Line> revs(Map<Integer, Integer> inv, Map<Integer, Integer> worn,
 		List<GroupSearch.Source> sources)
 	{
-		return GearChecks.check(GearChecks.byId("revs"), inv, worn, sources, "Me", ITEMS);
+		return Shorthand.gearCheck(Shorthand.gearRule("revs"), inv, worn, sources, "Me", ITEMS);
 	}
 
 	@Test
@@ -178,7 +178,7 @@ public class GearChecksTest
 			{
 				assertNull("region " + region + " in " + r.id + " and " + seen.get(region), seen.put(region, r.id));
 			}
-			assertNotNull(GearChecks.byId(r.id));
+			assertNotNull(Shorthand.gearRule(r.id));
 		}
 	}
 }

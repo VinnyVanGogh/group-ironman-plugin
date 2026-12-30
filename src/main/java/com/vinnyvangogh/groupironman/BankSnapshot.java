@@ -1,13 +1,20 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.Map;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.experimental.Accessors;
 
 /**
  * A member's bank as it was when they last closed it: item counts and when.
  * Tab-free and slot-free; see {@link ItemCounts}.
  */
+@Getter
+@Accessors(fluent = true)
+@EqualsAndHashCode
 final class BankSnapshot
 {
+	/** Epoch millis on the sender's clock when the bank was closed. */
 	private final long takenAt;
 	private final Map<Integer, Integer> items;
 
@@ -15,33 +22,5 @@ final class BankSnapshot
 	{
 		this.takenAt = takenAt;
 		this.items = ItemCounts.sorted(items);
-	}
-
-	/** Epoch millis on the sender's clock when the bank was closed. */
-	long takenAt()
-	{
-		return takenAt;
-	}
-
-	Map<Integer, Integer> items()
-	{
-		return items;
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof BankSnapshot))
-		{
-			return false;
-		}
-		BankSnapshot b = (BankSnapshot) o;
-		return takenAt == b.takenAt && items.equals(b.items);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return Long.hashCode(takenAt) * 31 + items.hashCode();
 	}
 }

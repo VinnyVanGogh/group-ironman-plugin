@@ -1,7 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import com.google.gson.Gson;
-import java.util.Map;
+import java.util.*;
 import java.util.function.*;
 import lombok.extern.slf4j.Slf4j;
 
@@ -46,19 +46,9 @@ final class GovernanceSync
 	private final GroupGovernance governance;
 	private final Consumer<String> cache;
 
-	private boolean rolesDirty;
-	private boolean settingsDirty;
-	private boolean webhooksDirty;
-	private boolean announceDirty = true;
+	private Set<String> dirty = new HashSet<>(Collections.singleton(GovernanceCodec.MEMBER));
 	private String lastAnnounce;
 	private String group = "";
-
-	GovernanceSync(Gson gson, Store store, Consumer<String> send, Runnable onChange)
-	{
-		this(gson, store, send, onChange, json ->
-		{
-		});
-	}
 
 	/** {@code cache} keeps the leader's webhooks document between sessions, outside the config; null clears it. */
 	GovernanceSync(Gson gson, Store store, Consumer<String> send, Runnable onChange, Consumer<String> cache)
@@ -98,15 +88,6 @@ final class GovernanceSync
 		onChange.run();
 	}
 
-	/** A cheap look before decoding: every party message passes through here. */
-	static boolean isGovernance(String payload)
-	{
-		return payload != null && (payload.contains("\"k\":\"" + GovernanceCodec.ROLES + "\"")
-			|| payload.contains("\"k\":\"" + GovernanceCodec.SETTINGS + "\"")
-			|| payload.contains("\"k\":\"" + GovernanceCodec.MEMBER + "\"")
-			|| payload.contains("\"k\":\"" + GovernanceCodec.WEBHOOKS + "\""));
-	}
-
 	/** The webhooks document the group cache file held, once it is read. */
 	void restoreWebhooks(String json)
 	{
@@ -125,22 +106,15 @@ final class GovernanceSync
 	boolean receive(String name, String payload)
 	{
 		GovernanceCodec.Message m = GovernanceCodec.decode(gson, payload);
-		if (m == null)
+		return m != null && act(() ->
 		{
-			return false;
-		}
-		GroupRoles rolesBefore = governance.roles();
-		GroupSettings settingsBefore = governance.settings();
-		GroupWebhooks webhooksBefore = governance.webhooks();
-		GroupGovernance.Verdict v = apply(name, m);
-		if (v == GroupGovernance.Verdict.REFUSED)
-		{
-			// The kind and the sender only: never the document, which may hold webhook URLs.
-			log.debug("refused group {} from {}", m.kind, name);
-		}
-		keep(rolesBefore, settingsBefore, webhooksBefore);
-		onChange.run();
-		return true;
+			if (apply(name, m) == GroupGovernance.Verdict.REFUSED)
+			{
+				// The kind and the sender only: never the document, which may hold webhook URLs.
+				log.debug("refused group {} from {}", m.kind, name);
+			}
+			return true;
+		});
 	}
 
 	private GroupGovernance.Verdict apply(String name, GovernanceCodec.Message m)
@@ -162,10 +136,8 @@ final class GovernanceSync
 	/** Someone joined: they may have missed all of it. */
 	synchronized void resendAll()
 	{
-		rolesDirty = true;
-		settingsDirty = true;
-		webhooksDirty = true;
-		announceDirty = true;
+		dirty.addAll(Arrays.asList(GovernanceCodec.ROLES, GovernanceCodec.SETTINGS, GovernanceCodec.WEBHOOKS,
+			GovernanceCodec.MEMBER));
 	}
 
 	/** This member's opt-outs, re-announced only when they changed. */
@@ -173,47 +145,38 @@ final class GovernanceSync
 	{
 		if (!announcement(prefs).equals(lastAnnounce))
 		{
-			announceDirty = true;
+			dirty.add(GovernanceCodec.MEMBER);
 		}
 	}
 
 	/** Game tick, while connected to the group's party: sends whatever changed. */
 	void flush(MemberPrefs prefs)
 	{
-		boolean announce;
-		boolean roles;
-		boolean settings;
-		boolean webhooks;
+		Set<String> due;
 		synchronized (this)
 		{
-			announce = announceDirty;
-			roles = rolesDirty;
-			settings = settingsDirty;
-			webhooks = webhooksDirty;
-			announceDirty = false;
-			rolesDirty = false;
-			settingsDirty = false;
-			webhooksDirty = false;
+			due = dirty;
+			dirty = new HashSet<>();
 		}
-		if (announce)
+		if (due.contains(GovernanceCodec.MEMBER))
 		{
 			lastAnnounce = announcement(prefs);
 			send.accept(lastAnnounce);
 		}
 		GroupRoles r = governance.roles();
-		if (roles && r != null)
+		if (r != null && due.contains(GovernanceCodec.ROLES))
 		{
 			send.accept(GovernanceCodec.encode(gson, r));
 		}
 		GroupSettings s = governance.settings();
 		// After the roles, so a member who had neither can check the settings at once.
-		if (settings && s != null)
+		if (s != null && due.contains(GovernanceCodec.SETTINGS))
 		{
 			send.accept(GovernanceCodec.encode(gson, s));
 		}
 		// Only once the leader has shared: a group that never did sends no webhooks document at all.
 		GroupWebhooks w = governance.webhooks();
-		if (webhooks && w != null)
+		if (w != null && due.contains(GovernanceCodec.WEBHOOKS))
 		{
 			send.accept(GovernanceCodec.encode(gson, w));
 		}
@@ -299,19 +262,19 @@ final class GovernanceSync
 		if (w != webhooksBefore)
 		{
 			cache.accept(w == null ? null : GovernanceCodec.encode(gson, w));
-			webhooksDirty |= w != null;
+			dirty.add(GovernanceCodec.WEBHOOKS);
 		}
 		GroupRoles r = governance.roles();
 		if (r != rolesBefore)
 		{
 			store.set(KEY_ROLES, r == null ? null : GovernanceCodec.encode(gson, r));
-			rolesDirty |= r != null;
+			dirty.add(GovernanceCodec.ROLES);
 		}
 		GroupSettings s = governance.settings();
 		if (s != settingsBefore)
 		{
 			store.set(KEY_SETTINGS, s == null ? null : GovernanceCodec.encode(gson, s));
-			settingsDirty |= s != null;
+			dirty.add(GovernanceCodec.SETTINGS);
 		}
 	}
 }

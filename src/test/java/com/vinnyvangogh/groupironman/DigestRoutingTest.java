@@ -20,11 +20,11 @@ public class DigestRoutingTest
 	private final List<GroupEvent> discord = new ArrayList<>();
 	private final List<GroupEvent> overlay = new ArrayList<>();
 	private final List<GroupEvent> digest = new ArrayList<>();
-	private final EventRouter router = new EventRouter(discord::add, overlay::add, digest::add);
+	private final EventRouter router = Shorthand.router(discord::add, overlay::add, digest::add);
 
 	private static EventSettings settings(Set<GroupEvent.Type> instant, Set<GroupEvent.Category> digest)
 	{
-		return new EventSettings(instant, none(), 1_000_000, 1_000_000, 50, 7, false, 0, 100, 5, digest, 20);
+		return Shorthand.events(instant, none(), 1_000_000, 1_000_000, 50, 7, false, 0, 100, 5, digest, 20);
 	}
 
 	@Test
