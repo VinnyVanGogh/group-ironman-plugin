@@ -1,7 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
-import java.util.List;
+import lombok.EqualsAndHashCode;
 
 /**
  * One member's boss personal bests: boss name to best time in seconds. Shared with the group so a member card and a
@@ -11,27 +11,13 @@ import java.util.List;
  * non-finite or non-positive times, times over a day, blank or overlong names, and more than {@link #MAX_BOSSES}
  * entries.
  */
+@EqualsAndHashCode
 final class PersonalBests
 {
 	static final int MAX_BOSSES = 200;
 	static final double MAX_SECONDS = 24 * 60 * 60;
 	static final int MAX_NAME = 60;
 	static final PersonalBests EMPTY = new PersonalBests(new TreeMap<>());
-
-	/** A best that is new this time: {@code previous} is null for a boss with no earlier best. */
-	static final class Beaten
-	{
-		final String boss;
-		final Double previous;
-		final double now;
-
-		Beaten(String boss, Double previous, double now)
-		{
-			this.boss = boss;
-			this.previous = previous;
-			this.now = now;
-		}
-	}
 
 	private final Map<String, Double> best;
 
@@ -80,21 +66,6 @@ final class PersonalBests
 		return best.isEmpty();
 	}
 
-	/** Bests here that are faster than {@code earlier}'s, or that {@code earlier} did not have, by boss name. */
-	List<Beaten> beaten(PersonalBests earlier)
-	{
-		List<Beaten> out = new ArrayList<>();
-		for (Map.Entry<String, Double> e : best.entrySet())
-		{
-			Double prev = earlier.get(e.getKey());
-			if (prev == null || e.getValue() < prev - 0.0001)
-			{
-				out.add(new Beaten(e.getKey(), prev, e.getValue()));
-			}
-		}
-		return out;
-	}
-
 	/** "1:05.0" under an hour, "1:02:03" from an hour. */
 	static String format(double seconds)
 	{
@@ -105,17 +76,5 @@ final class PersonalBests
 		}
 		long tenths = Math.round(seconds * 10);
 		return String.format(Locale.ROOT, "%d:%02d.%d", tenths / 600, tenths / 10 % 60, tenths % 10);
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		return o instanceof PersonalBests && best.equals(((PersonalBests) o).best);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return best.hashCode();
 	}
 }

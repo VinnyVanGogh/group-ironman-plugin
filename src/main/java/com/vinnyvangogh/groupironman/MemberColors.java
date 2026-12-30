@@ -6,10 +6,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * One colour per member (Board 2026-11-18): the same palette Player Compare uses for its Leaderboard and Compare
- * views, picked by the member's place in the order this plugin sends it ({@link GroupService#colourOrder}), so the
- * world map markers, minimap dots and overhead names match. The palette is Okabe-Ito based, each at least 6:1
- * against a dark background. Player Compare keeps its own copy (docs/contracts/player-compare-group-v1.md).
+ * One colour per member (Board 2026-11-18), the same on the Compare tab's names, bars and table cells as on the world
+ * map markers, minimap dots and overhead names: picked by the member's place in {@link GroupService#colourOrder}. The
+ * palette is Okabe-Ito based, each at least 6:1 against a dark background.
  */
 final class MemberColors
 {
@@ -25,6 +24,12 @@ final class MemberColors
 	static Color of(int index)
 	{
 		return PALETTE[Math.floorMod(index, PALETTE.length)];
+	}
+
+	/** {@code c} at about 22% opacity, to tint a table cell behind its text. */
+	static Color soft(Color c)
+	{
+		return new Color(c.getRed(), c.getGreen(), c.getBlue(), 56);
 	}
 
 	/**

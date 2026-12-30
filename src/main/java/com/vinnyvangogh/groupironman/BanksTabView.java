@@ -5,6 +5,7 @@ import java.util.*;
 import java.util.List;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import lombok.RequiredArgsConstructor;
 import net.runelite.client.ui.*;
 
 /**
@@ -13,6 +14,7 @@ import net.runelite.client.ui.*;
  * so the tab never blanks and the Swing thread is back for the game's clicks
  * within a few milliseconds. Swing thread only.
  */
+@RequiredArgsConstructor
 final class BanksTabView
 {
 	private final JPanel tab;
@@ -27,17 +29,8 @@ final class BanksTabView
 	private Map<String, Boolean> matches = Collections.emptyMap();
 	private JLabel foldAll;
 	private boolean showing;
-	private int rebuilds;
-
-	BanksTabView(JPanel tab, BankFolds folds, ItemGridView.CellPainter painter, int columns, int max, Runnable refold)
-	{
-		this.tab = tab;
-		this.folds = folds;
-		this.painter = painter;
-		this.columns = columns;
-		this.max = max;
-		this.refold = refold;
-	}
+	/** Times the cards were built from scratch: tests check a sync does not. */
+	int rebuilds;
 
 	/** The tab now shows something else (an empty state): the next {@link #apply} builds the cards again. */
 	void clear()
@@ -45,12 +38,6 @@ final class BanksTabView
 		showing = false;
 		cards.clear();
 		foldAll = null;
-	}
-
-	/** Times the cards were built from scratch: tests check a sync does not. */
-	int rebuilds()
-	{
-		return rebuilds;
 	}
 
 	/** Shows {@code banks}; returns how many grid cells changed. */

@@ -1,7 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -9,6 +8,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import lombok.RequiredArgsConstructor;
 
 /**
  * The group side of the live online board (Board 2026-11-10): which client keeps it, when its inputs have
@@ -37,6 +37,7 @@ final class BoardLines
 	}
 
 	/** This client's own player, which it knows better than the party does. */
+	@RequiredArgsConstructor
 	static final class Self
 	{
 		final String name;
@@ -44,14 +45,6 @@ final class BoardLines
 		final int world;
 		/** When it logged out; 0 while online. */
 		final long seenAt;
-
-		Self(String name, boolean online, int world, long seenAt)
-		{
-			this.name = name;
-			this.online = online;
-			this.world = world;
-			this.seenAt = seenAt;
-		}
 	}
 
 	/**
@@ -88,37 +81,6 @@ final class BoardLines
 	static boolean settled(long loginAt, long now, boolean loaded)
 	{
 		return loaded && loginAt > 0 && now - loginAt >= SETTLE_MS;
-	}
-
-	/** {@link #lines(GroupMembers, Map, Map, Self, GamePresence, long)} without the game's Group channel. */
-	static String lines(GroupMembers roster, Map<String, Long> heard, Map<String, MemberStats> stats, Self self,
-		long now)
-	{
-		return lines(roster, heard, stats, self, GamePresence.UNKNOWN, now);
-	}
-
-	/**
-	 * One line per member: the game's roster when known, else everyone heard from or in the channel. When the
-	 * game says ({@link GamePresence}, the in-game Group channel) a member is online or offline, that is the line,
-	 * with " (no plugin)" for a member whose client was never heard from. Otherwise a member is online while their
-	 * client is heard from ({@link Presence}), offline with when it last was, and unknown when it never was.
-	 * Empty when there is no one to list.
-	 */
-	static String lines(GroupMembers roster, Map<String, Long> heard, Map<String, MemberStats> stats, Self self,
-		GamePresence game, long now)
-	{
-		return lines(roster, heard, Collections.emptyMap(), stats, self, game, now);
-	}
-
-	/**
-	 * As above, with {@code seen}: when this client last saw each member online ({@link LastSeen}, kept in the
-	 * group cache). When nobody running the plugin is online ({@link #nobodyOnline}) the board ends with
-	 * {@link #STALE} and when that became true.
-	 */
-	static String lines(GroupMembers roster, Map<String, Long> heard, Map<String, LastSeen> seen,
-		Map<String, MemberStats> stats, Self self, GamePresence game, long now)
-	{
-		return lines(roster, heard, seen, stats, self, game, Collections.emptyMap(), now);
 	}
 
 	/**

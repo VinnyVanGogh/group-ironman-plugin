@@ -8,8 +8,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /** The per-member store: hostile input first, then first-sight versus beaten, then send-on-change. */
@@ -34,9 +34,9 @@ public class MemberProgressBookTest
 	@Test
 	public void unreadablePayloadsReturnNull()
 	{
-		assertNull(book.receive("GIM1", "not json"));
-		assertNull(book.receive("GIM1", "{\"v\":1,\"k\":\"pbs\",\"b\":5}"));
-		assertNull(book.receive(null, wire(pbs("Zulrah", 60))));
+		assertFalse(book.receive("GIM1", "not json"));
+		assertFalse(book.receive("GIM1", "{\"v\":1,\"k\":\"pbs\",\"b\":5}"));
+		assertFalse(book.receive(null, wire(pbs("Zulrah", 60))));
 	}
 
 	@Test
@@ -48,17 +48,15 @@ public class MemberProgressBookTest
 		}
 		assertEquals(MemberProgressBook.MAX_MEMBERS, book.allBests().size());
 		// A known member can still update at the cap.
-		assertNotNull(book.receive("M0", wire(pbs("Zulrah", 50))));
+		assertTrue(book.receive("M0", wire(pbs("Zulrah", 50))));
 	}
 
 	@Test
 	public void firstSightIsNotBeatenButFasterTimeIs()
 	{
-		assertTrue(book.receive("GIM1", wire(pbs("Zulrah", 60))).isEmpty());
-		List<PersonalBests.Beaten> b = book.receive("GIM1", wire(pbs("Zulrah", 55)));
-		assertEquals(1, b.size());
-		assertEquals("Zulrah", b.get(0).boss);
-		assertEquals(55.0, book.bests("GIM1").all().get("Zulrah"), 0.0);
+		assertTrue(book.receive("GIM1", wire(pbs("Zulrah", 60))));
+		assertTrue(book.receive("GIM1", wire(pbs("Zulrah", 55))));
+		assertEquals(55.0, Shorthand.bests(book, "GIM1").all().get("Zulrah"), 0.0);
 	}
 
 	@Test
@@ -66,7 +64,7 @@ public class MemberProgressBookTest
 	{
 		AchievementState a = AchievementState.of(12, Collections.singleton("Cook's Assistant"),
 			Collections.<String>emptyList(), Collections.<String, Integer>emptyMap());
-		assertTrue(book.receive("GIM2", MemberProgressCodec.encode(gson, a)).isEmpty());
+		assertTrue(book.receive("GIM2", MemberProgressCodec.encode(gson, a)));
 		assertEquals(12, book.achievements("GIM2").questPoints());
 		assertNull(book.achievements("nobody"));
 	}
@@ -83,13 +81,5 @@ public class MemberProgressBookTest
 		book.resendAll();
 		book.publish(pbs("Zulrah", 59), null);
 		assertEquals(3, sent.size());
-	}
-
-	@Test
-	public void forgetDropsAMember()
-	{
-		book.receive("GIM1", wire(pbs("Zulrah", 60)));
-		book.forget("GIM1");
-		assertTrue(book.bests("GIM1").all().isEmpty());
 	}
 }

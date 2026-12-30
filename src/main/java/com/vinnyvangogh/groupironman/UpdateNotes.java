@@ -29,7 +29,7 @@ final class UpdateNotes
 	 */
 	static final List<String> NOTES = Collections.unmodifiableList(Arrays.asList(
 		"Discord posts now come from Discord Runner; install it from the Plugin Hub to keep posting.",
-		"Compare comes from Player Compare and Shopping from Shopping Run; both are on the Plugin Hub.",
+		"Shopping now comes from Shopping Run on the Plugin Hub. Compare can put a member beside any player.",
 		"Group box shows short event lines with icons; new Group box size, icons and times settings.",
 		"Member login and logout banners and Log lines show at once. Type ::whatsnew to see these again."
 	));
@@ -39,8 +39,8 @@ final class UpdateNotes
 		"GIM Utilities is on. Everything starts off; turn on what you want.",
 		"1. Group: open the GIM Utilities panel, Create group key, send it to your group; everyone Pastes it and"
 			+ " clicks Join group sync.",
-		"2. Discord, Compare and Shopping are the Discord Runner, Player Compare and Shopping Run plugins on the"
-			+ " Plugin Hub; install what you want.",
+		"2. Discord and Shopping are the Discord Runner and Shopping Run plugins on the Plugin Hub; install what you"
+			+ " want.",
 		"3. You get: shared banks and storage log, ::find, member cards, the Log, and banners for"
 			+ " drops, deaths, levels & more."
 	));
@@ -50,17 +50,6 @@ final class UpdateNotes
 
 	private UpdateNotes()
 	{
-	}
-
-	/**
-	 * What to post on this login, first line first; empty when nothing.
-	 *
-	 * @param lastSeen the stored last-seen version, "" when none
-	 * @param enabled  the "Show update notes" setting
-	 */
-	static List<String> toShow(String lastSeen, boolean enabled)
-	{
-		return toShow(lastSeen, enabled, VERSION);
 	}
 
 	/** As above, for a build whose seen-marker is {@code current} (see {@link #current()}). */
@@ -101,12 +90,6 @@ final class UpdateNotes
 	static String current()
 	{
 		return BUILD.isEmpty() ? VERSION : VERSION + "+" + BUILD;
-	}
-
-	/** Whether this version still has to be stored as seen; true with the setting off too. */
-	static boolean needsRecord(String lastSeen)
-	{
-		return needsRecord(lastSeen, VERSION);
 	}
 
 	static boolean needsRecord(String lastSeen, String current)

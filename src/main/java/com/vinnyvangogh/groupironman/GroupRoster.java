@@ -12,6 +12,9 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 
 /**
  * Everything the group panel shows beyond builds: each member's last bank,
@@ -24,20 +27,15 @@ import java.util.function.Predicate;
  * <p>Written from the party thread and read on the Swing thread, so every map
  * is concurrent and every read returns a copy.
  */
+@Accessors(fluent = true)
 final class GroupRoster
 {
+	@RequiredArgsConstructor
 	private static final class Storage
 	{
 		final long at;
 		final String by;
 		final Map<Integer, Integer> items;
-
-		Storage(long at, String by, Map<Integer, Integer> items)
-		{
-			this.at = at;
-			this.by = by;
-			this.items = items;
-		}
 	}
 
 	private final Map<String, BankSnapshot> banks = new ConcurrentHashMap<>();
@@ -47,14 +45,19 @@ final class GroupRoster
 	private final Map<String, Long> heard = new ConcurrentHashMap<>();
 	private final Map<String, LastSeen> seen = new ConcurrentHashMap<>();
 	private final Set<String> strangers = ConcurrentHashMap.newKeySet();
+	@Getter
 	private final StorageLog log = new StorageLog();
+	@Getter
 	private final DropLog events = new DropLog();
 	/** Every event, for the Log tab: see {@link ActivityLog}. */
+	@Getter
 	private final DropLog feed = ActivityLog.newFeed();
 	/** Hiscore levels for members who do not share stats. */
+	@Getter
 	private final HiscoreBook hiscores = new HiscoreBook();
 	private volatile Storage storage;
 	/** When this player was last seen logged in, by this client; 0 when never. */
+	@Getter
 	private volatile long lastPlayed;
 
 	/** What each member is doing in an activity now ({@link ActivityState}), this player included. */
@@ -121,11 +124,6 @@ final class GroupRoster
 		lastPlayed = Math.max(lastPlayed, at);
 	}
 
-	long lastPlayed()
-	{
-		return lastPlayed;
-	}
-
 	/**
 	 * Keeps the seed vault already known when the new one is unknown: a member
 	 * who restarted and has not opened the vault since still has the same seeds.
@@ -144,22 +142,6 @@ final class GroupRoster
 	void clearExtras()
 	{
 		extras.clear();
-	}
-
-	DropLog events()
-	{
-		return events;
-	}
-
-	HiscoreBook hiscores()
-	{
-		return hiscores;
-	}
-
-	/** Every group event, yours and members', newest first: the Log tab. */
-	DropLog feed()
-	{
-		return feed;
 	}
 
 	/** How many members other than {@code self} were heard from recently. */
@@ -307,11 +289,6 @@ final class GroupRoster
 	Map<String, BankSnapshot> banks()
 	{
 		return new TreeMap<>(banks);
-	}
-
-	StorageLog log()
-	{
-		return log;
 	}
 
 	/** Current group storage contents, empty when never seen. */

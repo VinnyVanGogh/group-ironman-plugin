@@ -41,7 +41,7 @@ public class GearRequirementsTest
 
 	private static GearChecks.Line helmet(Map<Skill, Integer> levels)
 	{
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(),
+		List<GearChecks.Line> lines = GearChecks.check(Shorthand.gearRule("slayer-fire"), Collections.emptyMap(),
 			Collections.emptyMap(), Collections.emptyList(), "Me", NONE, levels);
 		for (GearChecks.Line l : lines)
 		{
@@ -123,7 +123,7 @@ public class GearRequirementsTest
 				return 0;
 			}
 		};
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(), worn,
+		List<GearChecks.Line> lines = GearChecks.check(Shorthand.gearRule("slayer-fire"), Collections.emptyMap(), worn,
 			Collections.emptyList(), "Me", lookup, defence(1));
 		for (GearChecks.Line l : lines)
 		{
@@ -153,7 +153,7 @@ public class GearRequirementsTest
 		};
 		List<GroupSearch.Source> sources = Collections.singletonList(
 			new GroupSearch.Source("Alex", "bank", Collections.singletonMap(9, 1), -1));
-		List<GearChecks.Line> lines = GearChecks.check(GearChecks.byId("slayer-fire"), Collections.emptyMap(),
+		List<GearChecks.Line> lines = GearChecks.check(Shorthand.gearRule("slayer-fire"), Collections.emptyMap(),
 			Collections.emptyMap(), sources, "Me", lookup, defence(1));
 		for (GearChecks.Line l : lines)
 		{

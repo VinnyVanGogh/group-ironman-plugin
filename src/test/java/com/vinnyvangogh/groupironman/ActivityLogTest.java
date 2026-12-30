@@ -136,7 +136,7 @@ public class ActivityLogTest
 
 	private List<GroupEvent> filter(List<GroupEvent> all, String query)
 	{
-		return ActivityLog.filter(all, new ActivityLog.Filter(query, EnumSet.noneOf(GroupEvent.Category.class), "",
+		return ActivityLog.filter(all, Shorthand.logFilter(query, EnumSet.noneOf(GroupEvent.Category.class), "",
 			ActivityLog.Range.ALL), items, NOW, UTC);
 	}
 
@@ -157,7 +157,7 @@ public class ActivityLogTest
 
 	private List<GroupEvent> byCategory(List<GroupEvent> all, GroupEvent.Category first, GroupEvent.Category... rest)
 	{
-		return ActivityLog.filter(all, new ActivityLog.Filter("", EnumSet.of(first, rest), "", ActivityLog.Range.ALL),
+		return ActivityLog.filter(all, Shorthand.logFilter("", EnumSet.of(first, rest), "", ActivityLog.Range.ALL),
 			items, NOW, UTC);
 	}
 
@@ -172,7 +172,7 @@ public class ActivityLogTest
 	public void memberPickerKeepsOneMember()
 	{
 		List<GroupEvent> all = sample();
-		List<GroupEvent> alex = ActivityLog.filter(all, new ActivityLog.Filter("", EnumSet.noneOf(
+		List<GroupEvent> alex = ActivityLog.filter(all, Shorthand.logFilter("", EnumSet.noneOf(
 			GroupEvent.Category.class), "ALEX", ActivityLog.Range.ALL), items, NOW, UTC);
 		assertEquals(2, alex.size());
 		assertEquals(Arrays.asList("Alex", "Sam"), ActivityLog.members(all));
@@ -189,7 +189,7 @@ public class ActivityLogTest
 
 	private List<GroupEvent> range(List<GroupEvent> all, ActivityLog.Range r)
 	{
-		return ActivityLog.filter(all, new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "", r),
+		return ActivityLog.filter(all, Shorthand.logFilter("", EnumSet.noneOf(GroupEvent.Category.class), "", r),
 			items, NOW, UTC);
 	}
 
@@ -222,7 +222,7 @@ public class ActivityLogTest
 	public void rowHasGameAmountsShortAndFullOnHover()
 	{
 		GroupEvent e = GroupEvent.drop(NOW - HOUR, "Alex", "Vorkath", items(WHIP, 1, SHARK, 2));
-		ActivityLog.Row r = ActivityLog.row(e, items, NOW, UTC);
+		ActivityLog.Row r = Shorthand.logRow(e, items, NOW, UTC);
 		assertEquals(WHIP, r.itemId);
 		assertNull(r.skill);
 		assertEquals("1h ago", r.ago);
@@ -236,10 +236,10 @@ public class ActivityLogTest
 	@Test
 	public void levelRowsDrawTheirSkill()
 	{
-		assertEquals("Attack", ActivityLog.row(level(NOW, "Sam", "Attack", 80), items, NOW, UTC).skill);
+		assertEquals("Attack", Shorthand.logRow(level(NOW, "Sam", "Attack", 80), items, NOW, UTC).skill);
 		GroupEvent maxed = GroupEvent.of(GroupEvent.Type.MAXED, NOW, "Sam").text("total").number(2277).build();
 		assertNull(ActivityLog.skillOf(maxed));
-		assertEquals(-1, ActivityLog.row(maxed, items, NOW, UTC).itemId);
+		assertEquals(-1, Shorthand.logRow(maxed, items, NOW, UTC).itemId);
 	}
 
 	// ---- The bound ----
@@ -299,7 +299,7 @@ public class ActivityLogTest
 		before.feed().add(dead);
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		List<GroupEvent> kept = after.feed().entries();
 		assertEquals(3, kept.size());
 		assertTrue(kept.get(0).sameAs(summary));
@@ -319,7 +319,7 @@ public class ActivityLogTest
 		before.putStorage(new StorageChange(now - 2 * HOUR, "Sam", items(TROUT, 15), items(SHARK, 5),
 			Collections.emptyMap()));
 		// What a build before the feed wrote: everything but the "feed" key.
-		com.google.gson.JsonObject old = GSON.fromJson(GroupCache.write(GSON, before), com.google.gson.JsonObject.class);
+		com.google.gson.JsonObject old = GSON.fromJson(Shorthand.writeCache(GSON, before), com.google.gson.JsonObject.class);
 		old.remove("feed");
 
 		GroupRoster after = new GroupRoster();
@@ -353,7 +353,7 @@ public class ActivityLogTest
 		List<GroupEvent> all = new ArrayList<>(sample());
 		all.add(presence(NOW - 5 * 60_000, "Ott", "online"));
 		all.sort((a, b) -> Long.compare(b.at, a.at));
-		ActivityLog.Filter off = new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "",
+		ActivityLog.Filter off = Shorthand.logFilter("", EnumSet.noneOf(GroupEvent.Category.class), "",
 			ActivityLog.Range.ALL);
 		ActivityLog.Filter on = new ActivityLog.Filter("", EnumSet.noneOf(GroupEvent.Category.class), "",
 			ActivityLog.Range.ALL, true);

@@ -2,7 +2,6 @@ package com.vinnyvangogh.groupironman;
 
 import java.awt.BorderLayout;
 import java.awt.Color;
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -11,6 +10,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Skill;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
@@ -40,6 +40,7 @@ final class GearTab
 	}
 
 	/** What a redraw reads. */
+	@RequiredArgsConstructor
 	static final class View
 	{
 		final String self;
@@ -50,24 +51,6 @@ final class GearTab
 		final ItemLookup items;
 		/** This player's real skill levels; empty before they are known, which hides nothing. */
 		final Map<Skill, Integer> levels;
-
-		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
-			List<GroupSearch.Source> sources, ItemLookup items)
-		{
-			this(self, region, inventory, worn, sources, items, Collections.emptyMap());
-		}
-
-		View(String self, int region, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
-			List<GroupSearch.Source> sources, ItemLookup items, Map<Skill, Integer> levels)
-		{
-			this.levels = levels;
-			this.self = self;
-			this.region = region;
-			this.inventory = inventory;
-			this.worn = worn;
-			this.sources = sources;
-			this.items = items;
-		}
 	}
 
 	private final Actions actions;
@@ -210,11 +193,5 @@ final class GearTab
 			status = text == null ? "" : text;
 			redraw.run();
 		}));
-	}
-
-	/** An empty view for a player with nothing shared yet. */
-	static View empty(String self, int region, ItemLookup items)
-	{
-		return new View(self, region, Collections.emptyMap(), Collections.emptyMap(), Collections.emptyList(), items);
 	}
 }

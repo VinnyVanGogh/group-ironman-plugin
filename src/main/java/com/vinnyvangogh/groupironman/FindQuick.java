@@ -41,10 +41,6 @@ final class FindQuick
 		}
 	}
 
-	static final FindFilter RUNES_ANYWHERE = new FindFilter(Kind.RUNES, ANY, null);
-	static final FindFilter FOOD = new FindFilter(Kind.FOOD, ANY, null);
-	static final FindFilter TELEPORTS = new FindFilter(Kind.TELEPORTS, ANY, null);
-
 	private static final Map<Kind, Map<String, Pattern>> PATTERNS = new EnumMap<>(Kind.class);
 	private static final Map<Kind, List<String>> SUBTYPES = new EnumMap<>(Kind.class);
 
@@ -74,21 +70,17 @@ final class FindQuick
 		put(Kind.RESOURCES, "Herbs", "^(grimy|clean) |(^| )(weed|leaf)$");
 		put(Kind.RESOURCES, "Bones & hides", "bones?$|hide$|leather$|dragonhide");
 		SUBTYPES.put(Kind.RUNES, withAny(RUNE_SUBTYPES));
-		SUBTYPES.put(Kind.COMBAT, Arrays.asList(ANY, "Melee", "Ranged", "Magic"));
+		SUBTYPES.put(Kind.COMBAT, withAny(Arrays.asList("Melee", "Ranged", "Magic")));
 		SUBTYPES.put(Kind.ANYTHING, Collections.singletonList(ANY));
 		for (Kind k : Kind.values())
 		{
 			if (!SUBTYPES.containsKey(k))
 			{
-				List<String> subs = new ArrayList<>();
-				subs.add(ANY);
-				subs.addAll(PATTERNS.get(k).keySet());
-				SUBTYPES.put(k, Collections.unmodifiableList(subs));
+				SUBTYPES.put(k, withAny(PATTERNS.get(k).keySet()));
 			}
 		}
 	}
 
-	private static final Pattern FOOD_ANY = Pattern.compile("");
 	private static final Pattern DOSED = Pattern.compile("\\([1-8]\\)$");
 	private static final Pattern RAW_OR_BURNT = Pattern.compile("^(raw|burnt|uncooked) ");
 
@@ -101,7 +93,7 @@ final class FindQuick
 		PATTERNS.computeIfAbsent(kind, k -> new java.util.LinkedHashMap<>()).put(sub, Pattern.compile(regex));
 	}
 
-	private static List<String> withAny(List<String> subs)
+	private static List<String> withAny(Collection<String> subs)
 	{
 		List<String> out = new ArrayList<>();
 		out.add(ANY);
@@ -118,92 +110,32 @@ final class FindQuick
 	/** Whether the item is of {@code kind} and {@code sub}; {@link #ANY} matches the whole kind. */
 	static boolean matches(Kind kind, String sub, int id, ItemLookup items)
 	{
-		return RULES.get(kind).test(sub, id, items.name(id).toLowerCase(Locale.ROOT), items);
+		String name = items.name(id).toLowerCase(Locale.ROOT);
+		boolean any = ANY.equals(sub);
+		switch (kind)
+		{
+			case RUNES:
+				return ItemCategory.isRune(name) && (any || name.startsWith(sub.toLowerCase(Locale.ROOT) + " "));
+			case COMBAT:
+				return (any ? ItemCategory.COMBAT : ItemCategory.valueOf(sub.toUpperCase(Locale.ROOT))).matches(id, items);
+			case RESOURCES:
+				return ItemCategory.RESOURCES.matches(id, items) && (any || named(kind, sub, name));
+			case FOOD:
+				return !RAW_OR_BURNT.matcher(name).find() && !DOSED.matcher(name).find() && named(kind, sub, name);
+			case POTIONS:
+				return DOSED.matcher(name).find() && (any || named(kind, sub, name));
+			case TELEPORTS:
+				return named(kind, sub, name);
+			default:
+				return true;
+		}
 	}
 
-	/** One kind's test: its sub-type, the item, its lower-cased name, and the lookup for stats. */
-	private interface Rule
-	{
-		boolean test(String sub, int id, String name, ItemLookup items);
-	}
-
-	private static final Map<Kind, Rule> RULES = new EnumMap<>(Kind.class);
-
-	static
-	{
-		RULES.put(Kind.ANYTHING, (sub, id, name, items) -> true);
-		RULES.put(Kind.RUNES, (sub, id, name, items) -> ItemCategory.isRune(name)
-			&& (ANY.equals(sub) || name.startsWith(sub.toLowerCase(Locale.ROOT) + " ")));
-		RULES.put(Kind.COMBAT, (sub, id, name, items) -> combat(sub).matches(id, items));
-		RULES.put(Kind.RESOURCES, (sub, id, name, items) -> ItemCategory.RESOURCES.matches(id, items)
-			&& named(Kind.RESOURCES, sub, name));
-		RULES.put(Kind.FOOD, (sub, id, name, items) -> food(name, sub));
-		RULES.put(Kind.POTIONS, (sub, id, name, items) -> DOSED.matcher(name).find()
-			&& named(Kind.POTIONS, sub, name));
-		RULES.put(Kind.TELEPORTS, (sub, id, name, items) -> teleport(name, sub));
-	}
-
-	/** {@link #ANY}, or the sub-type's pattern is found in the name. */
+	/** Whether the sub-type's pattern, or for {@link #ANY} one of the kind's, is found in the name. */
 	private static boolean named(Kind kind, String sub, String name)
 	{
-		return ANY.equals(sub) || sub(kind, sub).matcher(name).find();
-	}
-
-	private static ItemCategory combat(String sub)
-	{
-		switch (sub)
-		{
-			case "Melee":
-				return ItemCategory.MELEE;
-			case "Ranged":
-				return ItemCategory.RANGED;
-			case "Magic":
-				return ItemCategory.MAGIC;
-			default:
-				return ItemCategory.COMBAT;
-		}
-	}
-
-	private static Pattern sub(Kind kind, String sub)
-	{
-		Pattern p = PATTERNS.get(kind).get(sub);
-		return p == null ? FOOD_ANY : p;
-	}
-
-	private static boolean food(String name, String sub)
-	{
-		if (RAW_OR_BURNT.matcher(name).find() || DOSED.matcher(name).find())
-		{
-			return false;
-		}
-		if (!ANY.equals(sub))
-		{
-			return sub(Kind.FOOD, sub).matcher(name).find();
-		}
-		for (Pattern p : PATTERNS.get(Kind.FOOD).values())
-		{
-			if (p.matcher(name).find())
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-
-	private static boolean teleport(String name, String sub)
-	{
-		if (!ANY.equals(sub))
-		{
-			return sub(Kind.TELEPORTS, sub).matcher(name).find();
-		}
-		for (Pattern p : PATTERNS.get(Kind.TELEPORTS).values())
-		{
-			if (p.matcher(name).find())
-			{
-				return true;
-			}
-		}
-		return false;
+		return PATTERNS.get(kind).entrySet().stream()
+			.anyMatch(e -> (ANY.equals(sub) || e.getKey().equals(sub)) && e.getValue().matcher(name).find());
 	}
 
 	/** The holder dropdown: anywhere, group storage, then each member the group has anything from. */

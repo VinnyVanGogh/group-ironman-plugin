@@ -26,7 +26,7 @@ public class EventSettingsTest
 	@Test
 	public void aFreshInstallWantsNothing()
 	{
-		EventSettings s = EventSettings.from(DEFAULTS);
+		EventSettings s = Shorthand.events(DEFAULTS);
 		// Online status defaults to Posts (Board 2026-11-10); nothing posts until Discord is turned on.
 		// "Activity entered" is on by default too (Board 2026-11-18).
 		assertEquals(EnumSet.of(GroupEvent.Type.ONLINE, GroupEvent.Type.ACTIVITY_START), s.discord);
@@ -56,7 +56,7 @@ public class EventSettingsTest
 				}
 				return m.getReturnType() == int.class ? 3 : null;
 			});
-		EventSettings s = EventSettings.from(config);
+		EventSettings s = Shorthand.events(config);
 		assertEquals(EnumSet.of(GroupEvent.Type.PET), s.discord);
 		assertEquals(EnumSet.of(GroupEvent.Type.DEATH), s.overlay);
 		assertEquals(3, s.levelMin);
@@ -68,7 +68,7 @@ public class EventSettingsTest
 		FakeItems items = new FakeItems();
 		for (GroupEvent.Type t : GroupEvent.Type.values())
 		{
-			assertTrue(t + " has words", EventText.covers(t));
+			assertTrue(t + " has words", EventText.LINES.containsKey(t) && EventText.TITLES.containsKey(t));
 			assertFalse(EventText.describe(EventFixtures.sample(t), items).isEmpty());
 		}
 	}

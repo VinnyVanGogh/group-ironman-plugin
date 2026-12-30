@@ -148,17 +148,4 @@ final class Webhooks
 		String main = setting(Webhook.MAIN).url;
 		return valid(main) ? clean(main) : null;
 	}
-
-	/** At least one webhook to post to. */
-	boolean any()
-	{
-		for (Webhook w : Webhook.values())
-		{
-			if (url(w) != null)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
 }

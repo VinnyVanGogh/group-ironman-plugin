@@ -32,9 +32,9 @@ final class EventText
 		"^You (?:have|'ve) (?:completed|been|rebuilt|achieved|helped|defeated|restored|freed|found|learned|solved)"
 			+ "(?: the)? '?(.+?)'?(?: [Qq]uest)?[!.]?$");
 
-	private static final Map<GroupEvent.Type, BiFunction<GroupEvent, ItemLookup, String>> LINES =
+	static final Map<GroupEvent.Type, BiFunction<GroupEvent, ItemLookup, String>> LINES =
 		new EnumMap<>(GroupEvent.Type.class);
-	private static final Map<GroupEvent.Type, String> TITLES = new EnumMap<>(GroupEvent.Type.class);
+	static final Map<GroupEvent.Type, String> TITLES = new EnumMap<>(GroupEvent.Type.class);
 
 	static
 	{
@@ -235,12 +235,6 @@ final class EventText
 		return isOffline(e) ? "Offline" : title(e.type);
 	}
 
-	/** Every type has words; a new type without them fails EventTextTest, not a player's client. */
-	static boolean covers(GroupEvent.Type type)
-	{
-		return LINES.containsKey(type) && TITLES.containsKey(type);
-	}
-
 	/**
 	 * "1 x Draconic visage (1.2M gp)": the items and their total value when any is known. The total is
 	 * always the game's short form: Discord's exact total is its own Value field, and a short total keeps
@@ -250,6 +244,23 @@ final class EventText
 	{
 		long value = value(e.items, lookup);
 		return StorageLog.describe(e.items, lookup) + (value > 0 ? " (" + Amounts.GAME.of(value) + " gp)" : "");
+	}
+
+	/** The stack worth the most, or the first when no price is known; null with none. */
+	static Map.Entry<Integer, Integer> mostValuable(Map<Integer, Integer> items, ItemLookup lookup)
+	{
+		Map.Entry<Integer, Integer> best = null;
+		long bestValue = -1;
+		for (Map.Entry<Integer, Integer> i : items.entrySet())
+		{
+			long value = lookup.price(i.getKey()) * i.getValue();
+			if (value > bestValue)
+			{
+				best = i;
+				bestValue = value;
+			}
+		}
+		return best;
 	}
 
 	/** Total value at the lookup's prices. */

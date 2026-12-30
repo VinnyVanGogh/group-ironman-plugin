@@ -24,17 +24,9 @@ final class BoardBeacon
 	/** The message a board-keeping client sends. */
 	static String encode(Gson gson, long at)
 	{
-		JsonObject o = new JsonObject();
-		o.addProperty("v", 1);
-		o.addProperty("k", KIND);
+		JsonObject o = GroupCodec.header(KIND);
 		o.addProperty("at", at);
 		return gson.toJson(o);
-	}
-
-	/** A cheap first look, so other kinds are not parsed twice. */
-	static boolean isBeacon(String json)
-	{
-		return json != null && json.contains("\"" + KIND + "\"");
 	}
 
 	/** True for a well-formed beacon; anything else is dropped. */
@@ -55,11 +47,5 @@ final class BoardBeacon
 	{
 		long at = heardAt;
 		return at > 0 && now - at < STALE_MS && now >= at;
-	}
-
-	/** Forgets what was heard: the party was left or the group changed. */
-	void clear()
-	{
-		heardAt = 0;
 	}
 }

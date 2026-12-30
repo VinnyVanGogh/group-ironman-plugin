@@ -35,7 +35,7 @@ public class AlertsTest
 		assertFalse(DEFAULTS.overlayOnline());
 		assertFalse(DEFAULTS.overlayEveryoneOnline());
 		assertFalse("nothing goes to Discord unasked", DEFAULTS.discordAnnouncement());
-		EventSettings s = EventSettings.from(DEFAULTS);
+		EventSettings s = Shorthand.events(DEFAULTS);
 		assertTrue(s.overlay.contains(GroupEvent.Type.ANNOUNCEMENT));
 		assertFalse(s.overlay.contains(GroupEvent.Type.ONLINE));
 		assertFalse(s.overlay.contains(GroupEvent.Type.EVERYONE_ONLINE));

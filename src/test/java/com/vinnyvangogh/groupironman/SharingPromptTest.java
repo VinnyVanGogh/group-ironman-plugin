@@ -10,8 +10,6 @@ import net.runelite.client.config.ConfigItem;
 import org.junit.Test;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -44,18 +42,16 @@ public class SharingPromptTest
 	public void shownAfterAKeyPasteWithTheSwitchesOff()
 	{
 		SharingPrompt p = new SharingPrompt();
-		assertNull("sync off, nothing pasted: no card", p.card(allOff(KEY)));
+		assertFalse("sync off, nothing pasted: no card", p.shows(allOff(KEY)));
 		p.pasted(KEY);
-		SharingPrompt.Card card = p.card(allOff(KEY));
-		assertNotNull(card);
-		assertTrue(card.sharing);
+		assertTrue(p.shows(allOff(KEY)));
 	}
 
 	@Test
 	public void shownWhileSyncIsOnAndEveryShareSwitchIsOff()
 	{
 		SharingPrompt p = new SharingPrompt();
-		assertNotNull(p.card(syncOnly(KEY)));
+		assertTrue(p.shows(syncOnly(KEY)));
 	}
 
 	@Test
@@ -63,7 +59,7 @@ public class SharingPromptTest
 	{
 		SharingPrompt p = new SharingPrompt();
 		p.pasted("");
-		assertNull(p.card(syncOnly("")));
+		assertFalse(p.shows(syncOnly("")));
 	}
 
 	@Test
@@ -71,10 +67,10 @@ public class SharingPromptTest
 	{
 		SharingPrompt p = new SharingPrompt();
 		p.pasted(KEY);
-		assertNotNull(p.card(allOff(KEY)));
-		assertNull(p.card(allSharing(KEY)));
+		assertTrue(p.shows(allOff(KEY)));
+		assertFalse(p.shows(allSharing(KEY)));
 		// The player later unticks one switch: the card does not come back to nag.
-		assertNull(p.card(new SharingPrompt.Settings(KEY, true, true, false)));
+		assertFalse(p.shows(new SharingPrompt.Settings(KEY, true, true, false)));
 	}
 
 	@Test
@@ -83,10 +79,10 @@ public class SharingPromptTest
 		SharingPrompt p = new SharingPrompt();
 		p.pasted(KEY);
 		p.notNow(KEY);
-		assertNull(p.card(allOff(KEY)));
-		assertNull("not even while sync is on with every switch off", p.card(syncOnly(KEY)));
+		assertFalse(p.shows(allOff(KEY)));
+		assertFalse("not even while sync is on with every switch off", p.shows(syncOnly(KEY)));
 		p.pasted(OTHER_KEY);
-		assertNotNull("a new key brings it back", p.card(allOff(OTHER_KEY)));
+		assertTrue("a new key brings it back", p.shows(allOff(OTHER_KEY)));
 	}
 
 	@Test
@@ -136,7 +132,7 @@ public class SharingPromptTest
 		assertTrue("Sync with my group defaults on", s.sync);
 		assertFalse(s.anyShare);
 		assertFalse(s.allSharing);
-		assertNotNull("a fresh install with a key sees the card", new SharingPrompt().card(s));
+		assertTrue("a fresh install with a key sees the card", new SharingPrompt().shows(s));
 
 		GroupIronmanConfig everything = new GroupIronmanConfig()
 		{

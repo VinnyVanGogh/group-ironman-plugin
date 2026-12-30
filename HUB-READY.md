@@ -1,5 +1,9 @@
 # GIM Utilities: Plugin Hub readiness
 
+**2026-12-30:** the Compare tab is back inside GIM Utilities, so every step below that
+installs or tests Player Compare no longer applies, and row 14's size is now **190,616**
+by `tools/tokens.py` (margin 9,384). Nothing was submitted.
+
 Checked 2026-11-29 against `main` (`28c1a03`) plus PR #147 (the v2 split, branch
 `staypoint/task-1cab111b`). Features are unchanged (Hub freeze). Nothing was submitted
 and nobody was contacted.

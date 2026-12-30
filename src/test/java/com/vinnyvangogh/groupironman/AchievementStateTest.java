@@ -22,7 +22,7 @@ public class AchievementStateTest
 		d.put("", 3);
 		AchievementState a = AchievementState.of(-9, Arrays.asList("A", "B"), Arrays.asList("B", "C"), d);
 		assertEquals(0, a.questPoints());
-		assertTrue(a.finished("B"));
+		assertTrue(a.finished().contains("B"));
 		assertFalse("finished wins over started", a.inProgress().contains("B"));
 		assertEquals(0b1111, (int) a.diaries().get("Ardougne"));
 		assertEquals(1, a.diaries().size());

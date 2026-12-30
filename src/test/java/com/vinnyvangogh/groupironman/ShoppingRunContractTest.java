@@ -127,7 +127,6 @@ public class ShoppingRunContractTest
 		assertFalse(shop.installed());
 		assertEquals(ShoppingRun.Inbound.STARTED, shop.receive(incoming("started")));
 		assertTrue(shop.installed());
-		assertEquals("2.0.0", shop.version());
 	}
 
 	@Test

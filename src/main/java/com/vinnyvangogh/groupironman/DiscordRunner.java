@@ -53,7 +53,6 @@ final class DiscordRunner
 	private final Consumer<Object> bus;
 	private volatile boolean installed;
 	private volatile boolean enabled;
-	private volatile String runnerVersion = "";
 	/** Last data sent per message name, for the ones sent only when changed. Guarded by this. */
 	private final Map<String, Map<String, Object>> lastSent = new HashMap<>();
 
@@ -89,11 +88,6 @@ final class DiscordRunner
 			return hasUrl ? "'Post to Discord' is off in Discord Runner" : null;
 		}
 		return hasUrl ? null : "no valid " + h.label + " or main webhook in Discord Runner";
-	}
-
-	String runnerVersion()
-	{
-		return runnerVersion;
 	}
 
 	void send(String name, Map<String, Object> data)
@@ -139,7 +133,6 @@ final class DiscordRunner
 		}
 		installed = true;
 		enabled = Boolean.TRUE.equals(data.get("enabled"));
-		runnerVersion = String.valueOf(data.getOrDefault("version", ""));
 		// A (re)started Discord Runner holds nothing yet: everything is sent again.
 		forget();
 		return webhooks(data.get("channels"));
@@ -248,18 +241,8 @@ final class DiscordRunner
 
 	private static Integer mostValuable(Map<Integer, Integer> items, ItemLookup lookup)
 	{
-		Integer best = null;
-		long bestValue = -1;
-		for (Map.Entry<Integer, Integer> i : items.entrySet())
-		{
-			long value = lookup.price(i.getKey()) * i.getValue();
-			if (value > bestValue)
-			{
-				best = i.getKey();
-				bestValue = value;
-			}
-		}
-		return best;
+		Map.Entry<Integer, Integer> best = EventText.mostValuable(items, lookup);
+		return best == null ? null : best.getKey();
 	}
 
 	/** Every {@link GroupEvent} field, with each item's name and price, so Discord Runner renders what GIM did. */
@@ -290,16 +273,6 @@ final class DiscordRunner
 	static Map<String, Object> board(boolean keep, boolean settled, String lines)
 	{
 		return envelope("channel", Webhook.ONLINE.name(), "keep", keep, "settled", settled, "lines", keep ? lines : "");
-	}
-
-	/**
-	 * The group's settings that shape Discord posts. They are the group's (the leader's, signed and shared over
-	 * the party), so GIM resolves them and Discord Runner only reads them.
-	 */
-	static Map<String, Object> settings(EventSettings s, int quietStart, int quietEnd, int offlineGraceMinutes,
-		EasterEggs.Settings eggs, OnlineStatus online, GroupWebhooks shared)
-	{
-		return settings(s, quietStart, quietEnd, offlineGraceMinutes, eggs, online, shared, Collections.emptyMap());
 	}
 
 	/**

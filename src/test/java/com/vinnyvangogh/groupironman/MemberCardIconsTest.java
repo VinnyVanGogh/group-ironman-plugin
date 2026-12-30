@@ -71,7 +71,7 @@ public class MemberCardIconsTest
 	{
 		List<GroupCodec.Slot> slots = Arrays.asList(GroupCodec.Slot.of(NOTED_YEW_LOGS, 50), GroupCodec.Slot.EMPTY,
 			GroupCodec.Slot.of(SHARK, 1));
-		return GroupCodec.encodeCarried(GSON, items(YEW_LOGS, 50, SHARK, 1), items(), slots);
+		return Shorthand.encodeCarried(GSON, items(YEW_LOGS, 50, SHARK, 1), items(), slots);
 	}
 
 	private static GroupCodec.Carried decode(String wire)
@@ -85,7 +85,7 @@ public class MemberCardIconsTest
 	private static GimPanelFixture.Scene scene(GroupCodec.Carried moss)
 	{
 		GimPanelFixture.Scene s = GimPanelFixture.groupScene();
-		s.roster.putCarried(SELF, new GroupCodec.Carried(items(), items()));
+		s.roster.putCarried(SELF, Shorthand.carried(items(), items()));
 		s.roster.putCarried(MOSS, moss);
 		return s;
 	}
@@ -109,7 +109,7 @@ public class MemberCardIconsTest
 		GroupRoster before = new GroupRoster();
 		before.putCarried(MOSS, decode(notedYewsOnTheWire()));
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		GroupCodec.Carried cached = after.allCarried().get(MOSS);
 
 		assertEquals(GroupCodec.INVENTORY_SLOTS, cached.slots.size());
@@ -130,7 +130,7 @@ public class MemberCardIconsTest
 	@Test
 	public void anOlderBuildsCountsOnlyMessageStillDrawsTheItem()
 	{
-		GroupCodec.Carried old = decode(GroupCodec.encodeCarried(GSON, items(YEW_LOGS, 50), items()));
+		GroupCodec.Carried old = decode(Shorthand.encodeCarried(GSON, items(YEW_LOGS, 50), items()));
 		assertTrue(old.slots.isEmpty());
 		SwingDriver.onEdt(() ->
 		{
@@ -209,7 +209,7 @@ public class MemberCardIconsTest
 	@Test
 	public void anEmptyWornSlotStandsOutFromItsCellAndTheCard()
 	{
-		GroupCodec.Carried moss = new GroupCodec.Carried(items(SHARK, 1), items(FakeItems.WHIP, 1),
+		GroupCodec.Carried moss = Shorthand.carried(items(SHARK, 1), items(FakeItems.WHIP, 1),
 			Collections.singletonList(GroupCodec.Slot.of(SHARK, 1)));
 		SwingDriver.onEdt(() ->
 		{

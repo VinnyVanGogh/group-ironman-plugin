@@ -2,12 +2,14 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * What the Group, Compare and Personal bests views read about members' shared boss bests, quests, quest points and
  * diaries, plus the text built from them. Pure: no Swing, no game. A snapshot, so the panel never reads the live
  * {@link MemberProgressBook} on the Swing thread more than once per redraw.
  */
+@RequiredArgsConstructor
 final class ProgressView
 {
 	static final ProgressView EMPTY = new ProgressView(Collections.emptyMap(), Collections.emptyMap());
@@ -16,12 +18,6 @@ final class ProgressView
 
 	private final Map<String, PersonalBests> bests;
 	private final Map<String, AchievementState> achievements;
-
-	ProgressView(Map<String, PersonalBests> bests, Map<String, AchievementState> achievements)
-	{
-		this.bests = bests;
-		this.achievements = achievements;
-	}
 
 	/** A snapshot of the book, with this player's own figures added (a member is not sent their own). */
 	static ProgressView of(MemberProgressBook book, String self, PersonalBests ownBests, AchievementState ownAch)
@@ -67,20 +63,6 @@ final class ProgressView
 		return achievements.get(member);
 	}
 
-	Collection<String> members()
-	{
-		List<String> out = new ArrayList<>(bests.keySet());
-		for (String n : achievements.keySet())
-		{
-			if (!bests.containsKey(n))
-			{
-				out.add(n);
-			}
-		}
-		Collections.sort(out, String.CASE_INSENSITIVE_ORDER);
-		return out;
-	}
-
 	/** The lines a member card adds: quest points, quests done and diaries, then the fastest bests. Empty if none. */
 	List<String> cardLines(String member, int maxBosses)
 	{
@@ -107,6 +89,7 @@ final class ProgressView
 	}
 
 	/** One boss: every member's time, fastest first, and who holds the group best. */
+	@RequiredArgsConstructor
 	static final class BossRow
 	{
 		final String boss;
@@ -114,14 +97,6 @@ final class ProgressView
 		final Map<String, Double> times;
 		final String holder;
 		final double best;
-
-		BossRow(String boss, Map<String, Double> times, String holder, double best)
-		{
-			this.boss = boss;
-			this.times = times;
-			this.holder = holder;
-			this.best = best;
-		}
 
 		/** "Zulrah: 1:05.0 GIM1 (best), 1:10.2 GIM2". */
 		String line()

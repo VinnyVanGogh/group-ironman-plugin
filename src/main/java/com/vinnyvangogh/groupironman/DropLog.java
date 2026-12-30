@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.function.*;
+import lombok.RequiredArgsConstructor;
 
 /**
  * A log of group events, newest first, without duplicates. As the drops log
@@ -17,13 +18,14 @@ import java.util.function.*;
  * gets them as long as the other member is online at some point after. Resends
  * are recognised with {@link GroupEvent#sameAs} and logged once.
  */
+@RequiredArgsConstructor
 final class DropLog
 {
 	static final int MAX_ENTRIES = 300;
-	static final int MAX_RESEND = 50;
 	static final long RESEND_WINDOW_MS = TimeUnit.DAYS.toMillis(7);
 
 	private final LinkedList<GroupEvent> entries = new LinkedList<>();
+	/** The log keeps this many of the newest entries, none older than {@link #maxAgeMs}. */
 	private final int maxEntries;
 	/** Oldest an entry may be, against {@link #clock}; {@link Long#MAX_VALUE} for no age limit. */
 	private final long maxAgeMs;
@@ -33,14 +35,6 @@ final class DropLog
 	DropLog()
 	{
 		this(MAX_ENTRIES, Long.MAX_VALUE, System::currentTimeMillis);
-	}
-
-	/** A log of the newest {@code maxEntries} no older than {@code maxAgeMs}, whichever keeps fewer. */
-	DropLog(int maxEntries, long maxAgeMs, LongSupplier clock)
-	{
-		this.maxEntries = maxEntries;
-		this.maxAgeMs = maxAgeMs;
-		this.clock = clock;
 	}
 
 	/** Adds an event in time order. Invalid, too old and duplicate events are dropped. */
@@ -141,53 +135,6 @@ final class DropLog
 			{
 				out.add(e);
 			}
-		}
-		return out;
-	}
-
-	/** Events after {@code since}, newest first, leaving out {@code self}'s own. */
-	List<GroupEvent> since(long since, String self)
-	{
-		List<GroupEvent> out = new ArrayList<>();
-		for (GroupEvent e : entries())
-		{
-			if (e.at <= since)
-			{
-				break;
-			}
-			if (self == null || !e.member.equalsIgnoreCase(self))
-			{
-				out.add(e);
-			}
-		}
-		return out;
-	}
-
-	/** {@code member}'s own events from the resend window, newest first, at most {@link #MAX_RESEND}. */
-	List<GroupEvent> recentBy(String member, long now)
-	{
-		List<GroupEvent> out = new ArrayList<>();
-		for (GroupEvent e : entries())
-		{
-			if (out.size() >= MAX_RESEND || now - e.at > RESEND_WINDOW_MS)
-			{
-				break;
-			}
-			if (e.member.equalsIgnoreCase(member))
-			{
-				out.add(e);
-			}
-		}
-		return out;
-	}
-
-	/** "Alex: Vorkath dropped 1 x Draconic visage (2h ago)". */
-	static List<String> lines(List<GroupEvent> events, ItemLookup items, long now)
-	{
-		List<String> out = new ArrayList<>();
-		for (GroupEvent e : events)
-		{
-			out.add(e.member + ": " + e.describe(items) + " (" + BoostText.ago(now, e.at) + ")");
 		}
 		return out;
 	}

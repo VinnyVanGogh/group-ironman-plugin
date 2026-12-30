@@ -13,7 +13,7 @@ import java.util.*;
  */
 final class RegionNames
 {
-	private final Map<Integer, String> names;
+	final Map<Integer, String> names;
 
 	private RegionNames(Map<Integer, String> names)
 	{
@@ -39,14 +39,7 @@ final class RegionNames
 			{
 				return "";
 			}
-			ByteArrayOutputStream out = new ByteArrayOutputStream();
-			byte[] buf = new byte[8192];
-			int n;
-			while ((n = stream.read(buf)) > 0)
-			{
-				out.write(buf, 0, n);
-			}
-			return new String(out.toByteArray(), Charsets.UTF_8);
+			return new String(stream.readAllBytes(), Charsets.UTF_8);
 		}
 		catch (IOException e)
 		{
@@ -86,17 +79,6 @@ final class RegionNames
 	String name(int region)
 	{
 		return names.get(region);
-	}
-
-	int size()
-	{
-		return names.size();
-	}
-
-	/** Every region id the table names. */
-	Set<Integer> ids()
-	{
-		return Collections.unmodifiableSet(names.keySet());
 	}
 
 	/**

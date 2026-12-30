@@ -46,26 +46,15 @@ final class GovernanceCodec
 	static final class Message
 	{
 		final String kind;
-		final GroupRoles roles;
-		final GroupSettings settings;
-		final String memberKey;
-		final MemberPrefs prefs;
-		final GroupWebhooks webhooks;
+		GroupRoles roles;
+		GroupSettings settings;
+		String memberKey;
+		MemberPrefs prefs;
+		GroupWebhooks webhooks;
 
-		private Message(String kind, GroupRoles roles, GroupSettings settings, String memberKey, MemberPrefs prefs)
-		{
-			this(kind, roles, settings, memberKey, prefs, null);
-		}
-
-		private Message(String kind, GroupRoles roles, GroupSettings settings, String memberKey, MemberPrefs prefs,
-			GroupWebhooks webhooks)
+		private Message(String kind)
 		{
 			this.kind = kind;
-			this.roles = roles;
-			this.settings = settings;
-			this.memberKey = memberKey;
-			this.prefs = prefs;
-			this.webhooks = webhooks;
 		}
 	}
 
@@ -117,8 +106,8 @@ final class GovernanceCodec
 		o.addProperty("g", r.group);
 		o.addProperty("ver", r.version);
 		o.addProperty("ts", r.at);
-		o.addProperty("ld", r.leader);
-		o.addProperty("lk", r.leaderKey);
+		o.addProperty("ld", r.by);
+		o.addProperty("lk", r.byKey);
 		JsonObject eds = new JsonObject();
 		r.editors.forEach(eds::addProperty);
 		o.add("ed", eds);
@@ -169,17 +158,22 @@ final class GovernanceCodec
 
 	private static Message decode(JsonObject in)
 	{
-		switch (string(in, "k"))
+		Message m = new Message(string(in, "k"));
+		switch (m.kind)
 		{
 			case ROLES:
-				return new Message(ROLES, roles(in), null, null, null);
+				m.roles = roles(in);
+				return m;
 			case SETTINGS:
-				return new Message(SETTINGS, null, settings(in), null, null);
+				m.settings = settings(in);
+				return m;
 			case MEMBER:
-				return new Message(MEMBER, null, null, string(in, "pk"), new MemberPrefs(flag(in, "all"),
-					MemberPrefs.parse(string(in, "np")), MemberPrefs.NONE.mute));
+				m.memberKey = string(in, "pk");
+				m.prefs = new MemberPrefs(flag(in, "all"), MemberPrefs.parse(string(in, "np")), MemberPrefs.NONE.mute);
+				return m;
 			case WEBHOOKS:
-				return new Message(WEBHOOKS, null, null, null, null, webhooks(in));
+				m.webhooks = webhooks(in);
+				return m;
 			default:
 				return null;
 		}
@@ -188,18 +182,14 @@ final class GovernanceCodec
 	private static GroupRoles roles(JsonObject in)
 	{
 		Map<String, String> editors = new TreeMap<>();
-		JsonElement eds = in.get("ed");
-		if (eds != null && eds.isJsonObject())
+		GroupCodec.eachEntry(in.get("ed"), (name, key) ->
 		{
-			for (Map.Entry<String, JsonElement> e : eds.getAsJsonObject().entrySet())
+			// One past the limit is kept, so an oversized list fails verify() instead of being trimmed.
+			if (editors.size() <= GroupRoles.MAX_EDITORS)
 			{
-				if (editors.size() > GroupRoles.MAX_EDITORS)
-				{
-					break;
-				}
-				editors.put(cap(e.getKey()), e.getValue().getAsString());
+				editors.put(cap(name), key.getAsString());
 			}
-		}
+		});
 		return new GroupRoles(string(in, "g"), number(in, "ver"), number(in, "ts"), cap(string(in, "ld")),
 			string(in, "lk"), editors, string(in, "sig"));
 	}
@@ -207,18 +197,13 @@ final class GovernanceCodec
 	private static GroupSettings settings(JsonObject in)
 	{
 		Map<String, Long> values = new TreeMap<>();
-		JsonElement vals = in.get("val");
-		if (vals != null && vals.isJsonObject())
+		GroupCodec.eachEntry(in.get("val"), (key, value) ->
 		{
-			for (Map.Entry<String, JsonElement> e : vals.getAsJsonObject().entrySet())
+			if (values.size() < MAX_VALUES)
 			{
-				if (values.size() >= MAX_VALUES)
-				{
-					break;
-				}
-				values.put(cap(e.getKey()), e.getValue().getAsLong());
+				values.put(cap(key), value.getAsLong());
 			}
-		}
+		});
 		List<GroupSettings.Change> history = new ArrayList<>();
 		JsonElement hist = in.get("h");
 		if (hist != null && hist.isJsonArray())
@@ -243,21 +228,17 @@ final class GovernanceCodec
 	private static GroupWebhooks webhooks(JsonObject in)
 	{
 		Map<Webhook, Webhooks.Setting> hooks = new EnumMap<>(Webhook.class);
-		JsonElement wh = in.get("wh");
-		if (wh != null && wh.isJsonObject())
+		GroupCodec.eachEntry(in.get("wh"), (key, value) ->
 		{
-			for (Map.Entry<String, JsonElement> e : wh.getAsJsonObject().entrySet())
+			Webhook w = known(Webhook.values(), key);
+			JsonArray a = value.getAsJsonArray();
+			DiscordPosterName mode = known(DiscordPosterName.values(), a.get(1).getAsString());
+			String url = a.get(0).getAsString();
+			if (w != null && mode != null && url.length() <= MAX_URL)
 			{
-				Webhook w = known(Webhook.values(), e.getKey());
-				JsonArray a = e.getValue().getAsJsonArray();
-				DiscordPosterName mode = known(DiscordPosterName.values(), a.get(1).getAsString());
-				String url = a.get(0).getAsString();
-				if (w != null && mode != null && url.length() <= MAX_URL)
-				{
-					hooks.put(w, new Webhooks.Setting(url, mode, cap(a.get(2).getAsString(), Webhooks.MAX_NAME * 2)));
-				}
+				hooks.put(w, new Webhooks.Setting(url, mode, cap(a.get(2).getAsString(), Webhooks.MAX_NAME * 2)));
 			}
-		}
+		});
 		return new GroupWebhooks(string(in, "g"), number(in, "ver"), number(in, "ts"), cap(string(in, "by")),
 			string(in, "bk"), flag(in, "sh"), hooks, string(in, "sig"));
 	}

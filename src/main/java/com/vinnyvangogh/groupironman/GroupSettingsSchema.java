@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.function.ToLongFunction;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /**
  * The settings a group shares: thresholds, which events post to Discord and
@@ -46,6 +48,7 @@ final class GroupSettingsSchema
 	static final String OWN_LABEL = "Each member's own";
 
 	/** One shared setting. */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 	static final class Setting
 	{
 		final String key;
@@ -58,19 +61,6 @@ final class GroupSettingsSchema
 		final ToLongFunction<GroupIronmanConfig> seed;
 		/** A pick from a list: the label of each value from {@link #min} up, else null. */
 		final List<String> choices;
-
-		private Setting(String key, String label, String section, boolean flag, long min, long max,
-			ToLongFunction<GroupIronmanConfig> seed, List<String> choices)
-		{
-			this.key = key;
-			this.label = label;
-			this.section = section;
-			this.flag = flag;
-			this.min = min;
-			this.max = max;
-			this.seed = seed;
-			this.choices = choices;
-		}
 
 		long clamp(long value)
 		{
@@ -237,17 +227,6 @@ final class GroupSettingsSchema
 	static Setting get(String key)
 	{
 		return BY_KEY.get(key);
-	}
-
-	/** Every group setting as {@code config} has it: what the first save publishes. */
-	static Map<String, Long> seed(GroupIronmanConfig config)
-	{
-		Map<String, Long> out = new TreeMap<>();
-		for (Setting s : ALL)
-		{
-			out.put(s.key, s.clamp(s.seed.applyAsLong(config)));
-		}
-		return out;
 	}
 
 	/** Known keys only, each clamped to its range: what a received document is reduced to. */

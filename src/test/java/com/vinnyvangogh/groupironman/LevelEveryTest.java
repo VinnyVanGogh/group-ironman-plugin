@@ -16,7 +16,7 @@ public class LevelEveryTest
 	private final FakeItems items = new FakeItems();
 	private final List<Long> discord = new ArrayList<>();
 	private final List<Long> overlay = new ArrayList<>();
-	private final EventRouter router = new EventRouter(e -> discord.add(e.number), e -> overlay.add(e.number));
+	private final EventRouter router = Shorthand.router(e -> discord.add(e.number), e -> overlay.add(e.number));
 
 	private void levels(EventSettings s, int from, int to)
 	{
@@ -30,7 +30,7 @@ public class LevelEveryTest
 	@Test
 	public void everyLevelWhenNIsOne()
 	{
-		levels(settings(all(), all()).levels(60, 1), 58, 64);
+		levels(Shorthand.levels(settings(all(), all()), 60, 1), 58, 64);
 		assertEquals(java.util.Arrays.asList(60L, 61L, 62L, 63L, 64L), discord);
 		assertEquals(discord, overlay);
 	}
@@ -38,7 +38,7 @@ public class LevelEveryTest
 	@Test
 	public void everyFifthLevelFromTheMinimum()
 	{
-		levels(settings(all(), all()).levels(60, 5), 59, 66);
+		levels(Shorthand.levels(settings(all(), all()), 60, 5), 59, 66);
 		assertEquals(java.util.Arrays.asList(60L, 65L), discord);
 		assertEquals(discord, overlay);
 	}
@@ -46,7 +46,7 @@ public class LevelEveryTest
 	@Test
 	public void ninetyNineAlwaysPosts()
 	{
-		levels(settings(all(), all()).levels(60, 5), 97, 99);
+		levels(Shorthand.levels(settings(all(), all()), 60, 5), 97, 99);
 		assertEquals(java.util.Collections.singletonList(99L), discord);
 		assertEquals(discord, overlay);
 	}
@@ -54,7 +54,7 @@ public class LevelEveryTest
 	@Test
 	public void otherProgressKindsIgnoreN()
 	{
-		EventSettings s = settings(all(), all()).levels(60, 7);
+		EventSettings s = Shorthand.levels(settings(all(), all()), 60, 7);
 		for (GroupEvent.Type t : new GroupEvent.Type[]{GroupEvent.Type.MAXED, GroupEvent.Type.COMBAT_LEVEL,
 			GroupEvent.Type.TOTAL_LEVEL})
 		{
@@ -72,7 +72,7 @@ public class LevelEveryTest
 	@Test
 	public void aJumpOverAMultipleCounts()
 	{
-		EventSettings s = settings(all(), all()).levels(1, 5);
+		EventSettings s = Shorthand.levels(settings(all(), all()), 1, 5);
 		jump(s, 3, 7);
 		jump(s, 7, 9);
 		jump(s, 9, 10);
@@ -86,7 +86,7 @@ public class LevelEveryTest
 	@Test
 	public void aMembersEventWithoutThePreviousLevelUsesOneBelow()
 	{
-		EventSettings s = settings(all(), all()).levels(1, 5);
+		EventSettings s = Shorthand.levels(settings(all(), all()), 1, 5);
 		jump(s, 0, 10);
 		jump(s, 0, 11);
 		assertEquals(java.util.Collections.singletonList(10L), discord);
@@ -101,8 +101,8 @@ public class LevelEveryTest
 	public void combineLevelUpsOnlySeesLevelsThatPass()
 	{
 		List<GroupEvent> posted = new ArrayList<>();
-		EventRouter levels = new EventRouter(posted::add, e -> { });
-		EventSettings s = settings(all(), all()).levels(60, 5);
+		EventRouter levels = Shorthand.router(posted::add, e -> { });
+		EventSettings s = Shorthand.levels(settings(all(), all()), 60, 5);
 		for (int level = 59; level <= 66; level++)
 		{
 			levels.route(GroupEvent.of(GroupEvent.Type.LEVEL_UP, NOW, "Alex").text("Attack").number(level)
@@ -122,7 +122,7 @@ public class LevelEveryTest
 		{
 		};
 		assertEquals(1, defaults.eventLevelEvery());
-		assertEquals(1, EventSettings.from(defaults).levelEvery);
+		assertEquals(1, Shorthand.events(defaults).levelEvery);
 		assertEquals(1, settings(all(), all()).levelEvery);
 	}
 }

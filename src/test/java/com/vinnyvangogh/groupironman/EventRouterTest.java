@@ -19,7 +19,7 @@ public class EventRouterTest
 	private final FakeItems items = new FakeItems();
 	private final List<GroupEvent> discord = new ArrayList<>();
 	private final List<GroupEvent> overlay = new ArrayList<>();
-	private final EventRouter router = new EventRouter(discord::add, overlay::add);
+	private final EventRouter router = Shorthand.router(discord::add, overlay::add);
 
 	@Test
 	public void everyKindReachesEachOutputOnceWhenItsSwitchIsOn()

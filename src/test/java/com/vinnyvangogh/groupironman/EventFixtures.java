@@ -56,7 +56,7 @@ final class EventFixtures
 
 	static EventSettings settings(Set<GroupEvent.Type> discord, Set<GroupEvent.Type> overlay)
 	{
-		return new EventSettings(discord, overlay, 1_000_000, 1_000_000, 50, 7, false);
+		return Shorthand.events(discord, overlay, 1_000_000, 1_000_000, 50, 7, false);
 	}
 
 	static Set<GroupEvent.Type> all()

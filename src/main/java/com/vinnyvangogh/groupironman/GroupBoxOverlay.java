@@ -124,12 +124,6 @@ final class GroupBoxOverlay extends OverlayPanel
 		return Math.min(want, size.maxWidth());
 	}
 
-	static void build(PanelComponent panel, Map<String, Integer> online, Map<String, ActivityState> activities,
-		List<EventLine> events, BoxSize size, BoxIcons.Source icons)
-	{
-		build(panel, online, activities, Collections.emptyMap(), events, size, icons, EmptyBox.CLASSIC);
-	}
-
 	/**
 	 * The box's content: who is online and where, what they are doing (formatted when the
 	 * state arrived, not here: this runs every frame), then the latest events.

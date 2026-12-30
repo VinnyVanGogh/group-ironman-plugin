@@ -47,20 +47,6 @@ final class GroupCache
 		return entry;
 	}
 
-	static String write(Gson gson, GroupRoster roster)
-	{
-		return write(gson, roster, null);
-	}
-
-	/**
-	 * With {@code webhooks}, the leader's signed {@link GroupWebhooks} document as the party carries it (null for
-	 * none): the one place a member keeps the shared webhooks between sessions, never their RuneLite config.
-	 */
-	static String write(Gson gson, GroupRoster roster, String webhooks)
-	{
-		return write(gson, roster, webhooks, null);
-	}
-
 	/**
 	 * With {@code shop}, Shopping Run's saved state, kept unread ({@link ShoppingRun}); null for none. A build
 	 * from before the Shopping tab ignores the key.
@@ -121,29 +107,9 @@ final class GroupCache
 			out.add("storage", storage);
 		}
 
-		out.add("extras", byMember(roster.extras(), e ->
-		{
-			JsonObject x = new JsonObject();
-			x.add("rp", ItemCounts.toJson(e.runePouch));
-			x.add("q", ItemCounts.toJson(e.quiver));
-			x.add("sv", ItemCounts.toJson(e.seedVault));
-			x.addProperty("svts", e.seedVaultAt);
-			return x;
-		}));
-
-		JsonArray events = new JsonArray();
-		for (GroupEvent e : roster.events().entries())
-		{
-			JsonObject entry = new JsonObject();
-			entry.addProperty("t", e.type.code);
-			entry.addProperty("ts", e.at);
-			entry.addProperty("by", e.member);
-			entry.addProperty("s", e.text);
-			entry.add("i", ItemCounts.toJson(e.items));
-			events.add(entry);
-		}
-		out.add("events", events);
-		out.add("feed", feedJson(roster));
+		out.add("extras", byMember(roster.extras(), GroupCodec::extrasJson));
+		out.add("events", eventsJson(roster.events()));
+		out.add("feed", eventsJson(roster.feed()));
 		out.add("heard", byMember(roster.lastHeard(), JsonPrimitive::new));
 		// When each member was last seen online ({@link LastSeen}): ts, w the world, p plugin.
 		out.add("seen", byMember(roster.lastSeen(), s ->
@@ -195,18 +161,14 @@ final class GroupCache
 	 */
 	private static void eachMember(JsonElement in, BiConsumer<String, JsonElement> read)
 	{
-		if (in == null || !in.isJsonObject())
+		int[] n = {0};
+		GroupCodec.eachEntry(in, (name, value) ->
 		{
-			return;
-		}
-		int n = 0;
-		for (Map.Entry<String, JsonElement> e : in.getAsJsonObject().entrySet())
-		{
-			if (n++ < MAX_MEMBERS)
+			if (n[0]++ < MAX_MEMBERS)
 			{
-				read.accept(e.getKey(), e.getValue());
+				read.accept(name, value);
 			}
-		}
+		});
 	}
 
 	/** {@link #eachMember}, for the entries that are objects. */
@@ -245,28 +207,22 @@ final class GroupCache
 	}
 
 	/** The numbers in {@code l}; {@link HiscoreBook#restore} drops the ones out of range. */
-	private static Map<String, Integer> levelsFrom(JsonObject l)
+	private static Map<String, Integer> levelsFrom(JsonElement l)
 	{
 		Map<String, Integer> levels = new LinkedHashMap<>();
-		for (Map.Entry<String, JsonElement> s : l.entrySet())
-		{
-			Long level = ItemCounts.longValue(s.getValue());
-			if (level != null)
-			{
-				levels.put(s.getKey(), (int) Math.max(0, Math.min(level, Integer.MAX_VALUE)));
-			}
-		}
+		GroupCodec.eachEntry(l, (name, value) ->
+			levels.put(name, GroupCodec.clamp(GroupCodec.longOr(value, 0), 0, Integer.MAX_VALUE)));
 		return levels;
 	}
 
 	/**
-	 * The Log tab's feed: every event as the party sends it ({@link GroupCodec#eventJson}),
+	 * A list of events as the party sends them ({@link GroupCodec#eventJson}),
 	 * plus {@code by} and, for a storage summary, {@code tk} its withdrawals.
 	 */
-	private static JsonArray feedJson(GroupRoster roster)
+	private static JsonArray eventsJson(DropLog events)
 	{
-		JsonArray feed = new JsonArray();
-		for (GroupEvent e : roster.feed().entries())
+		JsonArray out = new JsonArray();
+		for (GroupEvent e : events.entries())
 		{
 			JsonObject entry = GroupCodec.eventJson(e);
 			entry.addProperty("by", e.member);
@@ -274,27 +230,9 @@ final class GroupCache
 			{
 				entry.add("tk", ItemCounts.toJson(e.taken));
 			}
-			feed.add(entry);
+			out.add(entry);
 		}
-		return feed;
-	}
-
-	/** One {@code seen} entry; null without a time. */
-	private static LastSeen lastSeen(JsonElement item)
-	{
-		if (!item.isJsonObject())
-		{
-			return null;
-		}
-		JsonObject s = item.getAsJsonObject();
-		Long at = ItemCounts.longValue(s.get("ts"));
-		if (at == null || at <= 0)
-		{
-			return null;
-		}
-		Long world = ItemCounts.longValue(s.get("w"));
-		int w = world == null || world < 0 || world > MAX_WORLD ? 0 : world.intValue();
-		return new LastSeen(at, w, isTrue(s.get("p")));
+		return out;
 	}
 
 	private static boolean isTrue(JsonElement p)
@@ -302,34 +240,19 @@ final class GroupCache
 		return p != null && p.isJsonPrimitive() && p.getAsJsonPrimitive().isBoolean() && p.getAsBoolean();
 	}
 
-	/**
-	 * The feed. A file from before it existed has none: the feed starts from
-	 * that file's drops log and storage log, so the Log tab keeps its history.
-	 */
-	private static void readFeed(JsonElement feed, GroupRoster roster)
+	/** Files the events in the array {@code in} that {@code keep} takes; the unreadable ones are left out. */
+	private static void readEvents(JsonElement in, DropLog into, Predicate<GroupEvent> keep)
 	{
-		if (feed == null || !feed.isJsonArray())
+		eachObject(in, entry ->
 		{
-			seedFeed(roster);
-			return;
-		}
-		for (JsonElement item : feed.getAsJsonArray())
-		{
-			GroupEvent event = feedEvent(item);
-			if (event != null)
+			String by = by(entry);
+			GroupEvent event = by == null ? null : GroupCodec.eventFrom(entry, by);
+			if (event != null && keep.test(event))
 			{
-				roster.feed().add(event);
+				into.add(event.toBuilder().taken(ItemCounts.fromJson(entry.get("tk"), GroupCodec.MAX_STORAGE_ITEMS))
+					.build());
 			}
-		}
-	}
-
-	/** One feed entry; null when it has no member or is not an event this build reads. */
-	private static GroupEvent feedEvent(JsonElement item)
-	{
-		String by = item.isJsonObject() ? by(item.getAsJsonObject()) : null;
-		GroupEvent event = by == null ? null : GroupCodec.eventFrom(item.getAsJsonObject(), by);
-		return event == null ? null : event.toBuilder()
-			.taken(ItemCounts.fromJson(item.getAsJsonObject().get("tk"), GroupCodec.MAX_STORAGE_ITEMS)).build();
+		});
 	}
 
 	/** A feed from an older file's drops log and storage log, already read into {@code roster}. */
@@ -416,28 +339,20 @@ final class GroupCache
 		}
 
 		// Part 3. A part 2 file has none of these keys and loads as before.
-		eachMemberObject(in.get("extras"), (name, x) ->
-		{
-			Long svts = ItemCounts.longValue(x.get("svts"));
-			roster.putExtras(name, new MemberExtras(
-				ItemCounts.fromJson(x.get("rp"), GroupCodec.MAX_POUCH_ITEMS),
-				ItemCounts.fromJson(x.get("q"), GroupCodec.MAX_QUIVER_ITEMS),
-				ItemCounts.fromJson(x.get("sv"), GroupCodec.MAX_SEED_VAULT_ITEMS),
-				svts == null ? -1 : svts));
-		});
+		eachMemberObject(in.get("extras"), (name, x) -> roster.putExtras(name, GroupCodec.extrasFrom(x)));
 
-		eachObject(in.get("events"), entry ->
-		{
-			String by = by(entry);
-			GroupEvent event = by == null ? null : GroupCodec.eventFrom(entry, by);
-			if (event != null && event.type.logged())
-			{
-				roster.events().add(event);
-			}
-		});
+		readEvents(in.get("events"), roster.events(), e -> e.type.logged());
 
 		// After "log" and "events": an older file's feed starts from them.
-		readFeed(in.get("feed"), roster);
+		JsonElement feed = in.get("feed");
+		if (feed != null && feed.isJsonArray())
+		{
+			readEvents(feed, roster.feed(), e -> true);
+		}
+		else
+		{
+			seedFeed(roster);
+		}
 
 		eachMember(in.get("heard"), (name, value) ->
 		{
@@ -449,12 +364,13 @@ final class GroupCache
 		});
 
 		// A file from before last-seen was kept has none, and loads as before.
-		eachMember(in.get("seen"), (name, value) ->
+		eachMemberObject(in.get("seen"), (name, value) ->
 		{
-			LastSeen s = lastSeen(value);
-			if (s != null)
+			long at = GroupCodec.longOr(value.get("ts"), 0);
+			if (at > 0)
 			{
-				roster.seen(name, s);
+				long w = GroupCodec.longOr(value.get("w"), 0);
+				roster.seen(name, new LastSeen(at, w < 0 || w > MAX_WORLD ? 0 : (int) w, isTrue(value.get("p"))));
 			}
 		});
 
@@ -467,16 +383,8 @@ final class GroupCache
 		readPayloads(gson, in.get("carried"), roster);
 		// A file from before hiscores has no key and loads as before.
 		eachMemberObject(in.get("hiscores"), (name, entry) ->
-		{
-			Long ts = ItemCounts.longValue(entry.get("ts"));
-			JsonElement l = entry.get("l");
-			if (ts != null && l != null && l.isJsonObject())
-			{
-				JsonElement s = entry.get("s");
-				roster.hiscores().restore(name, ts, levelsFrom(l.getAsJsonObject()),
-					s != null && s.isJsonObject() ? levelsFrom(s.getAsJsonObject()) : null);
-			}
-		});
+			roster.hiscores().restore(name, GroupCodec.longOr(entry.get("ts"), 0), levelsFrom(entry.get("l")),
+				entry.has("s") ? levelsFrom(entry.get("s")) : null));
 		return true;
 	}
 }

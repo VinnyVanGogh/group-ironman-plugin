@@ -20,6 +20,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSpinner;
 import javax.swing.SpinnerNumberModel;
+import lombok.RequiredArgsConstructor;
+import lombok.Setter;
+import lombok.experimental.Accessors;
 import net.runelite.client.ui.ColorScheme;
 import net.runelite.client.ui.FontManager;
 import static com.vinnyvangogh.groupironman.GroupIronmanPanel.heading;
@@ -35,6 +38,7 @@ import static com.vinnyvangogh.groupironman.GroupIronmanPanel.text;
  * rebuilt only when what it shows changed, so a half-typed number survives
  * the many redraws member stats cause.
  */
+@RequiredArgsConstructor
 final class GroupSettingsTab
 {
 	/** What the tab's buttons do. */
@@ -57,6 +61,9 @@ final class GroupSettingsTab
 	}
 
 	/** Everything the tab draws, captured with the rest of the panel's view. */
+	@RequiredArgsConstructor
+	@Setter
+	@Accessors(fluent = true)
 	static final class View
 	{
 		final GroupGovernance.Role role;
@@ -77,24 +84,6 @@ final class GroupSettingsTab
 		/** Discord Runner has not answered: the tab shows {@link DiscordRunner#INSTALL_HINT}. */
 		boolean runnerMissing;
 
-		View(GroupGovernance.Role role, GroupRoles roles, GroupSettings settings, boolean unclaimed, boolean syncing,
-			List<String> members, String self, Map<String, Long> current, MemberPrefs mine,
-			Map<String, MemberPrefs> prefs, Set<String> heard, String webhooksBy)
-		{
-			this.webhooksBy = webhooksBy;
-			this.role = role;
-			this.roles = roles;
-			this.settings = settings;
-			this.unclaimed = unclaimed;
-			this.syncing = syncing;
-			this.members = members;
-			this.self = self;
-			this.current = current;
-			this.mine = mine;
-			this.prefs = prefs;
-			this.heard = heard;
-		}
-
 		/**
 		 * The view from this client's governance: {@code roster} is the group's names,
 		 * {@code current} each shared setting's value now. Never a webhook URL, only who shares them.
@@ -114,13 +103,6 @@ final class GroupSettingsTab
 			GroupWebhooks shared = g.sharedWebhooks();
 			return new View(g.myRole(self), g.roles(), g.settings(), g.unclaimed(), syncing, members, self, current,
 				mine, g.prefs(), heard, shared == null ? null : shared.by);
-		}
-
-		/** This view, noting whether Discord Runner is missing. */
-		View runnerMissing(boolean missing)
-		{
-			runnerMissing = missing;
-			return this;
 		}
 
 		boolean canEdit()
@@ -164,12 +146,6 @@ final class GroupSettingsTab
 	private final List<JSpinner> spinners = new ArrayList<>();
 	private String drawn;
 	private String note;
-
-	GroupSettingsTab(Actions actions, Runnable refresh)
-	{
-		this.actions = actions;
-		this.refresh = refresh;
-	}
 
 	/** Whether {@link #draw} would show something different from what is on screen. */
 	boolean changed(View v)
@@ -287,23 +263,19 @@ final class GroupSettingsTab
 		{
 			return;
 		}
-		JCheckBox box = new JCheckBox("Share webhooks with the group", v.webhooksBy != null);
-		small(box);
+		JCheckBox box = Ui.checkBox("Share webhooks with the group", v.webhooksBy != null, on ->
+		{
+			if (!on || confirm("Send your Discord webhooks to every member? Anyone with the group key can read"
+				+ " them. A member's own webhook still wins for that category."))
+			{
+				note = actions.shareWebhooks(on) ? null : "Could not change sharing: you are no longer the leader.";
+			}
+			drawn = null;
+			refresh.run();
+		});
 		box.setToolTipText("Send your Discord Runner webhooks and poster names to every member, so they only tick"
 			+ " 'Post to Discord' there. Anyone with the group key can read them. Off, or a new group key, stops"
 			+ " sending them.");
-		box.addActionListener(e ->
-		{
-			boolean on = box.isSelected();
-			if (on && !confirm("Send your Discord webhooks to every member? Anyone with the group key can read"
-				+ " them. A member's own webhook still wins for that category."))
-			{
-				box.setSelected(false);
-				return;
-			}
-			note = actions.shareWebhooks(on) ? null : "Could not change sharing: you are no longer the leader.";
-			refresh.run();
-		});
 		tab.add(box);
 	}
 
@@ -411,10 +383,8 @@ final class GroupSettingsTab
 		long value = draft.values().getOrDefault(s.key, s.min == GroupSettingsSchema.OWN ? GroupSettingsSchema.OWN : 0L);
 		if (s.flag)
 		{
-			JCheckBox box = new JCheckBox(s.label, value != 0);
-			small(box);
+			JCheckBox box = Ui.checkBox(s.label, value != 0, on -> draft.put(s.key, on ? 1L : 0L));
 			box.setEnabled(editable);
-			box.addActionListener(e -> draft.put(s.key, box.isSelected() ? 1L : 0L));
 			return box;
 		}
 		JPanel row = new JPanel(new BorderLayout());
@@ -465,10 +435,7 @@ final class GroupSettingsTab
 		tab.add(heading("My events"));
 		tab.add(text("Yours alone; the group cannot change these. Posting is your own events to Discord; showing is"
 			+ " banners on your screen.", MUTED));
-		JCheckBox all = new JCheckBox("Don't post my events", v.mine.all);
-		small(all);
-		all.addActionListener(e -> actions.optOutAll(all.isSelected()));
-		tab.add(all);
+		tab.add(Ui.checkBox("Don't post my events", v.mine.all, actions::optOutAll));
 		JPanel body = collapsible(tab, "Per event kind", true, v);
 		if (body == null)
 		{
@@ -479,21 +446,13 @@ final class GroupSettingsTab
 			JPanel row = new JPanel(new BorderLayout());
 			row.add(text(EventText.title(t), Color.WHITE), BorderLayout.CENTER);
 			JPanel boxes = new JPanel(new GridLayout(1, 2));
-			boxes.add(optBox("Post", !v.mine.noPost.contains(t) && !v.mine.all, !v.mine.all,
-				on -> actions.optOut(t, false, !on)));
-			boxes.add(optBox("Show", !v.mine.mute.contains(t), true, on -> actions.optOut(t, true, !on)));
+			JCheckBox post = Ui.checkBox("Post", v.mine.posts(t), on -> actions.optOut(t, false, !on));
+			post.setEnabled(!v.mine.all);
+			boxes.add(post);
+			boxes.add(Ui.checkBox("Show", !v.mine.mute.contains(t), on -> actions.optOut(t, true, !on)));
 			row.add(boxes, BorderLayout.EAST);
 			body.add(row);
 		}
-	}
-
-	private static JCheckBox optBox(String label, boolean on, boolean enabled, java.util.function.Consumer<Boolean> set)
-	{
-		JCheckBox box = new JCheckBox(label, on);
-		small(box);
-		box.setEnabled(enabled);
-		box.addActionListener(e -> set.accept(box.isSelected()));
-		return box;
 	}
 
 	// ---- Who posts what (leader and editors, read-only) ----
@@ -605,12 +564,6 @@ final class GroupSettingsTab
 			}
 		}
 		return false;
-	}
-
-	private static void small(JComponent c)
-	{
-		c.setFont(FontManager.getRunescapeSmallFont());
-		c.setForeground(Color.WHITE);
 	}
 
 	/** Names as the grid lists them: the roster, or this player alone before it is known. */

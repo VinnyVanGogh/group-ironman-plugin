@@ -48,7 +48,7 @@ final class GimScenarioRig
 	final String self;
 	private final Gson gson = new Gson();
 	private final FakeItems items = new FakeItems();
-	private final EventSettings settings = new EventSettings(EventFixtures.all(), EventFixtures.all(), 1_000_000,
+	private final EventSettings settings = Shorthand.events(EventFixtures.all(), EventFixtures.all(), 1_000_000,
 		1_000_000, 1, 7, false);
 
 	private final StorageSession storage = new StorageSession();
@@ -58,7 +58,7 @@ final class GimScenarioRig
 	private final List<PluginMessage> sent = new ArrayList<>();
 	private final DiscordRunner runner = new DiscordRunner(m -> sent.add((PluginMessage) m));
 	private final List<String> overlay = new ArrayList<>();
-	private final EventRouter router = new EventRouter(this::toDiscord, e -> overlay.add(EventText.sentence(e, items)));
+	private final EventRouter router = Shorthand.router(this::toDiscord, e -> overlay.add(EventText.sentence(e, items)));
 	private final ChannelPosts channel = new ChannelPosts(ZoneOffset.UTC);
 	private final Map<String, GovernanceClient> members = new HashMap<>();
 	private final GovernanceClient me;
@@ -230,7 +230,7 @@ final class GimScenarioRig
 			c.sync.claim(name, now);
 			return c;
 		});
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		values.putAll(s.values);
 		saves.add(s.member + ": " + them.sync.save(s.member, values, now));
 		them.tick(me);

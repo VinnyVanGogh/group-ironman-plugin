@@ -22,7 +22,7 @@ final class ItemGridView
 	private final JPanel root = new GroupIronmanPanel.Column();
 	private final JPanel grid;
 	private final JLabel more = GroupIronmanPanel.text("", GroupIronmanPanel.MUTED);
-	private final List<JLabel> cells = new ArrayList<>();
+	final List<JLabel> cells = new ArrayList<>();
 	private final List<PanelModel.ItemCell> shown = new ArrayList<>();
 	private final CellPainter painter;
 	private final int max;
@@ -62,7 +62,7 @@ final class ItemGridView
 				shown.add(null);
 				grid.add(cell);
 			}
-			if (!item.sameAs(shown.get(i)))
+			if (!item.equals(shown.get(i)))
 			{
 				painter.paint(cells.get(i), item);
 				shown.set(i, item);
@@ -88,11 +88,5 @@ final class ItemGridView
 			grid.revalidate();
 		}
 		return touched;
-	}
-
-	/** The cell labels, in order: tests check they are kept across updates. */
-	List<JLabel> cells()
-	{
-		return cells;
 	}
 }

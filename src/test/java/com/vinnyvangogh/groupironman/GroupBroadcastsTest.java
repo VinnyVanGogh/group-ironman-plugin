@@ -250,9 +250,9 @@ public class GroupBroadcastsTest
 	{
 		List<GroupEvent> discord = new ArrayList<>();
 		List<GroupEvent> overlay = new ArrayList<>();
-		EventRouter router = new EventRouter(discord::add, overlay::add);
+		EventRouter router = Shorthand.router(discord::add, overlay::add);
 		FakeItems items = new FakeItems();
-		EventSettings every5 = settings(all(), all()).levels(1, 5);
+		EventSettings every5 = Shorthand.levels(settings(all(), all()), 1, 5);
 		router.post(parse("Ott has reached Herblore level 21."), every5, items);
 		assertTrue("21 is not a multiple of 5", discord.isEmpty());
 		router.post(parse("Ott has reached Herblore level 25."), every5, items);

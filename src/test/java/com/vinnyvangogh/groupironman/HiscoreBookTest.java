@@ -70,7 +70,7 @@ public class HiscoreBookTest
 		assertFalse("no login or coming online: nothing starts", book.begin("Bob", NOW, false));
 		assertTrue(book.begin("Bob", NOW, true));
 		assertFalse("already in flight", book.begin("Bob", NOW, true));
-		book.succeeded("Bob", levels(), NOW);
+		Shorthand.succeeded(book, "Bob", levels(), NOW);
 
 		assertFalse(book.begin("Bob", NOW + MIN, true));
 		assertFalse("came online again 5h59m later", book.begin("bob", NOW + 6 * HOUR - MIN, true));
@@ -82,7 +82,7 @@ public class HiscoreBookTest
 	{
 		HiscoreBook book = new HiscoreBook();
 		book.begin("Bob", NOW, true);
-		book.succeeded("Bob", levels(), NOW);
+		Shorthand.succeeded(book, "Bob", levels(), NOW);
 		assertFalse(book.begin("Bob", NOW + 7 * HOUR, false));
 	}
 
@@ -91,7 +91,7 @@ public class HiscoreBookTest
 	{
 		HiscoreBook book = new HiscoreBook();
 		book.begin("Iron Bob", NOW, true);
-		book.succeeded("Iron Bob", levels(), NOW);
+		Shorthand.succeeded(book, "Iron Bob", levels(), NOW);
 		assertNotNull(book.entry("iron_bob"));
 		assertFalse(book.begin("IRON-BOB", NOW + MIN, true));
 	}
@@ -100,7 +100,7 @@ public class HiscoreBookTest
 	public void aClockThatWentBackDoesNotBlockLookupsForGood()
 	{
 		HiscoreBook book = new HiscoreBook();
-		book.restore("Bob", NOW + 30 * 24 * HOUR, levels());
+		Shorthand.restore(book, "Bob", NOW + 30 * 24 * HOUR, levels());
 		assertTrue(book.begin("Bob", NOW, true));
 	}
 
@@ -124,7 +124,7 @@ public class HiscoreBookTest
 		book.failed("Bob", NOW + 15 * MIN);
 		assertFalse(book.begin("Bob", NOW + 44 * MIN, false));
 		assertTrue(book.begin("Bob", NOW + 45 * MIN, false));
-		book.succeeded("Bob", levels(), NOW + 45 * MIN);
+		Shorthand.succeeded(book, "Bob", levels(), NOW + 45 * MIN);
 		assertFalse(book.unavailable("Bob"));
 		assertFalse("back on the 6 h throttle", book.begin("Bob", NOW + 2 * HOUR, false));
 	}
@@ -146,7 +146,7 @@ public class HiscoreBookTest
 	public void aFailedRefreshKeepsTheLevelsAlreadyRead()
 	{
 		GroupRoster roster = new GroupRoster();
-		roster.hiscores().restore("Bob", NOW - 7 * HOUR, levels());
+		Shorthand.restore(roster.hiscores(), "Bob", NOW - 7 * HOUR, levels());
 		roster.hiscores().begin("Bob", NOW, true);
 		roster.hiscores().failed("Bob", NOW);
 
@@ -161,7 +161,7 @@ public class HiscoreBookTest
 	public void anOnlineMemberWithoutThePluginShowsHiscoreLevelsAndDimmedAssumedRunAndSpec()
 	{
 		GroupRoster roster = new GroupRoster();
-		roster.hiscores().restore("Bob", NOW - 2 * HOUR, levels());
+		Shorthand.restore(roster.hiscores(), "Bob", NOW - 2 * HOUR, levels());
 
 		PanelModel.MemberCard bob = card(roster, bobOnline(), "Bob");
 		assertTrue(bob.online);
@@ -192,7 +192,7 @@ public class HiscoreBookTest
 	public void anOfflineOrNeverSeenMemberShowsLevelsButNoOrbs()
 	{
 		GroupRoster roster = new GroupRoster();
-		roster.hiscores().restore("Alex", NOW - HOUR, levels());
+		Shorthand.restore(roster.hiscores(), "Alex", NOW - HOUR, levels());
 
 		PanelModel.MemberCard alex = card(roster, bobOnline(), "Alex");
 		assertFalse(alex.online);
@@ -210,7 +210,7 @@ public class HiscoreBookTest
 		shared.put("Hitpoints", new MemberStats.Level(99, 80));
 		roster.putStats("Bob", new MemberStats(shared, 40, 25, 330, 0));
 		roster.heard("Bob", NOW - MIN);
-		roster.hiscores().restore("Bob", NOW - HOUR, levels());
+		Shorthand.restore(roster.hiscores(), "Bob", NOW - HOUR, levels());
 
 		PanelModel.MemberCard bob = card(roster, bobOnline(), "Bob");
 		assertNull("no hiscore line when the member shares", bob.source);
@@ -225,7 +225,7 @@ public class HiscoreBookTest
 	public void aMemberWhoNeverSharedItemsHasNoItemsNotMadeUpOnes()
 	{
 		GroupRoster roster = new GroupRoster();
-		roster.hiscores().restore("Bob", NOW - HOUR, levels());
+		Shorthand.restore(roster.hiscores(), "Bob", NOW - HOUR, levels());
 		assertTrue(card(roster, bobOnline(), "Bob").items.isEmpty());
 		assertTrue(card(roster, bobOnline(), "Alex").items.isEmpty());
 	}
@@ -236,8 +236,8 @@ public class HiscoreBookTest
 		GroupRoster roster = new GroupRoster();
 		Map<Integer, Integer> inv = new LinkedHashMap<>();
 		inv.put(FakeItems.SHARK, 5);
-		roster.putCarried("Alex", new GroupCodec.Carried(inv, Collections.emptyMap()));
-		roster.hiscores().restore("Alex", NOW - HOUR, levels());
+		roster.putCarried("Alex", Shorthand.carried(inv, Collections.emptyMap()));
+		Shorthand.restore(roster.hiscores(), "Alex", NOW - HOUR, levels());
 
 		PanelModel.MemberCard alex = card(roster, bobOnline(), "Alex");
 		assertEquals("Inventory", alex.items.get(0).title);
@@ -273,13 +273,13 @@ public class HiscoreBookTest
 	public void lookupsSurviveARestartWithWhenTheyWereRead()
 	{
 		GroupRoster before = new GroupRoster();
-		before.hiscores().restore("Bob", NOW - 2 * HOUR, levels());
+		Shorthand.restore(before.hiscores(), "Bob", NOW - 2 * HOUR, levels());
 		before.hiscores().begin("Alex", NOW, true);
 		before.hiscores().failed("Alex", NOW);
 		Gson gson = new Gson();
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(gson, GroupCache.write(gson, before), after));
+		assertTrue(GroupCache.read(gson, Shorthand.writeCache(gson, before), after));
 		HiscoreBook.Entry bob = after.hiscores().entry("Bob");
 		assertEquals(NOW - 2 * HOUR, bob.at);
 		assertEquals(levels(), bob.levels);

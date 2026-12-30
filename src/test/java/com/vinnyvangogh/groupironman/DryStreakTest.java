@@ -60,7 +60,7 @@ public class DryStreakTest
 		killTo(d, RATE);
 		d.drop("Zulrah", UNIQUE, NOW + 1000);
 		assertTrue(d.due(AFTER_HOLD).isEmpty());
-		assertEquals(0, d.kills("Zulrah"));
+		assertEquals(0, Shorthand.kills(d, "Zulrah"));
 	}
 
 	@Test
@@ -75,7 +75,7 @@ public class DryStreakTest
 		d.drop("Zulrah", UNIQUE, NOW);
 		d.kill("Zulrah", NOW + 1000, "Alex");
 		assertTrue(d.due(AFTER_HOLD + 1000).isEmpty());
-		assertEquals("the line belongs to the kill that gave the unique", 0, d.kills("Zulrah"));
+		assertEquals("the line belongs to the kill that gave the unique", 0, Shorthand.kills(d, "Zulrah"));
 	}
 
 	@Test
@@ -84,13 +84,13 @@ public class DryStreakTest
 		DryStreak d = DryStreak.parse("");
 		d.drop("Zulrah", UNIQUE, NOW);
 		d.kill("Zulrah", AFTER_HOLD, "Alex");
-		assertEquals("a unique whose line never came does not eat a later kill", 1, d.kills("Zulrah"));
+		assertEquals("a unique whose line never came does not eat a later kill", 1, Shorthand.kills(d, "Zulrah"));
 
 		DryStreak lineFirst = DryStreak.parse("");
 		killTo(lineFirst, 3);
 		lineFirst.drop("Zulrah", UNIQUE, NOW + 1000);
 		lineFirst.kill("Zulrah", NOW + 2000, "Alex");
-		assertEquals("line then loot leaves nothing behind", 1, lineFirst.kills("Zulrah"));
+		assertEquals("line then loot leaves nothing behind", 1, Shorthand.kills(lineFirst, "Zulrah"));
 	}
 
 	@Test
@@ -99,7 +99,7 @@ public class DryStreakTest
 		DryStreak d = DryStreak.parse("");
 		killTo(d, RATE);
 		d.drop("Zulrah", Collections.singleton("Zulrah's scales"), NOW + 1000);
-		assertEquals(RATE, d.kills("Zulrah"));
+		assertEquals(RATE, Shorthand.kills(d, "Zulrah"));
 		assertEquals("nor cancel the call-out", 1, d.due(AFTER_HOLD).size());
 	}
 
@@ -109,7 +109,7 @@ public class DryStreakTest
 		DryStreak d = DryStreak.parse("");
 		d.kill("Goblin", NOW, "Alex");
 		assertTrue(d.due(AFTER_HOLD).isEmpty());
-		assertEquals(0, d.kills("Goblin"));
+		assertEquals(0, Shorthand.kills(d, "Goblin"));
 	}
 
 	@Test
@@ -117,8 +117,8 @@ public class DryStreakTest
 	{
 		DryStreak d = DryStreak.parse("");
 		killTo(d, 7);
-		assertEquals(7, DryStreak.parse(d.save()).kills("Zulrah"));
-		assertEquals(0, DryStreak.parse("zulrah=x;;=;").kills("Zulrah"));
-		assertEquals(0, DryStreak.parse(null).kills("Zulrah"));
+		assertEquals(7, Shorthand.kills(DryStreak.parse(d.save()), "Zulrah"));
+		assertEquals(0, Shorthand.kills(DryStreak.parse("zulrah=x;;=;"), "Zulrah"));
+		assertEquals(0, Shorthand.kills(DryStreak.parse(null), "Zulrah"));
 	}
 }

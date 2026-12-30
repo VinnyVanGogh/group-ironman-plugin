@@ -20,8 +20,6 @@ import java.util.regex.*;
  */
 final class GroupBroadcasts
 {
-	/** The footer's note on a post made from a broadcast. */
-	static final String SOURCE = "from the game's group broadcast";
 	/** How long a posted broadcast is remembered, so a restart or a late claim never posts it again. */
 	static final long REMEMBER_MS = 24L * 60 * 60 * 1000;
 	/** How far apart two sightings of one broadcast can be and still land in neighbouring minutes' keys. */

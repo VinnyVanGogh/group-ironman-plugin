@@ -34,7 +34,7 @@ public class GroupRosterTest
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("Alex", new BankSnapshot(1, items(SHARK, 1)));
-		roster.putCarried("Alex", new GroupCodec.Carried(items(COAL, 1), items()));
+		roster.putCarried("Alex", Shorthand.carried(items(COAL, 1), items()));
 		roster.putStats("Alex", new MemberStats(Collections.emptyMap(), 0, 0, 0, 0));
 		roster.clearLive();
 		assertEquals(1, roster.banks().size());

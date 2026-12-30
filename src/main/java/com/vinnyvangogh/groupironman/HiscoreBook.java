@@ -1,6 +1,7 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.*;
+import java.util.function.Function;
 import net.runelite.client.hiscore.*;
 
 /**
@@ -97,11 +98,6 @@ final class HiscoreBook
 		return Math.min(REFRESH_MS, FIRST_BACKOFF_MS << doublings);
 	}
 
-	synchronized void succeeded(String name, Map<String, Integer> levels, long now)
-	{
-		succeeded(name, levels, null, now);
-	}
-
 	synchronized void succeeded(String name, Map<String, Integer> levels, Map<String, Integer> scores, long now)
 	{
 		String key = GroupMembers.key(name);
@@ -137,12 +133,6 @@ final class HiscoreBook
 		return new TreeMap<>(entries);
 	}
 
-	/** From the group cache. Levels out of range, and skills past {@link #MAX_SKILLS}, are dropped. */
-	synchronized void restore(String name, long at, Map<String, Integer> levels)
-	{
-		restore(name, at, levels, null);
-	}
-
 	/**
 	 * As above; counts that are not positive, and counts past {@link #MAX_SCORES}, are dropped too. {@code scores}
 	 * null: a lookup from before counts were kept, whose counts stay unknown.
@@ -165,29 +155,24 @@ final class HiscoreBook
 
 	static Map<String, Integer> clean(Map<String, Integer> levels)
 	{
-		Map<String, Integer> out = new LinkedHashMap<>();
-		for (Map.Entry<String, Integer> e : levels.entrySet())
-		{
-			Integer level = e.getValue();
-			if (out.size() < MAX_SKILLS && e.getKey() != null && level != null && level > 0 && level <= MAX_LEVEL)
-			{
-				out.put(e.getKey(), level);
-			}
-		}
-		return out;
+		return clean(levels, MAX_SKILLS, MAX_LEVEL);
 	}
 
 	static Map<String, Integer> cleanScores(Map<String, Integer> scores)
 	{
+		return clean(scores, MAX_SCORES, Integer.MAX_VALUE);
+	}
+
+	private static Map<String, Integer> clean(Map<String, Integer> in, int maxEntries, int maxValue)
+	{
 		Map<String, Integer> out = new LinkedHashMap<>();
-		for (Map.Entry<String, Integer> e : scores.entrySet())
+		in.forEach((name, n) ->
 		{
-			Integer n = e.getValue();
-			if (out.size() < MAX_SCORES && e.getKey() != null && n != null && n > 0)
+			if (out.size() < maxEntries && name != null && n != null && n > 0 && n <= maxValue)
 			{
-				out.put(e.getKey(), n);
+				out.put(name, n);
 			}
-		}
+		});
 		return out;
 	}
 
@@ -197,19 +182,7 @@ final class HiscoreBook
 	 */
 	static Map<String, Integer> scores(HiscoreResult result)
 	{
-		Map<String, Integer> out = new LinkedHashMap<>();
-		if (result == null || result.getSkills() == null)
-		{
-			return out;
-		}
-		for (Map.Entry<HiscoreSkill, net.runelite.client.hiscore.Skill> e : result.getSkills().entrySet())
-		{
-			if (StatCategory.of(e.getKey()) != null && e.getValue() != null)
-			{
-				out.put(e.getKey().getName(), e.getValue().getLevel());
-			}
-		}
-		return cleanScores(out);
+		return cleanScores(read(result, s -> StatCategory.of(s) == null ? null : s.getName()));
 	}
 
 	/**
@@ -218,20 +191,24 @@ final class HiscoreBook
 	 */
 	static Map<String, Integer> levels(HiscoreResult result)
 	{
+		return clean(read(result, HiscoreBook::skillName));
+	}
+
+	private static Map<String, Integer> read(HiscoreResult result, Function<HiscoreSkill, String> nameOf)
+	{
 		Map<String, Integer> out = new LinkedHashMap<>();
-		if (result == null || result.getSkills() == null)
+		if (result != null && result.getSkills() != null)
 		{
-			return out;
-		}
-		for (Map.Entry<HiscoreSkill, net.runelite.client.hiscore.Skill> e : result.getSkills().entrySet())
-		{
-			String name = skillName(e.getKey());
-			if (name != null && e.getValue() != null)
+			result.getSkills().forEach((skill, value) ->
 			{
-				out.put(name, e.getValue().getLevel());
-			}
+				String name = nameOf.apply(skill);
+				if (name != null && value != null)
+				{
+					out.put(name, value.getLevel());
+				}
+			});
 		}
-		return clean(out);
+		return out;
 	}
 
 	static String skillName(HiscoreSkill skill)

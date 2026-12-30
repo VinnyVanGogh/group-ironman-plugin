@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- The `Compare` tab is part of GIM Utilities again and needs no other plugin: leaderboard, two members side by side with boss bests, banked XP and *Who benefits most?*. New: type any player's name to put them beside a member. Gone: your group against another group's hiscores, and the two settings for which stats and item slots count (all of them do). The hand-off to Player Compare (`PlayerCompare`, contract v1) is removed.
+- Leaderboard bars for boss, clue and minigame counts are scaled to the group's best count; before, any count over 99 drew a full bar.
+- About 13k tokens of code players never see is gone (methods only tests called, boilerplate now made by Lombok, repeated panel and message code). Nothing in the game or the settings changes.
 - The group *Post style* setting is gone from *Discord: how to post*: Discord Runner posts embeds only, so there is nothing left to choose. GIM never sends `style` (or `PLAIN`) to Runner, and a *Post style* saved by an older build is ignored without error.
 
 ### Added

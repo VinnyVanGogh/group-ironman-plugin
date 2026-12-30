@@ -81,8 +81,8 @@ public class GimPanelUiTest
 			GimPanelFixture.Scene s = GimPanelFixture.groupScene();
 			s.anyOn = false;
 			GimPanelFixture f = panel(s);
-			f.ui.assertShows(SidebarButton.OFF_TEXT);
-			f.ui.click(SidebarButton.OFF_BUTTON);
+			f.ui.assertShows("Everything is off. Turn on what you want to share.");
+			f.ui.click("Open GIM Utilities settings");
 			assertEquals("openSettings", f.actions.calls.get(0));
 		});
 	}

@@ -63,25 +63,27 @@ public class ItemQueryTest
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("GroupShip", new BankSnapshot(NOW - 60_000, items(GRIMY_GUAM, 15, GUAM_UNF, 3, SHARK, 9)));
 
-		List<PanelModel.FindRow> panel = PanelModel.find("guam", roster, ITEMS, NOW);
+		List<PanelModel.FindRow> panel = Shorthand.find("guam", roster, ITEMS, NOW);
 		assertEquals(2, panel.size());
 		assertEquals("Grimy guam leaf - 15 in GroupShip's bank", panel.get(0).text);
 		assertEquals(GRIMY_GUAM, panel.get(0).itemId);
 		assertEquals("Guam potion (unf) - 3 in GroupShip's bank", panel.get(1).text);
 
-		List<String> chat = FindCommand.answer("guam", roster.searchSources(), roster.log().entries(), ITEMS, NOW);
-		assertEquals(2, chat.size());
-		assertEquals("Grimy guam leaf: GroupShip bank 15 (1m ago)", chat.get(0));
-		assertEquals("Guam potion (unf): GroupShip bank 3 (1m ago)", chat.get(1));
+		List<String> chat = FindCommand.answer("guam", roster.searchSources(), roster.log().entries(), ITEMS, NOW,
+			FindStyle.plain(""));
+		assertEquals(3, chat.size());
+		assertEquals("Grimy guam leaf: 15 in GroupShip's bank (1m ago)", chat.get(1));
+		assertEquals("Guam potion (unf): 3 in GroupShip's bank (1m ago)", chat.get(2));
 	}
 
 	@Test
 	public void findCommandOnlyReturnsText()
 	{
 		// The ::find answer is computed from data alone: no client, nothing to open.
-		List<String> out = FindCommand.answer("guam", Collections.emptyList(), Collections.emptyList(), ITEMS, NOW);
+		List<String> out = FindCommand.answer("guam", Collections.emptyList(), Collections.emptyList(), ITEMS, NOW,
+			FindStyle.plain(""));
 		assertEquals(1, out.size());
-		assertTrue(out.get(0), out.get(0).startsWith("Nothing found for 'guam'"));
+		assertTrue(out.get(0), out.get(0).startsWith("Nothing found for guam."));
 	}
 
 	@Test

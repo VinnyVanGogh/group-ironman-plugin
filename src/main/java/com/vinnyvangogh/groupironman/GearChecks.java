@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Skill;
 
 /**
@@ -80,6 +81,7 @@ final class GearChecks
 	}
 
 	/** One checked line. */
+	@RequiredArgsConstructor
 	static final class Line
 	{
 		final Req req;
@@ -92,16 +94,6 @@ final class GearChecks
 		final List<String> options;
 		/** When no option can be worn: the cheapest way in, "10 Defence"; null otherwise. */
 		final String lockedBy;
-
-		Line(Req req, State state, List<String> holders, String itemName, List<String> options, String lockedBy)
-		{
-			this.req = req;
-			this.state = state;
-			this.holders = holders;
-			this.itemName = itemName;
-			this.options = options;
-			this.lockedBy = lockedBy;
-		}
 
 		/** Missing, and nothing on the line can be worn yet at this player's levels. */
 		boolean locked()
@@ -127,51 +119,58 @@ final class GearChecks
 	/** Revenant Caves: 12701-12703 and 12957-12959 are the cave regions Plugin Hub revenant plugins use (unverified in game). */
 	private static final int[] REV_CAVES = {12701, 12702, 12703, 12957, 12958, 12959};
 
+	private static final Req FOOD = new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Dark crab");
+	private static final Req RAID_FOOD = new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Karambwan");
+	private static final Req PRAYER = new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore");
+	private static final Req SUPER_COMBAT = new Req("Super combat", Need.CARRIED, "Super combat potion",
+		"Divine super combat potion");
+	private static final Req ANTIVENOM = new Req("Antivenom", Need.CARRIED, "Anti-venom+", "Anti-venom", "Antidote++");
+
 	/** The starting table, in the order the selector lists it. */
 	static final List<Rule> RULES = Collections.unmodifiableList(Arrays.asList(
 		new Rule("revs", "Revenant Caves", REV_CAVES,
 			new Req("Salve amulet", Need.WORN, "Salve amulet(ei)", "Salve amulet(e)", "Salve amulet(i)", "Salve amulet"),
 			new Req("Ranged or magic weapon", Need.WORN, "Craw's bow", "Webweaver bow", "Thammaron's sceptre",
 				"Accursed sceptre", "Toxic blowpipe", "Twisted bow"),
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Dark crab"),
+			PRAYER,
+			FOOD,
 			new Req("Teleport out", Need.CARRIED, "Ring of dueling", "Amulet of glory", "Ring of wealth")),
 		new Rule("vorkath", "Vorkath", new int[] {9023},
 			new Req("Antifire", Need.CARRIED, "Extended super antifire", "Super antifire potion", "Extended antifire",
 				"Antifire potion", "Anti-dragon shield", "Dragonfire shield", "Ancient wyvern shield"),
-			new Req("Antivenom", Need.CARRIED, "Anti-venom+", "Anti-venom", "Antidote++"),
+			ANTIVENOM,
 			new Req("Ranged weapon", Need.WORN, "Twisted bow", "Toxic blowpipe", "Dragon crossbow", "Armadyl crossbow",
 				"Zaryte crossbow"),
 			new Req("Ranging potion", Need.CARRIED, "Ranging potion", "Divine ranging potion", "Bastion potion"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Dark crab")),
+			FOOD),
 		new Rule("zulrah", "Zulrah", new int[] {9007},
-			new Req("Antivenom", Need.CARRIED, "Anti-venom+", "Anti-venom", "Antidote++"),
+			ANTIVENOM,
 			new Req("Magic weapon", Need.WORN, "Trident of the swamp", "Sanguinesti staff", "Trident of the seas",
 				"Tumeken's shadow"),
 			new Req("Ranged weapon", Need.CARRIED, "Toxic blowpipe", "Twisted bow", "Armadyl crossbow"),
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Dark crab")),
+			PRAYER,
+			FOOD),
 		new Rule("barrows", "Barrows", new int[] {14131, 14231},
 			new Req("Spade", Need.CARRIED, "Spade"),
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
+			PRAYER,
 			new Req("Melee weapon", Need.WORN, "Abyssal whip", "Abyssal tentacle", "Dragon scimitar",
 				"Ghrazi rapier", "Scythe of vitur"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Dark crab")),
+			FOOD),
 		new Rule("cox", "Chambers of Xeric", new int[] {4662, 4663, 4918, 4919, 12889},
-			new Req("Super combat", Need.CARRIED, "Super combat potion", "Divine super combat potion"),
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
+			SUPER_COMBAT,
+			PRAYER,
 			new Req("Rope", Need.CARRIED, "Rope"),
 			new Req("Pickaxe", Need.CARRIED, "Dragon pickaxe", "Rune pickaxe", "Crystal pickaxe", "Infernal pickaxe"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Karambwan")),
+			RAID_FOOD),
 		new Rule("tob", "Theatre of Blood", new int[] {14642},
-			new Req("Super combat", Need.CARRIED, "Super combat potion", "Divine super combat potion"),
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Karambwan"),
+			SUPER_COMBAT,
+			PRAYER,
+			RAID_FOOD,
 			new Req("Rune pouch", Need.CARRIED, "Rune pouch", "Divine rune pouch")),
 		new Rule("toa", "Tombs of Amascut", new int[] {13454, 14160, 14162, 14164},
-			new Req("Prayer restore", Need.CARRIED, "Prayer potion", "Super restore"),
-			new Req("Super combat", Need.CARRIED, "Super combat potion", "Divine super combat potion"),
-			new Req("Food", Need.CARRIED, "Shark", "Manta ray", "Anglerfish", "Karambwan"),
+			PRAYER,
+			SUPER_COMBAT,
+			RAID_FOOD,
 			new Req("Stamina", Need.CARRIED, "Stamina potion", "Energy potion")),
 		new Rule("slayer-fire", "Slayer: dragons and fire-breathers", NONE,
 			new Req("Antifire", Need.CARRIED, "Extended super antifire", "Super antifire potion", "Extended antifire",
@@ -186,18 +185,6 @@ final class GearChecks
 
 	private GearChecks()
 	{
-	}
-
-	static Rule byId(String id)
-	{
-		for (Rule r : RULES)
-		{
-			if (r.id.equals(id))
-			{
-				return r;
-			}
-		}
-		return null;
 	}
 
 	/** The rule whose region is {@code region}, or null. */
@@ -244,40 +231,12 @@ final class GearChecks
 		return false;
 	}
 
-	/**
-	 * Every line of {@code rule} for this player: worn and inventory as the roster last had them.
-	 * {@code sources} is {@link GroupRoster#searchSources()}; a teammate's inventory, equipment, bank, containers
-	 * and the group storage count as "has it", and the player's own sources never do.
-	 */
-	static List<Line> check(Rule rule, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
-		List<GroupSearch.Source> sources, String self, ItemLookup lookup)
+	/** The skill levels an item asks for before it can be worn; from the OSRS Wiki page of each item. */
+	private static final Map<String, Map<Skill, Integer>> WEAR = new LinkedHashMap<>();
+
+	private static void wear(String item, Skill skill, int level)
 	{
-		return check(rule, inventory, worn, sources, self, lookup, Collections.<Skill, Integer>emptyMap());
-	}
-
-	/** One skill level an item asks for before it can be worn; from the OSRS Wiki page of each item. */
-	private static final class Wear
-	{
-		final Skill skill;
-		final int level;
-
-		Wear(Skill skill, int level)
-		{
-			this.skill = skill;
-			this.level = level;
-		}
-	}
-
-	private static final Map<String, List<Wear>> WEAR = new LinkedHashMap<>();
-
-	private static void wear(String item, Object... pairs)
-	{
-		List<Wear> needs = new ArrayList<>();
-		for (int i = 0; i < pairs.length; i += 2)
-		{
-			needs.add(new Wear((Skill) pairs[i], (Integer) pairs[i + 1]));
-		}
-		WEAR.put(item.toLowerCase(Locale.ROOT), needs);
+		WEAR.computeIfAbsent(item.toLowerCase(Locale.ROOT), k -> new LinkedHashMap<>()).put(skill, level);
 	}
 
 	static
@@ -290,7 +249,8 @@ final class GearChecks
 		}
 		for (String n : new String[] {"Black mask (i)", "Black mask"})
 		{
-			wear(n, Skill.STRENGTH, 20, Skill.DEFENCE, 10);
+			wear(n, Skill.STRENGTH, 20);
+			wear(n, Skill.DEFENCE, 10);
 		}
 		wear("Earmuffs", Skill.SLAYER, 15);
 		wear("Witchwood icon", Skill.SLAYER, 35);
@@ -315,19 +275,14 @@ final class GearChecks
 	private static List<String> unmet(String item, Map<Skill, Integer> levels)
 	{
 		List<String> out = new ArrayList<>();
-		List<Wear> needs = WEAR.get(item.toLowerCase(Locale.ROOT));
-		if (needs == null)
+		WEAR.getOrDefault(item.toLowerCase(Locale.ROOT), Collections.emptyMap()).forEach((skill, level) ->
 		{
-			return out;
-		}
-		for (Wear w : needs)
-		{
-			Integer have = levels.get(w.skill);
-			if (have != null && have < w.level)
+			Integer have = levels.get(skill);
+			if (have != null && have < level)
 			{
-				out.add(w.level + " " + w.skill.getName());
+				out.add(level + " " + skill.getName());
 			}
-		}
+		});
 		return out;
 	}
 

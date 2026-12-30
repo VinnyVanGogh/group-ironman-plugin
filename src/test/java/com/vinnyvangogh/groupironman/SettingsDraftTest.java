@@ -46,7 +46,7 @@ public class SettingsDraftTest
 
 	private static Map<String, Long> values(long levelMin)
 	{
-		Map<String, Long> v = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> v = Shorthand.seed(DEFAULTS);
 		v.put("eventLevelMin", levelMin);
 		return v;
 	}

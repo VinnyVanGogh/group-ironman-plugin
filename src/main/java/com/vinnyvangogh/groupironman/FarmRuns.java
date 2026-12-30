@@ -3,6 +3,9 @@ package com.vinnyvangogh.groupironman;
 import java.util.*;
 import java.util.List;
 import java.util.function.*;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.gameval.VarPlayerID;
 import net.runelite.api.gameval.VarbitID;
 
@@ -24,6 +27,7 @@ import net.runelite.api.gameval.VarbitID;
  * <p>Pure: the client's values come in as arguments and events leave through
  * one consumer that a kind's switch guards. Client thread only.
  */
+@RequiredArgsConstructor
 final class FarmRuns
 {
 	/** A patch's reading is rechecked this often while the player stands near it, as Time Tracking does. */
@@ -45,6 +49,7 @@ final class FarmRuns
 	private static final List<Integer> FOSSIL_ISLAND = Arrays.asList(14650, 14651, 14652, 14906, 14907, 15162, 15163);
 	private static final Bounds ANYWHERE = (x, y, plane) -> true;
 
+	@RequiredArgsConstructor
 	enum Kind
 	{
 		HERB("Herbs", GroupEvent.Type.FARMING),
@@ -54,12 +59,6 @@ final class FarmRuns
 
 		final String label;
 		final GroupEvent.Type type;
-
-		Kind(String label, GroupEvent.Type type)
-		{
-			this.label = label;
-			this.type = type;
-		}
 	}
 
 	@FunctionalInterface
@@ -87,18 +86,12 @@ final class FarmRuns
 	}
 
 	/** A crop still growing, and when it will have finished. */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 	static final class Crop
 	{
 		final int stage;
 		final int stages;
 		private final int minutes;
-
-		private Crop(int stage, int stages, int minutes)
-		{
-			this.stage = stage;
-			this.stages = stages;
-			this.minutes = minutes;
-		}
 
 		long readyAt(long seen)
 		{
@@ -111,6 +104,7 @@ final class FarmRuns
 		}
 	}
 
+	@AllArgsConstructor
 	private static final class Timer
 	{
 		final Patch patch;
@@ -118,15 +112,6 @@ final class FarmRuns
 		long seen;
 		long readyAt;
 		boolean fired;
-
-		Timer(Patch patch, int value, long seen, long readyAt, boolean fired)
-		{
-			this.patch = patch;
-			this.value = value;
-			this.seen = seen;
-			this.readyAt = readyAt;
-			this.fired = fired;
-		}
 	}
 
 	private static final Map<Integer, List<Patch>> PATCHES = new HashMap<>();
@@ -204,12 +189,6 @@ final class FarmRuns
 	private final Predicate<GroupEvent.Type> wanted;
 	private final Map<String, Timer> timers = new TreeMap<>();
 	private boolean dirty;
-
-	FarmRuns(Consumer<GroupEvent> out, Predicate<GroupEvent.Type> wanted)
-	{
-		this.out = out;
-		this.wanted = wanted;
-	}
 
 	/** The crop for a patch variable's value; null for weeds, a ready crop, disease, or anything else not growing. */
 	static Crop crop(Kind kind, int value)

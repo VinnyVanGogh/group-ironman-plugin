@@ -2,6 +2,7 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * "Who has it?": an item name search across every member's last bank,
@@ -13,6 +14,7 @@ final class GroupSearch
 	static final int MAX_RESULTS = 50;
 
 	/** One place items can be: a member's bank, inventory or equipment, or group storage. */
+	@RequiredArgsConstructor
 	static final class Source
 	{
 		final String member;
@@ -20,17 +22,10 @@ final class GroupSearch
 		final Map<Integer, Integer> items;
 		/** When the source was last seen, or -1 for "live". */
 		final long seenAt;
-
-		Source(String member, String where, Map<Integer, Integer> items, long seenAt)
-		{
-			this.member = member;
-			this.where = where;
-			this.items = items;
-			this.seenAt = seenAt;
-		}
 	}
 
 	/** One matching item in one place: "Grimy guam leaf 15 - Alex bank". */
+	@RequiredArgsConstructor
 	static final class Hit
 	{
 		final int itemId;
@@ -40,16 +35,6 @@ final class GroupSearch
 		final String where;
 		/** As {@link Source#seenAt}. */
 		final long seenAt;
-
-		Hit(int itemId, String name, long quantity, String member, String where, long seenAt)
-		{
-			this.itemId = itemId;
-			this.name = name;
-			this.quantity = quantity;
-			this.member = member;
-			this.where = where;
-			this.seenAt = seenAt;
-		}
 	}
 
 	private GroupSearch()
@@ -124,27 +109,6 @@ final class GroupSearch
 	}
 
 	/**
-	 * "Shark: Alex bank 120 (2h ago), Sam inventory 5", one line per matching
-	 * item name, sorted by name: {@link #hits} as text for {@code ::find}.
-	 */
-	static List<String> search(String query, List<Source> sources, ItemLookup items, long now)
-	{
-		Map<String, List<String>> lines = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
-		for (Hit h : hits(query, sources, items))
-		{
-			String when = h.seenAt < 0 ? "" : " (" + BoostText.ago(now, h.seenAt) + ")";
-			lines.computeIfAbsent(h.name, k -> new ArrayList<>()).add(h.member + " " + h.where + " " + items.amount(h.quantity)
-				+ when);
-		}
-		List<String> out = new ArrayList<>();
-		for (Map.Entry<String, List<String>> e : lines.entrySet())
-		{
-			out.add(e.getKey() + ": " + String.join(", ", e.getValue()));
-		}
-		return out;
-	}
-
-	/**
 	 * {@link #search} for the chatbox, worded and coloured by {@code style}:
 	 * "Trout: 15 in your bank (just now), 140 in group storage (8m ago)".
 	 */
@@ -180,8 +144,8 @@ final class GroupSearch
 			{
 				break;
 			}
-			Map<Integer, Integer> took = matching(c.took(), q, items);
-			Map<Integer, Integer> deposited = matching(c.deposited(), q, items);
+			Map<Integer, Integer> took = PanelModel.keep(c.took(), items, q, ItemCategory.ALL);
+			Map<Integer, Integer> deposited = PanelModel.keep(c.deposited(), items, q, ItemCategory.ALL);
 			List<String> parts = new ArrayList<>();
 			if (!took.isEmpty())
 			{
@@ -209,47 +173,6 @@ final class GroupSearch
 	 */
 	static List<String> history(String query, List<StorageChange> log, ItemLookup items, long now, int limit)
 	{
-		List<String> out = new ArrayList<>();
-		ItemQuery q = ItemQuery.parse(query);
-		if (q == null)
-		{
-			return out;
-		}
-		for (StorageChange c : log)
-		{
-			if (out.size() >= limit)
-			{
-				break;
-			}
-			Map<Integer, Integer> took = matching(c.took(), q, items);
-			Map<Integer, Integer> deposited = matching(c.deposited(), q, items);
-			List<String> parts = new ArrayList<>();
-			if (!took.isEmpty())
-			{
-				parts.add("took " + StorageLog.describe(took, items) + " from storage");
-			}
-			if (!deposited.isEmpty())
-			{
-				parts.add("deposited " + StorageLog.describe(deposited, items) + " into storage");
-			}
-			if (!parts.isEmpty())
-			{
-				out.add(c.member() + " " + String.join(", ", parts) + " (" + BoostText.ago(now, c.at()) + ")");
-			}
-		}
-		return out;
-	}
-
-	private static Map<Integer, Integer> matching(Map<Integer, Integer> counts, ItemQuery q, ItemLookup items)
-	{
-		Map<Integer, Integer> out = new TreeMap<>();
-		for (Map.Entry<Integer, Integer> e : counts.entrySet())
-		{
-			if (q.matches(items.name(e.getKey())))
-			{
-				out.put(e.getKey(), e.getValue());
-			}
-		}
-		return out;
+		return historyStyled(query, log, items, now, limit, FindStyle.PLAIN);
 	}
 }

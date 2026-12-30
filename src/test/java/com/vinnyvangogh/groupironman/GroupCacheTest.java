@@ -31,10 +31,10 @@ public class GroupCacheTest
 		before.putBank("Alex", new BankSnapshot(100, items(SHARK, 120, COAL, 5)));
 		before.putBank("Sam", new BankSnapshot(200, items(WHIP, 1)));
 		before.putStorage(new StorageChange(300, "Sam", items(SHARK, 1), items(COAL, 9), items(SHARK, 40, COAL, 9)));
-		before.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 1), items()));
+		before.putCarried("Sam", Shorthand.carried(items(SHARK, 1), items()));
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 
 		assertEquals(before.banks(), after.banks());
 		assertEquals(1, after.log().entries().size());
@@ -86,7 +86,7 @@ public class GroupCacheTest
 		before.seen("Alex", new LastSeen(600, 302, true));
 		before.markPlayed(700);
 		GroupRoster after = new GroupRoster();
-		String json = GroupCache.write(GSON, before, "hooks");
+		String json = Shorthand.writeCache(GSON, before, "hooks");
 		assertTrue(GroupCache.read(GSON, json, after));
 		assertEquals("hooks", GroupCache.webhooks(GSON, json));
 		assertEquals(null, GroupCache.shop(GSON, json));
@@ -97,7 +97,7 @@ public class GroupCacheTest
 		assertTrue(after.lastSeen().get("Alex").plugin);
 		assertEquals(700, after.lastPlayed());
 		// A second write of what was read is the same document.
-		assertEquals(json, GroupCache.write(GSON, after, "hooks"));
+		assertEquals(json, Shorthand.writeCache(GSON, after, "hooks"));
 	}
 
 	@Test

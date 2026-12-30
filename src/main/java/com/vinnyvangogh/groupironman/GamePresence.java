@@ -3,6 +3,9 @@ package com.vinnyvangogh.groupironman;
 import java.util.*;
 import java.util.List;
 import java.util.function.Predicate;
+import lombok.AccessLevel;
+import lombok.EqualsAndHashCode;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Who in the group is online, and on which world, as the game itself shows it (Board 2026-11-11): the same list
@@ -17,6 +20,8 @@ import java.util.function.Predicate;
  * <p>Presence and world only: stats, items and the rest still come from the party. Immutable, so any thread may
  * read the one {@link GroupService} holds.
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@EqualsAndHashCode
 final class GamePresence
 {
 	enum Source
@@ -36,18 +41,11 @@ final class GamePresence
 
 	static final GamePresence UNKNOWN = new GamePresence(Source.NONE, Collections.emptyMap(), Collections.emptyMap());
 
-	private final Source source;
+	final Source source;
 	/** Every member the game speaks for, by {@link GroupMembers#key}: their name as the game spells it. */
 	private final Map<String, String> covered;
 	/** The online ones' worlds, by key. */
 	private final Map<String, Integer> worlds;
-
-	private GamePresence(Source source, Map<String, String> covered, Map<String, Integer> worlds)
-	{
-		this.source = source;
-		this.covered = covered;
-		this.worlds = worlds;
-	}
 
 	/**
 	 * {@code channel}: the Group channel's members and worlds, null when it has not loaded. {@code friends}: the
@@ -93,11 +91,6 @@ final class GamePresence
 		return source != Source.NONE;
 	}
 
-	Source source()
-	{
-		return source;
-	}
-
 	State state(String name)
 	{
 		String key = GroupMembers.key(name);
@@ -140,23 +133,6 @@ final class GamePresence
 		Map<String, Integer> out = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 		worlds.forEach((key, world) -> out.put(covered.get(key), world));
 		return new LinkedHashMap<>(out);
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof GamePresence))
-		{
-			return false;
-		}
-		GamePresence p = (GamePresence) o;
-		return source == p.source && covered.equals(p.covered) && worlds.equals(p.worlds);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return Objects.hash(source, covered, worlds);
 	}
 
 	/**

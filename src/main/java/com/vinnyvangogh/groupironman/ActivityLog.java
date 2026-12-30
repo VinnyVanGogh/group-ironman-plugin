@@ -69,19 +69,12 @@ final class ActivityLog
 	/** The search box, the category chips (none ticked keeps all), the member picker (empty for all) and the range. */
 	static final class Filter
 	{
-		static final Filter ALL = new Filter("", EnumSet.noneOf(GroupEvent.Category.class), "", Range.ALL);
-
 		final String query;
 		final Set<GroupEvent.Category> categories;
 		final String member;
 		final Range range;
 		/** Whether "is online / offline" lines are shown; off by default, they flood the Log for one member. */
 		final boolean presence;
-
-		Filter(String query, Set<GroupEvent.Category> categories, String member, Range range)
-		{
-			this(query, categories, member, range, false);
-		}
 
 		Filter(String query, Set<GroupEvent.Category> categories, String member, Range range, boolean presence)
 		{
@@ -241,7 +234,7 @@ final class ActivityLog
 		/** The skill to draw for a level or XP event, null for none. */
 		final String skill;
 
-		private Row(GroupEvent e, ItemLookup items, long now, ZoneId zone, boolean notShared)
+		Row(GroupEvent e, ItemLookup items, long now, ZoneId zone, boolean notShared)
 		{
 			String unshared = notShared ? " (" + StorageChange.NOT_SHARED + ")" : "";
 			this.event = e;
@@ -259,11 +252,6 @@ final class ActivityLog
 			this.quantity = icon == null ? 0 : icon.getValue();
 			this.skill = skillOf(e);
 		}
-	}
-
-	static Row row(GroupEvent e, ItemLookup items, long now, ZoneId zone)
-	{
-		return new Row(e, items, now, zone, false);
 	}
 
 	/** A row that says why it went nowhere when {@code storage} holds it as an own visit kept to this client. */
@@ -286,19 +274,7 @@ final class ActivityLog
 	/** The event's most valuable item, or its first when no price is known; null with none. */
 	static Map.Entry<Integer, Integer> iconItem(GroupEvent e, ItemLookup items)
 	{
-		Map<Integer, Integer> from = e.items.isEmpty() ? e.taken : e.items;
-		Map.Entry<Integer, Integer> best = null;
-		long bestValue = -1;
-		for (Map.Entry<Integer, Integer> i : from.entrySet())
-		{
-			long v = items.price(i.getKey()) * i.getValue();
-			if (v > bestValue)
-			{
-				best = i;
-				bestValue = v;
-			}
-		}
-		return best;
+		return EventText.mostValuable(e.items.isEmpty() ? e.taken : e.items, items);
 	}
 
 	/** The skill a level, 99 or XP event is about; null for the rest and for a max total. */

@@ -28,6 +28,9 @@ public class FindCommandTest
 		return out;
 	}
 
+	/** No colours, and nobody is "you". */
+	private static final FindStyle PLAIN = FindStyle.plain("");
+
 	private static long daysAgo(int days)
 	{
 		return NOW - TimeUnit.DAYS.toMillis(days);
@@ -53,7 +56,7 @@ public class FindCommandTest
 		GroupRoster roster = new GroupRoster();
 		roster.putBank("GroupShip", new BankSnapshot(NOW, items(SHARK, 15)));
 		roster.putBank("Alex", new BankSnapshot(NOW, items(SHARK, 2)));
-		roster.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 1), items(WHIP, 1)));
+		roster.putCarried("Sam", Shorthand.carried(items(SHARK, 1), items(WHIP, 1)));
 		roster.putStorage(new StorageChange(NOW - TimeUnit.MINUTES.toMillis(8), "GroupShip", items(SHARK, 3), items(),
 			items(SHARK, 140)));
 
@@ -86,9 +89,10 @@ public class FindCommandTest
 		roster.log().add(took(daysAgo(3), "Alex", items(WHIP, 1)));
 
 		assertEquals(Arrays.asList(
-			"Abyssal whip: Sam bank 1 (2h ago)",
+			"Find abyssal whip:",
+			"Abyssal whip: 1 in Sam's bank (2h ago)",
 			"Alex took 1 x Abyssal whip from storage (3d ago)"),
-			FindCommand.answer("abyssal whip", roster.searchSources(), roster.log().entries(), ITEMS, NOW));
+			FindCommand.answer("abyssal whip", roster.searchSources(), roster.log().entries(), ITEMS, NOW, PLAIN));
 	}
 
 	@Test
@@ -97,8 +101,8 @@ public class FindCommandTest
 		GroupRoster roster = new GroupRoster();
 		roster.log().add(took(daysAgo(1), "Alex", items(WHIP, 1, SHARK, 5)));
 
-		assertEquals(Collections.singletonList("Alex took 1 x Abyssal whip from storage (1d ago)"),
-			FindCommand.answer("  WHIP ", roster.searchSources(), roster.log().entries(), ITEMS, NOW));
+		assertEquals(Arrays.asList("Find WHIP:", "Alex took 1 x Abyssal whip from storage (1d ago)"),
+			FindCommand.answer("  WHIP ", roster.searchSources(), roster.log().entries(), ITEMS, NOW, PLAIN));
 	}
 
 	@Test
@@ -131,10 +135,11 @@ public class FindCommandTest
 		}
 
 		// 2 holder lines + HISTORY_LIMIT (3) history lines.
-		List<String> out = FindCommand.answer("prayer", roster.searchSources(), roster.log().entries(), ITEMS, NOW);
+		List<String> out = FindCommand.answer("prayer", roster.searchSources(), roster.log().entries(), ITEMS, NOW, PLAIN);
 		assertEquals(Arrays.asList(
-			"Prayer potion(3): Alex bank 2 (1d ago)",
-			"Prayer potion(4): Alex bank 10 (1d ago)",
+			"Find prayer:",
+			"Prayer potion(3): 2 in Alex's bank (1d ago)",
+			"Prayer potion(4): 10 in Alex's bank (1d ago)",
 			"Sam took 1 x Prayer potion(4) from storage (2d ago)",
 			"Sam took 2 x Prayer potion(4) from storage (3d ago)",
 			"Sam took 3 x Prayer potion(4) from storage (4d ago)"), out);
@@ -153,10 +158,10 @@ public class FindCommandTest
 		log.add(took(daysAgo(1), "Sam", items(90_001, 1)));
 
 		List<String> out = FindCommand.answer("item",
-			Collections.singletonList(new GroupSearch.Source("Alex", "bank", many, -1)), log.entries(), ITEMS, NOW);
-		assertEquals(FindCommand.MAX_LINES + 1, out.size());
-		assertEquals("item 90001: Alex bank 1", out.get(0));
-		assertEquals("4 more, see the GIM Utilities panel", out.get(FindCommand.MAX_LINES));
+			Collections.singletonList(new GroupSearch.Source("Alex", "bank", many, -1)), log.entries(), ITEMS, NOW, PLAIN);
+		assertEquals(FindCommand.MAX_LINES + 2, out.size());
+		assertEquals("item 90001: 1 in Alex's bank", out.get(1));
+		assertEquals("4 more, see the GIM Utilities panel", out.get(FindCommand.MAX_LINES + 1));
 	}
 
 	@Test
@@ -167,9 +172,9 @@ public class FindCommandTest
 		roster.log().add(took(daysAgo(1), "Alex", items(COAL, 1)));
 
 		List<String> out = FindCommand.answer("dragon hunter wand", roster.searchSources(), roster.log().entries(),
-			ITEMS, NOW);
+			ITEMS, NOW, PLAIN);
 		assertEquals(1, out.size());
-		assertTrue(out.get(0).startsWith("Nothing found for 'dragon hunter wand'."));
+		assertTrue(out.get(0).startsWith("Nothing found for dragon hunter wand."));
 		assertTrue(out.get(0).contains("Only members running GIM Utilities with sharing on are tracked"));
 		assertTrue(out.get(0).contains("trades and drops between members are not"));
 	}
@@ -178,8 +183,8 @@ public class FindCommandTest
 	public void theQueryIsEchoedWithoutChatTags()
 	{
 		List<String> out = FindCommand.answer("<col=ff0000>zz", Collections.<GroupSearch.Source>emptyList(),
-			Collections.<StorageChange>emptyList(), ITEMS, NOW);
-		assertTrue(out.get(0), out.get(0).startsWith("Nothing found for 'col=ff0000zz'."));
+			Collections.<StorageChange>emptyList(), ITEMS, NOW, PLAIN);
+		assertTrue(out.get(0), out.get(0).startsWith("Nothing found for col=ff0000zz."));
 	}
 
 	@Test
@@ -192,7 +197,7 @@ public class FindCommandTest
 		{
 			assertEquals(Collections.singletonList(
 				"Type at least 2 letters of an item name, e.g. ::find dragon hunter wand"),
-				FindCommand.answer(q, roster.searchSources(), roster.log().entries(), ITEMS, NOW));
+				FindCommand.answer(q, roster.searchSources(), roster.log().entries(), ITEMS, NOW, PLAIN));
 		}
 		assertTrue(GroupSearch.history("s", roster.log().entries(), ITEMS, NOW, 3).isEmpty());
 	}
@@ -209,9 +214,9 @@ public class FindCommandTest
 		assertEquals(StorageLog.MAX_ENTRIES, before.log().entries().size());
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		assertEquals(StorageLog.MAX_ENTRIES, after.log().entries().size());
-		assertEquals(Collections.singletonList("Alex took 1 x Abyssal whip from storage (3d ago)"),
-			FindCommand.answer("whip", after.searchSources(), after.log().entries(), ITEMS, NOW));
+		assertEquals(Arrays.asList("Find whip:", "Alex took 1 x Abyssal whip from storage (3d ago)"),
+			FindCommand.answer("whip", after.searchSources(), after.log().entries(), ITEMS, NOW, PLAIN));
 	}
 }

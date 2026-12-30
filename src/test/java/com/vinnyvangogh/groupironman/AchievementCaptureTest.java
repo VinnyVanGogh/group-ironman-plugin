@@ -57,7 +57,7 @@ public class AchievementCaptureTest
 		AchievementState s = AchievementCapture.state(5000, java.util.Arrays.asList("Cook's Assistant"),
 			java.util.Collections.emptyList(), labels, v -> 1);
 		assertEquals(AchievementState.MAX_QP, s.questPoints());
-		assertTrue(s.finished("Cook's Assistant"));
+		assertTrue(s.finished().contains("Cook's Assistant"));
 		assertEquals(1, (int) s.diaries().get("Desert"));
 	}
 }

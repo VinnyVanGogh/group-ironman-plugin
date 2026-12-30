@@ -197,7 +197,7 @@ public class EventBackfillTest
 		Receiver ship = new Receiver(lookup);
 		for (int i = 0; i < 50; i++)
 		{
-			ship.message(GroupCodec.encodeCarried(gson, items(FakeItems.SHARK, 20 + i, FakeItems.COAL, 5),
+			ship.message(Shorthand.encodeCarried(gson, items(FakeItems.SHARK, 20 + i, FakeItems.COAL, 5),
 				items(FakeItems.WHIP, 1)), NOW + i * 600);
 		}
 		GroupCodec.encodeBank(gson, new BankSnapshot(NOW, items(FakeItems.SHARK, 500, FakeItems.WHIP, 3)))

@@ -1,6 +1,8 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.concurrent.TimeUnit;
+import lombok.Setter;
+import lombok.experimental.Accessors;
 
 /**
  * What one member is doing right now in a tracked activity (docs/plans/activities.md §5.1): "Fight Caves, wave
@@ -50,30 +52,35 @@ final class ActivityState
 	final long waveMs;
 	/** Finished waves' times, {@link WaveSplits} format; empty when none. */
 	final String splits;
+	private static String orEmpty(String v)
+	{
+		return v == null ? "" : v;
+	}
+
 	/** The sender's personal best per wave, {@link WaveSplits} format; empty when none. */
 	final String bests;
-	private final String overlay;
+	private final transient String overlay;
 
 	private ActivityState(Builder b)
 	{
 		id = b.id;
 		cat = b.cat;
-		name = b.name;
-		mode = b.mode;
-		phase = b.phase;
-		board = b.board;
+		name = orEmpty(b.name);
+		mode = orEmpty(b.mode);
+		phase = orEmpty(b.phase);
+		board = orEmpty(b.board);
 		wave = b.wave;
 		max = b.max;
 		startedAt = b.startedAt;
 		elapsedMs = Math.max(0, b.elapsedMs);
-		stats = b.stats;
-		mods = b.mods;
-		team = b.team;
+		stats = orEmpty(b.stats);
+		mods = orEmpty(b.mods);
+		team = orEmpty(b.team);
 		at = b.at;
-		rotation = b.rotation;
+		rotation = orEmpty(b.rotation);
 		waveMs = Math.max(0, b.waveMs);
-		splits = b.splits;
-		bests = b.bests;
+		splits = orEmpty(b.splits);
+		bests = orEmpty(b.bests);
 		overlay = "  " + (phase.isEmpty() ? name : name + ": " + phase);
 	}
 
@@ -145,13 +152,8 @@ final class ActivityState
 		return m < 60 ? m + "m" : m / 60 + "h " + m % 60 + "m";
 	}
 
-	Builder toBuilder()
-	{
-		return new Builder(id, at).cat(cat).name(name).mode(mode).phase(phase).board(board).wave(wave).max(max)
-			.startedAt(startedAt).elapsedMs(elapsedMs).stats(stats).mods(mods).team(team).rotation(rotation)
-			.waveMs(waveMs).splits(splits).bests(bests);
-	}
-
+	@Setter
+	@Accessors(fluent = true)
 	static final class Builder
 	{
 		private final String id;
@@ -183,101 +185,6 @@ final class ActivityState
 		{
 			cat = MINIGAME.equals(v) ? MINIGAME : BOSS;
 			return this;
-		}
-
-		Builder name(String v)
-		{
-			name = orEmpty(v);
-			return this;
-		}
-
-		Builder mode(String v)
-		{
-			mode = orEmpty(v);
-			return this;
-		}
-
-		Builder phase(String v)
-		{
-			phase = orEmpty(v);
-			return this;
-		}
-
-		Builder board(String v)
-		{
-			board = orEmpty(v);
-			return this;
-		}
-
-		Builder wave(int v)
-		{
-			wave = v;
-			return this;
-		}
-
-		Builder max(int v)
-		{
-			max = v;
-			return this;
-		}
-
-		Builder startedAt(long v)
-		{
-			startedAt = v;
-			return this;
-		}
-
-		Builder elapsedMs(long v)
-		{
-			elapsedMs = v;
-			return this;
-		}
-
-		Builder stats(String v)
-		{
-			stats = orEmpty(v);
-			return this;
-		}
-
-		Builder mods(String v)
-		{
-			mods = orEmpty(v);
-			return this;
-		}
-
-		Builder team(String v)
-		{
-			team = orEmpty(v);
-			return this;
-		}
-
-		Builder rotation(String v)
-		{
-			rotation = orEmpty(v);
-			return this;
-		}
-
-		Builder waveMs(long v)
-		{
-			waveMs = v;
-			return this;
-		}
-
-		Builder splits(String v)
-		{
-			splits = orEmpty(v);
-			return this;
-		}
-
-		Builder bests(String v)
-		{
-			bests = orEmpty(v);
-			return this;
-		}
-
-		private static String orEmpty(String v)
-		{
-			return v == null ? "" : v;
 		}
 
 		ActivityState build()

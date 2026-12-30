@@ -2,7 +2,9 @@ package com.vinnyvangogh.groupironman;
 
 import com.google.gson.*;
 import java.util.*;
-import java.util.List;
+import java.util.function.BiConsumer;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /**
  * The JSON inside a {@link VvgGroupIronmanMessage}: one of six kinds, each
@@ -88,35 +90,23 @@ final class GroupCodec
 	static final int MAX_POSTED_CHARS = 200;
 
 	/** One part of a split bank snapshot. */
+	@RequiredArgsConstructor
 	static final class BankPart
 	{
 		final long takenAt;
 		final int part;
 		final int of;
 		final Map<Integer, Integer> items;
-
-		BankPart(long takenAt, int part, int of, Map<Integer, Integer> items)
-		{
-			this.takenAt = takenAt;
-			this.part = part;
-			this.of = of;
-			this.items = items;
-		}
 	}
 
 	/** One inventory slot as the game holds it: the raw item id (noted stays noted), or empty. */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 	static final class Slot
 	{
 		static final Slot EMPTY = new Slot(0, 0);
 
 		final int id;
 		final int quantity;
-
-		private Slot(int id, int quantity)
-		{
-			this.id = id;
-			this.quantity = quantity;
-		}
 
 		/** {@link #EMPTY} for the game's empty slot (id -1, quantity 0) and for anything that is not an item. */
 		static Slot of(long id, long quantity)
@@ -165,22 +155,6 @@ final class GroupCodec
 		/** Charges on carried or worn jewellery by label ("Ring of dueling" to 6); empty when none or not sent. */
 		final Map<String, Integer> charges;
 
-		Carried(Map<Integer, Integer> inventory, Map<Integer, Integer> worn)
-		{
-			this(inventory, worn, Collections.emptyList());
-		}
-
-		Carried(Map<Integer, Integer> inventory, Map<Integer, Integer> worn, List<Slot> slots)
-		{
-			this(inventory, worn, slots, Collections.emptyMap());
-		}
-
-		Carried(Map<Integer, Integer> inventory, Map<Integer, Integer> worn, List<Slot> slots,
-			Map<SkillingContainer, Held> contents)
-		{
-			this(inventory, worn, slots, contents, Collections.emptyMap());
-		}
-
 		Carried(Map<Integer, Integer> inventory, Map<Integer, Integer> worn, List<Slot> slots,
 			Map<SkillingContainer, Held> contents, Map<String, Integer> charges)
 		{
@@ -211,13 +185,6 @@ final class GroupCodec
 				out.addAll(h.items.keySet());
 			}
 			return out;
-		}
-
-		/** What {@code container} holds, or -1 when the sender does not know. */
-		int inside(SkillingContainer container)
-		{
-			Held h = container == null ? null : contents.get(container);
-			return h == null ? -1 : h.count;
 		}
 
 		/** The ids drawn in {@link #slots}, for name lookups. */
@@ -255,54 +222,16 @@ final class GroupCodec
 	static final class Decoded
 	{
 		final Kind kind;
-		final BankPart bank;
-		final Carried carried;
-		final StorageChange storage;
-		final MemberStats stats;
-		final MemberExtras extras;
-		/** Each with an empty member: the receiver files them under the party member they came from. */
-		final List<GroupEvent> events;
+		BankPart bank;
+		Carried carried;
+		StorageChange storage;
+		MemberStats stats;
+		MemberExtras extras;
+		List<GroupEvent> events;
 
-		private Decoded(Kind kind, BankPart bank, Carried carried, StorageChange storage, MemberStats stats,
-			MemberExtras extras, List<GroupEvent> events)
+		private Decoded(Kind kind)
 		{
 			this.kind = kind;
-			this.bank = bank;
-			this.carried = carried;
-			this.storage = storage;
-			this.stats = stats;
-			this.extras = extras;
-			this.events = events;
-		}
-
-		static Decoded of(BankPart bank)
-		{
-			return new Decoded(Kind.BANK, bank, null, null, null, null, null);
-		}
-
-		static Decoded of(Carried carried)
-		{
-			return new Decoded(Kind.CARRIED, null, carried, null, null, null, null);
-		}
-
-		static Decoded of(StorageChange storage)
-		{
-			return new Decoded(Kind.STORAGE, null, null, storage, null, null, null);
-		}
-
-		static Decoded of(MemberStats stats)
-		{
-			return new Decoded(Kind.STATS, null, null, null, stats, null, null);
-		}
-
-		static Decoded of(MemberExtras extras)
-		{
-			return new Decoded(Kind.EXTRAS, null, null, null, null, extras, null);
-		}
-
-		static Decoded of(List<GroupEvent> events)
-		{
-			return new Decoded(Kind.EVENTS, null, null, null, null, null, events);
 		}
 	}
 
@@ -349,24 +278,6 @@ final class GroupCodec
 		return out;
 	}
 
-	/** Counts only, the shape every build reads and a build from before slots sends. */
-	static String encodeCarried(Gson gson, Map<Integer, Integer> inventory, Map<Integer, Integer> worn)
-	{
-		return encodeCarried(gson, inventory, worn, Collections.emptyList());
-	}
-
-	/**
-	 * Counts in {@code inv} and {@code eq} exactly as before, plus {@code is}: the inventory slots in order as
-	 * {@code [id, qty, ...]}, {@code 0, 0} for an empty slot, raw ids so a noted stack draws noted. A build from
-	 * before slots ignores {@code is} as an unknown field and keeps showing counts. At most 28 pairs of numbers
-	 * under 11 digits each: about 650 characters, well inside {@link #MAX_PAYLOAD_CHARS}.
-	 */
-	static String encodeCarried(Gson gson, Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
-		List<Slot> slots)
-	{
-		return encodeCarried(gson, new Carried(inventory, worn, slots));
-	}
-
 	/**
 	 * As above, plus {@code cc}: what each carried container is known to hold, as
 	 * {@code {"LOG_BASKET":{"n":19,"i":[id, qty, ...]}}}, {@code i} only when every item is known. A build
@@ -374,7 +285,19 @@ final class GroupCodec
 	 */
 	static String encodeCarried(Gson gson, Carried carried)
 	{
-		JsonObject o = carriedJson(carried.inventory, carried.worn, carried.slots);
+		JsonObject o = header(Kind.CARRIED);
+		o.add("inv", ItemCounts.toJson(carried.inventory));
+		o.add("eq", ItemCounts.toJson(carried.worn));
+		if (!carried.slots.isEmpty())
+		{
+			JsonArray is = new JsonArray();
+			for (Slot slot : carried.slots)
+			{
+				is.add(slot.id);
+				is.add(slot.quantity);
+			}
+			o.add("is", is);
+		}
 		if (!carried.contents.isEmpty())
 		{
 			JsonObject cc = new JsonObject();
@@ -397,26 +320,6 @@ final class GroupCodec
 			o.add("jc", jc);
 		}
 		return gson.toJson(o);
-	}
-
-	private static JsonObject carriedJson(Map<Integer, Integer> inventory, Map<Integer, Integer> worn,
-		List<Slot> slots)
-	{
-		JsonObject o = header(Kind.CARRIED);
-		o.add("inv", ItemCounts.toJson(inventory));
-		o.add("eq", ItemCounts.toJson(worn));
-		List<Slot> kept = inventorySlots(slots);
-		if (!kept.isEmpty())
-		{
-			JsonArray is = new JsonArray();
-			for (Slot s : kept)
-			{
-				is.add(s.id);
-				is.add(s.quantity);
-			}
-			o.add("is", is);
-		}
-		return o;
 	}
 
 	static String encodeStorage(Gson gson, StorageChange change)
@@ -482,12 +385,27 @@ final class GroupCodec
 	/** One message; the seed vault is cut to {@link #MAX_SEED_VAULT_ITEMS} so it always fits. */
 	static String encodeExtras(Gson gson, MemberExtras extras)
 	{
+		return gson.toJson(extrasJson(extras));
+	}
+
+	/** The extras payload as an object; the group cache stores it as is. */
+	static JsonObject extrasJson(MemberExtras extras)
+	{
 		JsonObject o = header(Kind.EXTRAS);
 		o.add("rp", ItemCounts.toJson(first(extras.runePouch, MAX_POUCH_ITEMS)));
 		o.add("q", ItemCounts.toJson(first(extras.quiver, MAX_QUIVER_ITEMS)));
 		o.add("sv", ItemCounts.toJson(first(extras.seedVault, MAX_SEED_VAULT_ITEMS)));
 		o.addProperty("svts", extras.seedVaultAt);
-		return gson.toJson(o);
+		return o;
+	}
+
+	static MemberExtras extrasFrom(JsonObject in)
+	{
+		return new MemberExtras(
+			ItemCounts.fromJson(in.get("rp"), MAX_POUCH_ITEMS),
+			ItemCounts.fromJson(in.get("q"), MAX_QUIVER_ITEMS),
+			ItemCounts.fromJson(in.get("sv"), MAX_SEED_VAULT_ITEMS),
+			longOr(in.get("svts"), -1));
 	}
 
 	/**
@@ -578,7 +496,7 @@ final class GroupCodec
 			.build();
 	}
 
-	private static String string(JsonElement e)
+	static String string(JsonElement e)
 	{
 		return e != null && e.isJsonPrimitive() ? e.getAsString() : "";
 	}
@@ -615,55 +533,54 @@ final class GroupCodec
 	static Decoded decode(Gson gson, String json)
 	{
 		JsonObject in = object(gson, json, MAX_PAYLOAD_CHARS * 4);
-		if (in == null)
+		if (in == null || longOr(in.get("v"), 0) < 1)
 		{
 			return null;
 		}
-		Long v = ItemCounts.longValue(in.get("v"));
-		if (v == null || v < 1)
-		{
-			return null;
-		}
-		JsonElement k = in.get("k");
-		if (k == null || !k.isJsonPrimitive())
-		{
-			return null;
-		}
-		switch (k.getAsString())
+		Decoded out;
+		switch (string(in, "k"))
 		{
 			case "bank":
-				return decodeBank(in);
+				out = new Decoded(Kind.BANK);
+				out.bank = decodeBank(in);
+				return out.bank == null ? null : out;
 			case "carried":
-				return Decoded.of(new Carried(
+				out = new Decoded(Kind.CARRIED);
+				out.carried = new Carried(
 					ItemCounts.fromJson(in.get("inv"), MAX_CARRIED_ITEMS),
 					ItemCounts.fromJson(in.get("eq"), MAX_CARRIED_ITEMS),
 					slotsFrom(in.get("is")),
 					contentsFrom(in.get("cc")),
-					chargesFrom(in.get("jc"))));
+					chargesFrom(in.get("jc")));
+				return out;
 			case "storage":
-				return Decoded.of(new StorageChange(
+				out = new Decoded(Kind.STORAGE);
+				out.storage = new StorageChange(
 					longOr(in.get("ts"), 0),
 					"",
 					ItemCounts.fromJson(in.get("took"), MAX_STORAGE_ITEMS),
 					ItemCounts.fromJson(in.get("dep"), MAX_STORAGE_ITEMS),
-					ItemCounts.fromJson(in.get("now"), MAX_STORAGE_ITEMS)));
+					ItemCounts.fromJson(in.get("now"), MAX_STORAGE_ITEMS));
+				return out;
 			case "stats":
-				return decodeStats(in);
+				out = new Decoded(Kind.STATS);
+				out.stats = decodeStats(in);
+				return out;
 			case "extras":
-				return Decoded.of(new MemberExtras(
-					ItemCounts.fromJson(in.get("rp"), MAX_POUCH_ITEMS),
-					ItemCounts.fromJson(in.get("q"), MAX_QUIVER_ITEMS),
-					ItemCounts.fromJson(in.get("sv"), MAX_SEED_VAULT_ITEMS),
-					longOr(in.get("svts"), -1)));
+				out = new Decoded(Kind.EXTRAS);
+				out.extras = extrasFrom(in);
+				return out;
 			case "events":
-				return decodeEvents(in);
+				out = new Decoded(Kind.EVENTS);
+				out.events = decodeEvents(in);
+				return out;
 			default:
 				// A kind from a newer build.
 				return null;
 		}
 	}
 
-	private static Decoded decodeBank(JsonObject in)
+	private static BankPart decodeBank(JsonObject in)
 	{
 		long ts = longOr(in.get("ts"), -1);
 		long part = longOr(in.get("p"), -1);
@@ -673,7 +590,7 @@ final class GroupCodec
 			return null;
 		}
 		Map<Integer, Integer> items = ItemCounts.fromJson(in.get("i"), MAX_BANK_ITEMS);
-		return Decoded.of(new BankPart(ts, (int) part, (int) of, items));
+		return new BankPart(ts, (int) part, (int) of, items);
 	}
 
 	/** A bad pair is an empty slot in its place, so the rest keep their positions; past 28 slots is dropped. */
@@ -694,6 +611,15 @@ final class GroupCodec
 		return out;
 	}
 
+	/** Reads each entry of the object {@code e}; nothing when it is missing or not an object. */
+	static void eachEntry(JsonElement e, BiConsumer<String, JsonElement> read)
+	{
+		if (e != null && e.isJsonObject())
+		{
+			e.getAsJsonObject().entrySet().forEach(entry -> read.accept(entry.getKey(), entry.getValue()));
+		}
+	}
+
 	/**
 	 * Containers from a newer build, and counts that cannot be a container's (negative, or past
 	 * {@link #MAX_HELD}), are skipped one at a time; a missing {@code cc} is no container known.
@@ -701,24 +627,19 @@ final class GroupCodec
 	private static Map<SkillingContainer, Held> contentsFrom(JsonElement e)
 	{
 		Map<SkillingContainer, Held> out = new EnumMap<>(SkillingContainer.class);
-		if (e == null || !e.isJsonObject())
+		eachEntry(e, (key, value) ->
 		{
-			return out;
-		}
-		for (Map.Entry<String, JsonElement> entry : e.getAsJsonObject().entrySet())
-		{
-			SkillingContainer kind = SkillingContainer.fromKey(entry.getKey());
-			if (kind == null || !entry.getValue().isJsonObject())
+			SkillingContainer kind = SkillingContainer.fromKey(key);
+			if (kind != null && value.isJsonObject())
 			{
-				continue;
+				JsonObject held = value.getAsJsonObject();
+				long n = longOr(held.get("n"), -1);
+				if (n >= 0 && n <= MAX_HELD)
+				{
+					out.put(kind, new Held((int) n, ItemCounts.fromJson(held.get("i"), MAX_HELD_KINDS)));
+				}
 			}
-			JsonObject held = entry.getValue().getAsJsonObject();
-			long n = longOr(held.get("n"), -1);
-			if (n >= 0 && n <= MAX_HELD)
-			{
-				out.put(kind, new Held((int) n, ItemCounts.fromJson(held.get("i"), MAX_HELD_KINDS)));
-			}
-		}
+		});
 		return out;
 	}
 
@@ -726,23 +647,19 @@ final class GroupCodec
 	private static Map<String, Integer> chargesFrom(JsonElement e)
 	{
 		Map<String, Integer> out = new TreeMap<>();
-		if (e == null || !e.isJsonObject())
+		eachEntry(e, (label, value) ->
 		{
-			return out;
-		}
-		for (Map.Entry<String, JsonElement> entry : e.getAsJsonObject().entrySet())
-		{
-			long n = longOr(entry.getValue(), -1);
-			if (out.size() < JewelleryCharges.MAX_LABELS && JewelleryCharges.plausible(entry.getKey(), n))
+			long n = longOr(value, -1);
+			if (out.size() < JewelleryCharges.MAX_LABELS && JewelleryCharges.plausible(label, n))
 			{
-				out.put(entry.getKey(), (int) n);
+				out.put(label, (int) n);
 			}
-		}
+		});
 		return out;
 	}
 
 	/** Bad events are skipped one at a time, like bad item pairs. */
-	private static Decoded decodeEvents(JsonObject in)
+	private static List<GroupEvent> decodeEvents(JsonObject in)
 	{
 		List<GroupEvent> events = new ArrayList<>();
 		JsonElement e = in.get("e");
@@ -765,7 +682,7 @@ final class GroupCodec
 				}
 			}
 		}
-		return Decoded.of(events);
+		return events;
 	}
 
 	/** {@code {"v":1,"k":"posted","p":[key, ...]}}: the game broadcasts this client just posted. */
@@ -791,12 +708,18 @@ final class GroupCodec
 	static List<String> posted(Gson gson, String json)
 	{
 		JsonObject in = object(gson, json, MAX_PAYLOAD_CHARS);
-		JsonElement k = in == null ? null : in.get("k");
-		if (k == null || !k.isJsonPrimitive() || !POSTED.equals(k.getAsString()))
+		if (in == null || !POSTED.equals(string(in, "k")))
 		{
 			return null;
 		}
 		return postedKeys(in.get("p"));
+	}
+
+	/** The {@code k} of a payload; empty when it is not one this protocol reads. */
+	static String kind(Gson gson, String json)
+	{
+		JsonObject in = object(gson, json, MAX_PAYLOAD_CHARS * 4);
+		return in == null ? "" : string(in, "k");
 	}
 
 	private static List<String> postedKeys(JsonElement p)
@@ -844,38 +767,25 @@ final class GroupCodec
 		}
 	}
 
-	private static Decoded decodeStats(JsonObject in)
+	private static MemberStats decodeStats(JsonObject in)
 	{
 		Map<String, MemberStats.Level> skills = new LinkedHashMap<>();
-		JsonElement s = in.get("s");
-		if (s != null && s.isJsonObject())
+		eachEntry(in.get("s"), (key, value) ->
 		{
-			for (Map.Entry<String, JsonElement> e : s.getAsJsonObject().entrySet())
+			JsonArray pair = value.isJsonArray() ? value.getAsJsonArray() : new JsonArray();
+			String name = key.trim();
+			if (pair.size() < 2 || skills.size() >= MAX_SKILLS || name.isEmpty() || name.length() > 32)
 			{
-				if (skills.size() >= MAX_SKILLS || !e.getValue().isJsonArray())
-				{
-					continue;
-				}
-				JsonArray pair = e.getValue().getAsJsonArray();
-				if (pair.size() < 2)
-				{
-					continue;
-				}
-				Long real = ItemCounts.longValue(pair.get(0));
-				Long boosted = ItemCounts.longValue(pair.get(1));
-				// Real levels are 1-99 (Hitpoints starts at 10); boosts never pass 99 + 30 or go below 0.
-				if (real == null || boosted == null || real < 1 || real > 99 || boosted < 0 || boosted > 150)
-				{
-					continue;
-				}
-				String name = e.getKey().trim();
-				if (!name.isEmpty() && name.length() <= 32)
-				{
-					skills.put(name, new MemberStats.Level(real.intValue(), boosted.intValue()));
-				}
+				return;
 			}
-		}
-		return Decoded.of(new MemberStats(skills,
+			long real = longOr(pair.get(0), -1);
+			long boosted = longOr(pair.get(1), -1);
+			if (real >= 1 && real <= 99 && boosted >= 0 && boosted <= 150)
+			{
+				skills.put(name, new MemberStats.Level((int) real, (int) boosted));
+			}
+		});
+		return new MemberStats(skills,
 			clamp(longOr(in.get("run"), 0), 0, 100),
 			clamp(longOr(in.get("spec"), 0), 0, 100),
 			clamp(longOr(in.get("w"), 0), 0, 9999),
@@ -883,7 +793,7 @@ final class GroupCodec
 			clamp(longOr(in.get("x"), 0), 0, MAX_COORD),
 			clamp(longOr(in.get("y"), 0), 0, MAX_COORD),
 			clamp(longOr(in.get("pl"), 0), 0, 3),
-			decodeStatus(in)));
+			decodeStatus(in));
 	}
 
 	/** {@link MemberStatus#UNKNOWN} unless the sender sent the prayer flag. */
@@ -937,13 +847,13 @@ final class GroupCodec
 		return e != null && e.isJsonPrimitive() && e.getAsBoolean();
 	}
 
-	private static long longOr(JsonElement e, long fallback)
+	static long longOr(JsonElement e, long fallback)
 	{
 		Long v = ItemCounts.longValue(e);
 		return v == null ? fallback : v;
 	}
 
-	private static int clamp(long v, int lo, int hi)
+	static int clamp(long v, int lo, int hi)
 	{
 		return (int) Math.max(lo, Math.min(hi, v));
 	}

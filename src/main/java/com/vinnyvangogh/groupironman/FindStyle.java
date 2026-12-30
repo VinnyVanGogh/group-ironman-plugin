@@ -11,9 +11,6 @@ import net.runelite.client.util.ColorUtil;
  */
 final class FindStyle
 {
-	/** No colour tags. */
-	static final FindStyle PLAIN = new FindStyle("", null, null, null, null, null, null);
-
 	/** This player's name, so their own places read "your bank". */
 	final String self;
 	final Color query;
@@ -22,6 +19,14 @@ final class FindStyle
 	final Color memberBank;
 	final Color storage;
 	final Color carried;
+
+	/** No colours, and no member called "you". */
+	static final FindStyle PLAIN = plain("");
+
+	static FindStyle plain(String self)
+	{
+		return new FindStyle(self, null, null, null, null, null, null);
+	}
 
 	FindStyle(String self, Color query, Color item, Color yourBank, Color memberBank, Color storage, Color carried)
 	{

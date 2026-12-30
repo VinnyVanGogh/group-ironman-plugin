@@ -25,13 +25,6 @@ final class MemberProgressCodec
 	{
 	}
 
-	/** A cheap look before decoding: every party message passes through here. */
-	static boolean isProgress(String payload)
-	{
-		return payload != null && (payload.contains("\"k\":\"" + BESTS + "\"")
-			|| payload.contains("\"k\":\"" + ACHIEVEMENTS + "\""));
-	}
-
 	static String encode(Gson gson, PersonalBests p)
 	{
 		JsonObject o = GroupCodec.header(BESTS);
@@ -56,7 +49,7 @@ final class MemberProgressCodec
 	static PersonalBests decodeBests(Gson gson, String json)
 	{
 		JsonObject in = GroupCodec.object(gson, json, MAX_CHARS);
-		if (in == null || !BESTS.equals(in.has("k") && in.get("k").isJsonPrimitive() ? in.get("k").getAsString() : ""))
+		if (in == null || !BESTS.equals(GroupCodec.string(in, "k")))
 		{
 			return null;
 		}
@@ -68,13 +61,13 @@ final class MemberProgressCodec
 				return null;
 			}
 			Map<String, Double> out = new TreeMap<>();
-			for (Map.Entry<String, JsonElement> e : b.getAsJsonObject().entrySet())
+			GroupCodec.eachEntry(b, (boss, time) ->
 			{
-				if (e.getValue().isJsonPrimitive())
+				if (time.isJsonPrimitive())
 				{
-					out.put(e.getKey(), e.getValue().getAsDouble());
+					out.put(boss, time.getAsDouble());
 				}
-			}
+			});
 			return PersonalBests.of(out);
 		}
 		catch (RuntimeException e)
@@ -86,8 +79,7 @@ final class MemberProgressCodec
 	static AchievementState decodeAchievements(Gson gson, String json)
 	{
 		JsonObject in = GroupCodec.object(gson, json, MAX_CHARS);
-		if (in == null || !ACHIEVEMENTS.equals(in.has("k") && in.get("k").isJsonPrimitive()
-			? in.get("k").getAsString() : ""))
+		if (in == null || !ACHIEVEMENTS.equals(GroupCodec.string(in, "k")))
 		{
 			return null;
 		}
@@ -102,10 +94,7 @@ final class MemberProgressCodec
 				{
 					return null;
 				}
-				for (Map.Entry<String, JsonElement> e : d.getAsJsonObject().entrySet())
-				{
-					diaries.put(e.getKey(), e.getValue().getAsInt());
-				}
+				GroupCodec.eachEntry(d, (area, mask) -> diaries.put(area, mask.getAsInt()));
 			}
 			List<String> f = names(in.get("f"));
 			List<String> s = names(in.get("s"));

@@ -5,6 +5,7 @@ import com.vinnyvangogh.testkit.ui.SwingDriver;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
@@ -17,7 +18,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-/** The Group page shows what the companions hold (shopping lists, Bring this, group compare), each with an Open. */
+/** The Group page's look at the shopping lists, Bring this and group compare, each with an Open button. */
 public class GroupPageCompanionsUiTest
 {
 	@Before
@@ -33,12 +34,14 @@ public class GroupPageCompanionsUiTest
 		}
 	}
 
-	private static GimPanelFixture.Scene scene(boolean shopping, boolean compare)
+	private static GimPanelFixture.Scene scene(boolean shopping)
 	{
 		GimPanelFixture.Scene s = GimPanelFixture.groupScene();
 		s.shoppingInstalled = shopping;
-		s.compareInstalled = compare;
-		s.gear = GearTab.empty(GimPanelFixture.SELF, 12850, new FakeItems());
+		s.compare = new CompareTab.View(GimPanelFixture.SELF, Collections.singletonList(new GroupCompare.Figures(
+			GimPanelFixture.SELF, Collections.singletonMap("Attack", 40), PersonalBests.EMPTY, -1, null)),
+			Collections.emptyMap(), Collections.emptyMap());
+		s.gear = Shorthand.gearView(GimPanelFixture.SELF, 12850, new FakeItems());
 		return s;
 	}
 
@@ -49,7 +52,7 @@ public class GroupPageCompanionsUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture();
-			GimPanelFixture.Scene s = scene(true, true);
+			GimPanelFixture.Scene s = scene(true);
 			s.shoppingLists = Arrays.asList(new ShoppingRun.ListInfo("Dragon Slayer I", 2),
 				new ShoppingRun.ListInfo("Herb run", 1));
 			f.show(s);
@@ -59,11 +62,11 @@ public class GroupPageCompanionsUiTest
 			f.ui.assertShows("Revenant Caves");
 			f.ui.assertShows("Group compare");
 			f.ui.assertHides(ShoppingRun.INSTALL_HINT);
-			f.ui.assertHides(PlayerCompare.INSTALL_HINT);
 			f.ui.click(f.ui.button("Open Shopping Run"));
 			assertEquals("openShopping", f.actions.calls.get(f.actions.calls.size() - 1));
-			f.ui.click(f.ui.button("Open group compare"));
-			assertEquals("openCompare", f.actions.calls.get(f.actions.calls.size() - 1));
+			f.ui.click(f.ui.button("Open Compare tab"));
+			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
+			f.ui.assertShows("Leaderboard");
 		});
 	}
 
@@ -74,7 +77,7 @@ public class GroupPageCompanionsUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture();
-			f.show(scene(true, true));
+			f.show(scene(true));
 			f.ui.assertShows("No active lists.");
 		});
 	}
@@ -86,7 +89,7 @@ public class GroupPageCompanionsUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture();
-			f.show(scene(true, true));
+			f.show(scene(true));
 			f.ui.click(f.ui.button("Open Gear tab"));
 			f.ui.layout(GimPanelFixture.PANEL_WIDTH);
 			// The full tab has the picker's help text the Group page's one line lacks.
@@ -95,17 +98,15 @@ public class GroupPageCompanionsUiTest
 	}
 
 	@Test
-	public void withNoCompanionsEachSectionShowsItsInstallHintAndNoButton()
+	public void withoutShoppingRunItsSectionShowsTheInstallHintAndNoButton()
 	{
 		SwingDriver.onEdt(RuneLiteLook::install);
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture();
-			f.show(scene(false, false));
+			f.show(scene(false));
 			f.ui.assertShows(ShoppingRun.INSTALL_HINT);
-			f.ui.assertShows(PlayerCompare.INSTALL_HINT);
 			f.ui.assertHides("Open Shopping Run");
-			f.ui.assertHides("Open group compare");
 		});
 	}
 
@@ -116,7 +117,7 @@ public class GroupPageCompanionsUiTest
 		SwingDriver.onEdt(() ->
 		{
 			GimPanelFixture f = new GimPanelFixture();
-			GimPanelFixture.Scene s = scene(true, true);
+			GimPanelFixture.Scene s = scene(true);
 			List<ShoppingRun.ListInfo> lists = new ArrayList<>();
 			for (int i = 0; i < 7; i++)
 			{
@@ -159,7 +160,7 @@ public class GroupPageCompanionsUiTest
 		ScrolledPanel[] ref = new ScrolledPanel[1];
 		SwingDriver.onEdt(() ->
 		{
-			GimPanelFixture f = new GimPanelFixture().show(scene(true, true));
+			GimPanelFixture f = new GimPanelFixture().show(scene(true));
 			ref[0] = new ScrolledPanel(f, scrollDown(f));
 			action.accept(ref[0]);
 		});
@@ -183,12 +184,12 @@ public class GroupPageCompanionsUiTest
 	}
 
 	@Test
-	public void openGroupCompareFromBottomOfGroupScrollsToTop()
+	public void openCompareTabFromBottomOfGroupScrollsToTop()
 	{
-		ScrolledPanel p = openScrolledGroup(s -> s.fixture.ui.click(s.fixture.ui.button("Open group compare")));
+		ScrolledPanel p = openScrolledGroup(s -> s.fixture.ui.click(s.fixture.ui.button("Open Compare tab")));
 		SwingDriver.onEdt(() ->
 		{
-			assertEquals("openCompare", p.fixture.actions.calls.get(p.fixture.actions.calls.size() - 1));
+			p.fixture.ui.assertShows("Leaderboard");
 			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
 		});
 	}
@@ -199,13 +200,6 @@ public class GroupPageCompanionsUiTest
 		ScrolledPanel p = openScrolledGroup(s -> s.fixture.tab("Compare"));
 		SwingDriver.onEdt(() ->
 		{
-			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
-			scrollDown(p.fixture);
-			p.fixture.ui.click(p.fixture.ui.button("Open group compare"));
-		});
-		SwingDriver.onEdt(() ->
-		{
-			assertEquals("openCompare", p.fixture.actions.calls.get(p.fixture.actions.calls.size() - 1));
 			assertEquals(new Point(0, 0), p.scrollPane.getViewport().getViewPosition());
 			scrollDown(p.fixture);
 			p.fixture.tab("Gear");

@@ -53,11 +53,6 @@ final class ActivityRows
 			this.lines = Collections.unmodifiableList(lines);
 			this.splits = Collections.unmodifiableList(splits);
 		}
-
-		Card(String member, boolean you, List<String> lines)
-		{
-			this(member, you, lines, new ArrayList<>());
-		}
 	}
 
 	private ActivityRows()

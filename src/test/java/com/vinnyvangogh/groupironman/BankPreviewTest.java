@@ -72,7 +72,7 @@ public class BankPreviewTest
 	@Test
 	public void noSearchShowsOnlyTheTwentyMostValuableStacks()
 	{
-		PanelModel.BankCard c = PanelModel.banks(bankOf(thirty()), new Shop(), GridFilter.of(""), NOW).get(0);
+		PanelModel.BankCard c = PanelModel.banks(bankOf(thirty()), new Shop(), Shorthand.filter(""), NOW).get(0);
 		assertEquals(PanelModel.BANK_PREVIEW, c.items.size());
 		assertEquals("most valuable first", FIRST + 29, (int) ids(c).get(0));
 		assertEquals(FIRST + 10, (int) ids(c).get(19));
@@ -85,7 +85,7 @@ public class BankPreviewTest
 	{
 		Map<Integer, Integer> m = thirty();
 		m.put(FIRST, 100_000);
-		PanelModel.BankCard c = PanelModel.banks(bankOf(m), new Shop(), GridFilter.of(""), NOW).get(0);
+		PanelModel.BankCard c = PanelModel.banks(bankOf(m), new Shop(), Shorthand.filter(""), NOW).get(0);
 		assertEquals("a cheap item in bulk outranks a dear single", FIRST, (int) ids(c).get(0));
 		assertEquals(100_000, c.items.get(0).value);
 		assertEquals("high alchemy rides along per stack", 700_000, c.items.get(0).highAlch);
@@ -96,7 +96,7 @@ public class BankPreviewTest
 	{
 		Map<Integer, Integer> m = new TreeMap<>(thirty());
 		m.keySet().removeIf(id -> id >= FIRST + 20);
-		PanelModel.BankCard c = PanelModel.banks(bankOf(m), new Shop(), GridFilter.of(""), NOW).get(0);
+		PanelModel.BankCard c = PanelModel.banks(bankOf(m), new Shop(), Shorthand.filter(""), NOW).get(0);
 		assertEquals(20, c.items.size());
 		assertEquals(0, c.hidden);
 	}
@@ -104,10 +104,10 @@ public class BankPreviewTest
 	@Test
 	public void aSearchFindsItemsBeyondThePreview()
 	{
-		PanelModel.BankCard c = PanelModel.banks(bankOf(thirty()), new Shop(), GridFilter.of("thing"), NOW).get(0);
+		PanelModel.BankCard c = PanelModel.banks(bankOf(thirty()), new Shop(), Shorthand.filter("thing"), NOW).get(0);
 		assertEquals("a query is not previewed", 30, c.items.size());
 		assertEquals(0, c.hidden);
-		PanelModel.BankCard one = PanelModel.banks(bankOf(thirty()), new Shop(), GridFilter.of("thing 1000"), NOW).get(0);
+		PanelModel.BankCard one = PanelModel.banks(bankOf(thirty()), new Shop(), Shorthand.filter("thing 1000"), NOW).get(0);
 		assertEquals(1, one.items.size());
 	}
 
@@ -167,11 +167,11 @@ public class BankPreviewTest
 	@Test
 	public void theCardRedrawsWhenOnlyTheHiddenCountChanges()
 	{
-		PanelModel.BankCard a = PanelModel.banks(bankOf(thirty()), new Shop(), GridFilter.of(""), NOW).get(0);
+		PanelModel.BankCard a = PanelModel.banks(bankOf(thirty()), new Shop(), Shorthand.filter(""), NOW).get(0);
 		PanelModel.BankCard b = PanelModel.banks(bankOf(thirty()), new Shop(), new GridFilter("", ItemCategory.ALL, true),
 			NOW).get(0);
-		assertFalse(a.sameAs(b));
-		assertTrue(a.sameAs(PanelModel.banks(bankOf(thirty()), new Shop(), GridFilter.of(""), NOW).get(0)));
+		assertFalse(a.equals(b));
+		assertTrue(a.equals(PanelModel.banks(bankOf(thirty()), new Shop(), Shorthand.filter(""), NOW).get(0)));
 	}
 
 	@Test
@@ -183,7 +183,7 @@ public class BankPreviewTest
 		Map<Integer, Integer> in = thirty();
 		in.put(1, 1);
 		roster.putStorage(new StorageChange(NOW - 1000, "Sam", new TreeMap<>(), in, in));
-		assertEquals(31, PanelModel.storage(roster, shop, "Me", GridFilter.of(""), NOW).items.size());
+		assertEquals(31, PanelModel.storage(roster, shop, "Me", Shorthand.filter(""), NOW).items.size());
 		List<PanelModel.ItemCell> melee = PanelModel.storage(roster, shop, "Me",
 			new GridFilter("", ItemCategory.MELEE, false), NOW).items;
 		assertEquals(1, melee.size());

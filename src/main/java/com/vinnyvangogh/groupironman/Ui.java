@@ -3,6 +3,7 @@ package com.vinnyvangogh.groupironman;
 import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.*;
+import java.util.function.Consumer;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import net.runelite.client.ui.*;
@@ -35,6 +36,16 @@ final class Ui
 		b.setToolTipText(tooltip);
 		b.addActionListener(e -> action.run());
 		return b;
+	}
+
+	/** A white small-font tick box; {@code set} gets every click's new value. */
+	static JCheckBox checkBox(String text, boolean on, Consumer<Boolean> set)
+	{
+		JCheckBox box = new JCheckBox(text, on);
+		box.setFont(FontManager.getRunescapeSmallFont());
+		box.setForeground(Color.WHITE);
+		box.addActionListener(e -> set.accept(box.isSelected()));
+		return box;
 	}
 
 	/** A small-font toggle that never takes focus, {@code margin} pixels above and below its text. */

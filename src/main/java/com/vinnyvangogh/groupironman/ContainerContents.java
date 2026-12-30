@@ -101,12 +101,6 @@ final class ContainerContents
 		this.capacities = capacities;
 	}
 
-	/** @return whether a count changed */
-	boolean message(String message)
-	{
-		return message(message, Integer.MIN_VALUE);
-	}
-
 	/**
 	 * A chat line, or a Check dialog's text, seen on {@code tick}.
 	 *

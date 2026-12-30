@@ -72,11 +72,11 @@ public class GroupRosterPart3Test
 	{
 		GroupRoster roster = new GroupRoster();
 		roster.putExtras("Alex", new MemberExtras(items(SHARK, 1), items(COAL, 2), items(WHIP, 3), NOW));
-		List<String> hits = GroupSearch.search("sha", roster.searchSources(), new FakeItems(), NOW);
+		List<String> hits = Shorthand.search("sha", roster.searchSources(), new FakeItems(), NOW);
 		assertEquals(1, hits.size());
 		assertTrue(hits.get(0), hits.get(0).contains("rune pouch"));
-		assertTrue(GroupSearch.search("coal", roster.searchSources(), new FakeItems(), NOW).get(0).contains("quiver"));
-		assertTrue(GroupSearch.search("whip", roster.searchSources(), new FakeItems(), NOW).get(0).contains("seed vault"));
+		assertTrue(Shorthand.search("coal", roster.searchSources(), new FakeItems(), NOW).get(0).contains("quiver"));
+		assertTrue(Shorthand.search("whip", roster.searchSources(), new FakeItems(), NOW).get(0).contains("seed vault"));
 	}
 
 	@Test
@@ -91,7 +91,7 @@ public class GroupRosterPart3Test
 		before.putStats("Sam", at(301, 12850));
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		assertEquals(before.extras(), after.extras());
 		assertEquals(2, after.events().entries().size());
 		assertEquals("Draconic visage", after.events().entries().get(0).text);
@@ -108,15 +108,15 @@ public class GroupRosterPart3Test
 		GroupRoster before = new GroupRoster();
 		before.heard("Sam", NOW - 2 * 60 * MIN);
 		before.putStats("Sam", at(303, 12850));
-		before.putCarried("Sam", new GroupCodec.Carried(items(SHARK, 20), items(WHIP, 1)));
+		before.putCarried("Sam", Shorthand.carried(items(SHARK, 20), items(WHIP, 1)));
 
 		GroupRoster after = new GroupRoster();
-		assertTrue(GroupCache.read(GSON, GroupCache.write(GSON, before), after));
+		assertTrue(GroupCache.read(GSON, Shorthand.writeCache(GSON, before), after));
 		assertEquals(items(SHARK, 20), after.allCarried().get("Sam").inventory);
 		assertEquals(items(WHIP, 1), after.allCarried().get("Sam").worn);
 
 		RegionNames regions = RegionNames.parse("Draynor=12850\n");
-		List<PanelModel.MemberCard> cards = PanelModel.members(after, Collections.emptyList(), regions,
+		List<PanelModel.MemberCard> cards = Shorthand.members(after, Collections.emptyList(), regions,
 			new FakeItems(), "Me", NOW);
 		assertEquals(1, cards.size());
 		assertFalse(cards.get(0).online);

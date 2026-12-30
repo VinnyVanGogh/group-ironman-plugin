@@ -1,5 +1,6 @@
 package com.vinnyvangogh.groupironman;
 
+import com.google.common.io.BaseEncoding;
 import java.security.SecureRandom;
 import java.util.*;
 import java.util.regex.*;
@@ -26,7 +27,6 @@ final class GroupKey
 
 	private static final Pattern KEY = Pattern.compile("[0-9a-f]{" + HEX_LENGTH + "}");
 	private static final Pattern SHARE_LINE = Pattern.compile("^\\s*\\[GIMU]\\s*([0-9a-fA-F]{" + HEX_LENGTH + "})\\s*$");
-	private static final char[] HEX = "0123456789abcdef".toCharArray();
 
 	private GroupKey()
 	{
@@ -42,12 +42,7 @@ final class GroupKey
 	{
 		byte[] bytes = new byte[HEX_LENGTH / 2];
 		random.nextBytes(bytes);
-		StringBuilder out = new StringBuilder(HEX_LENGTH);
-		for (byte b : bytes)
-		{
-			out.append(HEX[(b >> 4) & 0xF]).append(HEX[b & 0xF]);
-		}
-		return out.toString();
+		return BaseEncoding.base16().lowerCase().encode(bytes);
 	}
 
 	/** The key as stored: trimmed and lower-case, or "" when {@code text} is not a key. */

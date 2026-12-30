@@ -100,7 +100,7 @@ public class GridRedrawTest
 		List<PanelModel.ItemCell> out = new ArrayList<>();
 		for (int i = 1; i <= n; i++)
 		{
-			out.add(new PanelModel.ItemCell(i, "item " + i, i, i * 10L));
+			out.add(Shorthand.cell(i, "item " + i, i, i * 10L));
 		}
 		return out;
 	}
@@ -113,22 +113,22 @@ public class GridRedrawTest
 			AtomicInteger painted = new AtomicInteger();
 			ItemGridView grid = new ItemGridView((cell, item) -> painted.incrementAndGet(), 5, 200);
 			assertEquals(30, grid.update(cells(30)));
-			List<JLabel> before = new ArrayList<>(grid.cells());
+			List<JLabel> before = new ArrayList<>(grid.cells);
 
 			assertEquals("unchanged data repaints nothing", 0, grid.update(cells(30)));
 
 			List<PanelModel.ItemCell> next = cells(30);
-			next.set(7, new PanelModel.ItemCell(8, "item 8", 9, 90));
+			next.set(7, Shorthand.cell(8, "item 8", 9, 90));
 			assertEquals("one changed item repaints one cell", 1, grid.update(next));
 			assertEquals(31, painted.get());
 			for (int i = 0; i < before.size(); i++)
 			{
-				assertSame("cells are kept, not rebuilt", before.get(i), grid.cells().get(i));
+				assertSame("cells are kept, not rebuilt", before.get(i), grid.cells.get(i));
 			}
 
 			// The changed cell 7 reverts to its original item too, so that is one repaint beside the two removals.
 			assertEquals("dropping two items removes two cells and restores the changed one", 3, grid.update(cells(28)));
-			assertEquals(28, grid.cells().size());
+			assertEquals(28, grid.cells.size());
 		});
 	}
 
@@ -149,7 +149,7 @@ public class GridRedrawTest
 			GimPanelFixture.Scene s = GimPanelFixture.bankScene();
 			GimPanelFixture f = new GimPanelFixture().show(s).tab("Banks");
 			int draws = f.panel.gridDraws;
-			assertEquals(1, f.panel.bankRebuilds());
+			assertEquals(1, f.panel.banksView.rebuilds);
 
 			clearInvocations(f.items);
 			f.panel.render(s.view());
@@ -158,7 +158,7 @@ public class GridRedrawTest
 
 			f.panel.render(oneMoreLobster(s).view());
 			assertEquals(draws + 1, f.panel.gridDraws);
-			assertEquals("an item change updates in place", 1, f.panel.bankRebuilds());
+			assertEquals("an item change updates in place", 1, f.panel.banksView.rebuilds);
 			verify(f.items, times(1)).getImage(anyInt(), anyInt(), anyBoolean());
 		});
 	}
@@ -259,7 +259,7 @@ public class GridRedrawTest
 				edt.poll().run();
 				inPlace = System.nanoTime() - start;
 			}
-			assertEquals(1, f.panel.bankRebuilds());
+			assertEquals(1, f.panel.banksView.rebuilds);
 			System.out.printf("Banks tab, 5 full banks: full rebuild %.1f ms, in-place sync %.2f ms on the Swing"
 				+ " thread%n", full / 1e6, inPlace / 1e6);
 			assertTrue("in place costs less than a rebuild", inPlace < full);

@@ -23,12 +23,12 @@ public class MemberPrefsTest
 	private final List<GroupEvent> discord = new ArrayList<>();
 	private final List<GroupEvent> overlay = new ArrayList<>();
 	private final List<GroupEvent> digest = new ArrayList<>();
-	private final EventRouter router = new EventRouter(discord::add, overlay::add, digest::add);
+	private final EventRouter router = Shorthand.router(discord::add, overlay::add, digest::add);
 
 	/** The group posts and shows every kind, and digests every category. */
 	private static GroupSettingsSchema.Resolved groupAllOn()
 	{
-		Map<String, Long> values = GroupSettingsSchema.seed(DEFAULTS);
+		Map<String, Long> values = Shorthand.seed(DEFAULTS);
 		for (GroupSettingsSchema.Setting s : GroupSettingsSchema.ALL)
 		{
 			if (s.flag)
@@ -45,7 +45,7 @@ public class MemberPrefsTest
 
 	private EventSettings settings(MemberPrefs prefs)
 	{
-		return EventSettings.from(DEFAULTS, groupAllOn(), prefs);
+		return Shorthand.events(DEFAULTS, groupAllOn(), prefs);
 	}
 
 	@Test
@@ -90,8 +90,8 @@ public class MemberPrefsTest
 		};
 		MemberPrefs none = new MemberPrefs(false, EnumSet.noneOf(GroupEvent.Type.class),
 			EnumSet.noneOf(GroupEvent.Type.class));
-		assertFalse(EventSettings.from(board, groupAllOn(), none).discord.contains(GroupEvent.Type.ONLINE));
-		assertTrue(EventSettings.from(DEFAULTS, groupAllOn(), none).discord.contains(GroupEvent.Type.ONLINE));
+		assertFalse(Shorthand.events(board, groupAllOn(), none).discord.contains(GroupEvent.Type.ONLINE));
+		assertTrue(Shorthand.events(DEFAULTS, groupAllOn(), none).discord.contains(GroupEvent.Type.ONLINE));
 	}
 
 	@Test

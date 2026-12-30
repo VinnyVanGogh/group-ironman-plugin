@@ -1,12 +1,21 @@
 package com.vinnyvangogh.groupironman;
 
 import java.util.Locale;
+import lombok.AccessLevel;
+import lombok.EqualsAndHashCode;
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+import lombok.experimental.Accessors;
 
 /**
  * A member's current Slayer task as their own client reads it from the game's Slayer varps: the creature, how many
  * are left, and the master who gave it. {@link #UNKNOWN} is a sender from before this was shared (drawn as a dash);
  * {@link #NONE} is a sender who says there is no task.
  */
+@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
+@Getter
+@Accessors(fluent = true)
+@EqualsAndHashCode
 final class SlayerTask
 {
 	/** Longest creature name kept; a decoded name past it is cut, not believed. */
@@ -21,14 +30,6 @@ final class SlayerTask
 	private final String creature;
 	private final int amount;
 	private final int master;
-
-	private SlayerTask(boolean known, String creature, int amount, int master)
-	{
-		this.known = known;
-		this.creature = creature;
-		this.amount = amount;
-		this.master = master;
-	}
 
 	/**
 	 * @param creature the game's task name, any case ("MAGIC AXES"); tidied, never trusted
@@ -49,29 +50,9 @@ final class SlayerTask
 		return new SlayerTask(true, clean, Math.min(amount, MAX_AMOUNT), Math.max(0, master));
 	}
 
-	boolean known()
-	{
-		return known;
-	}
-
 	boolean active()
 	{
 		return known && amount > 0;
-	}
-
-	String creature()
-	{
-		return creature;
-	}
-
-	int amount()
-	{
-		return amount;
-	}
-
-	int master()
-	{
-		return master;
 	}
 
 	/** The master's name for the ids whose names are confirmed against the base client; null otherwise. */
@@ -107,22 +88,5 @@ final class SlayerTask
 	{
 		String lower = s.toLowerCase(Locale.ROOT);
 		return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
-	}
-
-	@Override
-	public boolean equals(Object o)
-	{
-		if (!(o instanceof SlayerTask))
-		{
-			return false;
-		}
-		SlayerTask t = (SlayerTask) o;
-		return known == t.known && amount == t.amount && master == t.master && creature.equals(t.creature);
-	}
-
-	@Override
-	public int hashCode()
-	{
-		return (known ? 1 : 0) + amount * 3 + master * 31 + creature.hashCode() * 17;
 	}
 }

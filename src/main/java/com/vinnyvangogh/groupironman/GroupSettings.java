@@ -2,6 +2,7 @@ package com.vinnyvangogh.groupironman;
 
 import java.util.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * One version of the group's shared settings, signed by the leader or an
@@ -14,7 +15,7 @@ import java.util.List;
  * order they hear them in. The losing edit is not merged; its author sees the
  * winner replace it and can save again.
  */
-final class GroupSettings
+final class GroupSettings extends Signed
 {
 	/** History entries kept: enough to see the last few changes, small enough for one party message. */
 	static final int MAX_HISTORY = 12;
@@ -24,6 +25,7 @@ final class GroupSettings
 	static final String MANY = "*";
 
 	/** One line of history. For {@link #MANY}, {@code to} is how many settings changed. */
+	@RequiredArgsConstructor
 	static final class Change
 	{
 		final long at;
@@ -32,42 +34,24 @@ final class GroupSettings
 		final long from;
 		final long to;
 
-		Change(long at, String by, String key, long from, long to)
-		{
-			this.at = at;
-			this.by = by;
-			this.key = key;
-			this.from = from;
-			this.to = to;
-		}
-
 		String canonical()
 		{
 			return GroupSigner.canonical(at, by, key, from, to);
 		}
 	}
 
-	final long version;
-	final long at;
-	final String by;
-	final String byKey;
 	/** Known keys only, clamped: see {@link GroupSettingsSchema#sanitize}. */
 	final Map<String, Long> values;
 	/** Newest first. */
 	final List<Change> history;
-	final String signature;
 
 	GroupSettings(long version, long at, String by, String byKey, Map<String, Long> values, List<Change> history,
 		String signature)
 	{
-		this.version = version;
-		this.at = at;
-		this.by = by;
-		this.byKey = byKey;
+		super(version, at, by, byKey, signature);
 		this.values = Collections.unmodifiableMap(new TreeMap<>(values));
 		this.history = Collections.unmodifiableList(new ArrayList<>(
 			history.subList(0, Math.min(MAX_HISTORY, history.size()))));
-		this.signature = signature;
 	}
 
 	/**
@@ -129,6 +113,7 @@ final class GroupSettings
 		return out;
 	}
 
+	@Override
 	String canonical()
 	{
 		StringBuilder vals = new StringBuilder();
@@ -144,35 +129,9 @@ final class GroupSettings
 		return GroupSigner.canonical("gimu-settings", 1, version, at, by, byKey, vals, hist);
 	}
 
-	/** Signed by the key it names; whether that key may edit is {@link GroupRoles#mayEdit}. */
-	boolean verify()
-	{
-		return version >= 1 && !by.isEmpty() && GroupSigner.verify(byKey, canonical(), signature);
-	}
-
 	/** Same values as {@code other} (or both have none). */
 	boolean sameValues(Map<String, Long> other)
 	{
 		return Objects.equals(values, GroupSettingsSchema.sanitize(other));
-	}
-
-	/** The total order every client uses to pick one document: version, then save time, then signature. */
-	boolean newerThan(GroupSettings other)
-	{
-		return other == null || newer(version, at, signature, other.version, other.at, other.signature);
-	}
-
-	/** The order of two signed documents: version, then save time, then signature. Shared with {@link GroupWebhooks}. */
-	static boolean newer(long version, long at, String signature, long otherVersion, long otherAt, String otherSignature)
-	{
-		if (version != otherVersion)
-		{
-			return version > otherVersion;
-		}
-		if (at != otherAt)
-		{
-			return at > otherAt;
-		}
-		return signature.compareTo(otherSignature) > 0;
 	}
 }

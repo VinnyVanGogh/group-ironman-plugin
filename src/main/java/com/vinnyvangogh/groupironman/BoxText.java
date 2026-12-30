@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.TreeMap;
+import lombok.AccessLevel;
+import lombok.RequiredArgsConstructor;
 
 /**
  * The short form of an event for the on-screen Group box: an icon, the member, a few words and a short time,
@@ -24,18 +26,12 @@ final class BoxText
 	 * One picture: a skill ({@link #skill}), an item ({@link #itemId}) or a {@link #glyph}. An item may also carry a
 	 * glyph, drawn while the item's picture is not ready.
 	 */
+	@RequiredArgsConstructor(access = AccessLevel.PRIVATE)
 	static final class Icon
 	{
 		final String skill;
 		final int itemId;
 		final Glyph glyph;
-
-		private Icon(String skill, int itemId, Glyph glyph)
-		{
-			this.skill = skill;
-			this.itemId = itemId;
-			this.glyph = glyph;
-		}
 
 		static Icon skill(String name)
 		{
@@ -60,6 +56,7 @@ final class BoxText
 	}
 
 	/** One event line, split so the overlay can cut the detail and never the member or the time. */
+	@RequiredArgsConstructor
 	static final class Line
 	{
 		/** Null when icons are off or the event has none. */
@@ -68,29 +65,15 @@ final class BoxText
 		final String detail;
 		/** Empty when times are off. */
 		final String ago;
-
-		Line(Icon icon, String member, String detail, String ago)
-		{
-			this.icon = icon;
-			this.member = member;
-			this.detail = detail;
-			this.ago = ago;
-		}
 	}
 
 	/** What one type says: the picture, and the words with the picture and without it. */
+	@RequiredArgsConstructor
 	private static final class Part
 	{
 		final Icon icon;
 		final String withIcon;
 		final String textOnly;
-
-		Part(Icon icon, String withIcon, String textOnly)
-		{
-			this.icon = icon;
-			this.withIcon = withIcon;
-			this.textOnly = textOnly;
-		}
 	}
 
 	private interface Fmt
@@ -140,7 +123,7 @@ final class BoxText
 		if (!icons)
 		{
 			// No picture is drawn, so do not start a scan of the item list for one.
-			lookup = withoutNameSearch(lookup);
+			lookup = Amounts.GAME.words(lookup);
 		}
 		Fmt form = FORMS.get(e.type);
 		Part part = form == null ? new Part(null, EventText.describe(e, lookup), EventText.describe(e, lookup))
@@ -148,49 +131,6 @@ final class BoxText
 		boolean pictured = icons && part.icon != null;
 		return new Line(pictured ? part.icon : null, e.member, pictured ? part.withIcon : part.textOnly,
 			times.of(now, e.at));
-	}
-
-	/** {@code lookup} with every answer but {@link ItemLookup#itemId}, which stays unknown. */
-	private static ItemLookup withoutNameSearch(ItemLookup lookup)
-	{
-		return new ItemLookup()
-		{
-			@Override
-			public String name(int id)
-			{
-				return lookup.name(id);
-			}
-
-			@Override
-			public long price(int id)
-			{
-				return lookup.price(id);
-			}
-
-			@Override
-			public int slot(int id)
-			{
-				return lookup.slot(id);
-			}
-
-			@Override
-			public int combatStyles(int id)
-			{
-				return lookup.combatStyles(id);
-			}
-
-			@Override
-			public long highAlch(int id)
-			{
-				return lookup.highAlch(id);
-			}
-
-			@Override
-			public String amount(long amount)
-			{
-				return lookup.amount(amount);
-			}
-		};
 	}
 
 	/** The level before a level-up's first: what it knew, or one below. */
@@ -319,18 +259,8 @@ final class BoxText
 	/** The most valuable item with its count, and how many others there are: "107 Diamond +9 more". */
 	private static String lead(Map<Integer, Integer> counts, ItemLookup lookup)
 	{
-		int best = -1;
-		long bestValue = -1;
-		for (Entry<Integer, Integer> i : counts.entrySet())
-		{
-			long value = lookup.price(i.getKey()) * i.getValue();
-			if (value > bestValue)
-			{
-				best = i.getKey();
-				bestValue = value;
-			}
-		}
-		String head = lookup.amount(counts.get(best)) + " " + lookup.name(best);
+		Entry<Integer, Integer> best = EventText.mostValuable(counts, lookup);
+		String head = lookup.amount(best.getValue()) + " " + lookup.name(best.getKey());
 		return counts.size() > 1 ? head + " +" + (counts.size() - 1) + " more" : head;
 	}
 
@@ -390,38 +320,21 @@ final class BoxText
 		return skill("Slayer", what, "Slayer " + what);
 	}
 
-	/** The item that is worth the most, so a drop's picture is the part that mattered; null when it has none. */
-	private static Integer top(GroupEvent e, ItemLookup lookup)
-	{
-		Integer best = null;
-		long bestValue = -1;
-		for (Entry<Integer, Integer> i : e.items.entrySet())
-		{
-			long value = lookup.price(i.getKey()) * i.getValue();
-			if (value > bestValue)
-			{
-				best = i.getKey();
-				bestValue = value;
-			}
-		}
-		return best;
-	}
-
 	/**
 	 * "Draconic visage 1.2M": the item, and at the smallest size only its value (the picture says what it is).
 	 * A drop with no item left says the source.
 	 */
 	private static Part drop(GroupEvent e, ItemLookup lookup, int tier)
 	{
-		Integer id = top(e, lookup);
-		if (id == null)
+		Entry<Integer, Integer> best = EventText.mostValuable(e.items, lookup);
+		if (best == null)
 		{
 			return new Part(null, e.text, e.text);
 		}
-		String name = lookup.name(id);
+		String name = lookup.name(best.getKey());
 		long value = EventText.value(e.items, lookup);
 		String worth = value > 0 ? " " + lookup.amount(value) : "";
 		String withIcon = tier == 0 && value > 0 ? lookup.amount(value) : tier == 2 ? name + worth : name;
-		return new Part(Icon.item(id), withIcon, tier == 0 ? name : name + worth);
+		return new Part(Icon.item(best.getKey()), withIcon, tier == 0 ? name : name + worth);
 	}
 }

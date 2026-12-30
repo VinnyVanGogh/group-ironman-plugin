@@ -3,6 +3,7 @@ package com.vinnyvangogh.groupironman;
 import com.google.gson.Gson;
 import java.util.*;
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 /**
  * Decides which group payloads this client is willing to send, and is the
@@ -14,6 +15,7 @@ import java.util.List;
  */
 final class GroupOutbox
 {
+	@RequiredArgsConstructor
 	static final class Switches
 	{
 		final boolean bank;
@@ -22,22 +24,6 @@ final class GroupOutbox
 		final boolean carried;
 		final boolean extras;
 		final boolean drops;
-
-		/** The part 2 switches, with the part 3 ones off. */
-		Switches(boolean bank, boolean storage, boolean stats, boolean carried)
-		{
-			this(bank, storage, stats, carried, false, false);
-		}
-
-		Switches(boolean bank, boolean storage, boolean stats, boolean carried, boolean extras, boolean drops)
-		{
-			this.bank = bank;
-			this.storage = storage;
-			this.stats = stats;
-			this.carried = carried;
-			this.extras = extras;
-			this.drops = drops;
-		}
 
 		boolean any()
 		{
