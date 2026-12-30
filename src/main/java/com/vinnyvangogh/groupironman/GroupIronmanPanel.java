@@ -8,6 +8,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.KeyboardFocusManager;
 import java.awt.Point;
 import java.awt.RenderingHints;
 import java.awt.Shape;
@@ -374,6 +375,8 @@ class GroupIronmanPanel extends PluginPanel
 		{
 			return;
 		}
+		// A kept text box (Compare's) loses the keyboard when it is taken out; it gets it back below.
+		Component typing = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
 		tab.removeAll();
 		try
 		{
@@ -382,6 +385,10 @@ class GroupIronmanPanel extends PluginPanel
 		catch (RuntimeException | AssertionError e)
 		{
 			drawFailed(tab, current, e);
+		}
+		if (typing != null && tab.isAncestorOf(typing))
+		{
+			typing.requestFocusInWindow();
 		}
 		tab.revalidate();
 		tab.repaint();
